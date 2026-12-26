@@ -127,6 +127,12 @@ impl Run {
     pub fn abort(&self) {
         self.halt.store(true, Relaxed)
     }
+    /// A block does not come to an end, so the program is over without it.
+    /// Its thread ends by itself, should the block ever return.
+    pub fn leave(&self) {
+        lock(&self.failure).get_or_insert(Failure { node: None, message: "Stopped, but one block has not ended: a file or a device does not answer. If macOS asks whether VIcraft may read a folder, answer that first.".into() });
+        self.over.store(true, Relaxed);
+    }
     pub fn pause(&self, on: bool) {
         self.hold.store(on, Relaxed)
     }

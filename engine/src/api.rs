@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use serde_json::{Map, Value, json};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 #[derive(Default)]
 pub struct App {
@@ -33,19 +34,24 @@ impl App {
                 }
                 _ => Err("no file".into()),
             },
+            // With `path` it is saved there, else its bytes are given.
+            "write_vi" => match args["path"].as_str() {
+                Some(p) => crate::vi_write::save(&args["program"], std::path::Path::new(p), args["fresh"] == true),
+                None => crate::vi_write::write(&args["program"], args["name"].as_str().unwrap_or("VI")).map(|(bytes, notes)| json!({ "bytes": bytes, "notes": notes })),
+            },
             "check" => {
                 Ok(json!(check(&program(&args)?).1))
             }
             "run" => {
                 let c = compile(&program(&args)?).map_err(|b| b[0].message.clone())?;
+                self.end();
                 let mut now = self.current.lock().unwrap();
-                end(&mut now);
                 let (run, t) = Run::start(c, args["watch"].as_u64().unwrap_or(0) as u8);
                 *now = Some((run, Some(t)));
                 Ok(Value::Null)
             }
             "abort" => {
-                end(&mut self.current.lock().unwrap());
+                self.end();
                 Ok(Value::Null)
             }
             "pause" => {
@@ -82,7 +88,7 @@ impl App {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
                 Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))
             }
-            "mcp_next" => Ok(self.door.next(args["page"].as_str().unwrap_or(""), std::time::Duration::from_secs(10))),
+            "mcp_next" => Ok(self.door.next(args["page"].as_str().unwrap_or(""), Duration::from_secs(10))),
             "mcp_command" => {
                 let me = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
                 Ok(Value::from(if me.contains(' ') { format!("\"{me}\" --mcp") } else { format!("{me} --mcp") }))
@@ -105,12 +111,21 @@ fn program(args: &Value) -> Result<Program, String> {
     serde_json::from_value(args["program"].clone()).map_err(|e| format!("This is not a VIcraft program: {e}"))
 }
 
-fn end(now: &mut Option<(Arc<Run>, Option<JoinHandle<()>>)>) {
-    if let Some((run, t)) = now {
+impl App {
+    /// Stops the program and waits until its port is free for the next run,
+    /// but not for ever: a file on a disk that does not answer can keep a
+    /// block for minutes. Others may ask for the program's state meanwhile.
+    fn end(&self) {
+        let Some((run, Some(t))) = self.current.lock().unwrap().as_mut().map(|(r, t)| (r.clone(), t.take())) else { return };
         run.abort();
-        if let Some(t) = t.take() {
-            let _ = t.join(); // so that its port is free for the next run
+        let late = Instant::now() + Duration::from_secs(3);
+        while !t.is_finished() {
+            if Instant::now() > late {
+                return run.leave();
+            }
+            std::thread::sleep(Duration::from_millis(1));
         }
+        let _ = t.join();
     }
 }
 

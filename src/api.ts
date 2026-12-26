@@ -80,4 +80,19 @@ export async function saveFile(path: string | null, name: string, text: string):
   return { path: null, name }
 }
 
-const baseName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.(vicraft|klab)$/i, '')
+/** Writes a LabVIEW VI; null if the user backed out. What could not be written is in `notes`. */
+export async function saveVI(name: string, program: object): Promise<{ name: string; notes: string[] } | null> {
+  if (inWindow) {
+    const { save } = await import('@tauri-apps/plugin-dialog')
+    const path = await save({ filters: [{ name: 'LabVIEW VI', extensions: ['vi'] }], defaultPath: `${name}.vi` })
+    if (!path) return null
+    return { name: baseName(path), notes: (await call<{ notes: string[] }>('write_vi', { path, program })).notes }
+  }
+  const r = await call<{ bytes: number[]; notes: string[] }>('write_vi', { name, program })
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([new Uint8Array(r.bytes)])), download: `${name}.vi` })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  return { name, notes: r.notes }
+}
+
+const baseName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.(vicraft|klab|vi)$/i, '')

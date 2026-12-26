@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 43, title: 'Saves LabVIEW VIs', points: ['File ▸ Save a Copy as LabVIEW VI writes a .vi for LabVIEW 2021 or later: controls, wires, loops, cases, tunnels, shift registers and the common functions.', 'What a VI cannot get yet is listed when you save, such as Arduino blocks, sub-VIs and graphs.', 'Stop now always stops, also when a file or a device does not answer.'] },
   { version: 42, title: 'VAMAS files, and data files opened directly', points: ['Read VAMAS (File I/O) reads .vms files: XPS, UPS and AES spectra, in binding or kinetic energy.', 'File ▸ Open also takes a .csv or .vms file and shows what is in it.', 'New examples: “Data: XPS spectra from a VAMAS file” and “Data: look at any CSV file”.'] },
   { version: 41, title: 'Loops and cases in 3D', points: ['While Loop, For Loop, Case, Sequence and Event are raised frames, each with its own shape and colour.'] },
   { version: 40, title: 'See where a double-click takes you', points: ['Double-click a control: its terminal flashes in the other window, and the other way round.'] },

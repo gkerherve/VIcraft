@@ -1,6 +1,6 @@
 //! Opens LabVIEW's `.vi` files. National Instruments does not describe the
 //! format; this follows what is found in files, and says what it could not
-//! take over. Nothing here writes them.
+//! take over. `vi_write.rs` writes them.
 //!
 //! A `.vi` is a list of blocks of data with four-letter names. `BDHb` holds
 //! the block diagram and `FPHb` the front panel, each a tree of objects packed
@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// How much larger things are drawn than in LabVIEW, whose blocks are smaller.
-const SCALE: f64 = 1.6;
+pub(crate) const SCALE: f64 = 1.6;
 
 mod field {
     pub const BOUNDS: i32 = 14;
@@ -407,7 +407,7 @@ fn constant(t: &Ty, b: &[u8]) -> Option<(Value, usize)> {
 
 /// LabVIEW's functions by their number: what they are in VIcraft, and which
 /// terminal is which. Only those whose meaning is certain are here.
-fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'static str)])> {
+pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'static str)])> {
     const TWO: [(i64, &str); 2] = [(2, "x"), (1, "y")];
     macro_rules! two { ($kind:literal, $out:literal) => { ($kind, &[TWO[0], TWO[1], (0, $out)] as &[_]) } }
     Some(match id {

@@ -233,6 +233,10 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
     const path = a.path ?? get().path
     if (!path) throw new Error('It was never saved: give “path”, a full path that ends in .vicraft.')
     const doc = get().doc
+    if (isVI(path)) {
+      const r = await call<{ notes: string[] }>('write_vi', { path, program: JSON.parse(E.write(doc)), fresh: !a.replace })
+      return { saved: path, notes: ['For LabVIEW 2021 or later. The program itself is not saved by this: save it as .vicraft too.', ...r.notes] }
+    }
     await invoke('write_program', { path, text: E.write({ ...doc, name: String(path).split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, '') }), fresh: path !== get().path && !a.replace })
     saved(doc, path)
     return `Saved as ${path}.`

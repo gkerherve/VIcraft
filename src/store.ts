@@ -1,7 +1,7 @@
 // What the window shows: the program with its undo steps, the selection, and
 // the running program's values.
 import { useSyncExternalStore } from 'react'
-import { type Opened, readFile, call, openFile, saveFile } from './api'
+import { type Opened, readFile, call, openFile, saveFile, saveVI } from './api'
 import { remember } from './startLink'
 import { read, tidy, write } from './edit'
 import { layWires } from './tidy'
@@ -506,6 +506,17 @@ export async function save(as = false) {
     const named = { ...state.around[0].doc, name: r.name }
     const next = state.around.map((l, k) => ({ ...l, ...(k ? {} : { doc: named }), ...(same ? { saved: now(state, k + 1) } : {}) }))
     set({ path: r.path, around: next, ...(same ? { saved: named } : {}) })
+  } catch (e) {
+    say(e)
+  }
+}
+/** What the user should know about a VI that was written. */
+export const written = (name: string, notes: string[]) => `“${name}.vi” is saved, for LabVIEW 2021 or later. Open it in LabVIEW and look it through before you rely on it.${notes.map((n) => `\n• ${n}`).join('')}`
+/** A copy as a LabVIEW VI; the program itself stays the .vicraft file. */
+export async function saveAsVI() {
+  try {
+    const all = whole(state), r = await saveVI(all.name, JSON.parse(write(all)))
+    if (r) set({ message: written(r.name, r.notes) })
   } catch (e) {
     say(e)
   }

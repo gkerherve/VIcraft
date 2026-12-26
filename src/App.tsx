@@ -18,7 +18,7 @@ import { news } from './news'
 import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
+import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
 
 function Toolbar() {
   const highlight = use((s) => s.highlight), around = use((s) => s.around)
@@ -95,7 +95,7 @@ function Probes() {
 const zoom = (by: number) => void dispatchEvent(new CustomEvent('klab-zoom', { detail: by }))
 /** Everything the menu bar and the keys can ask for. */
 const acts: Record<string, () => void> = {
-  new: newProgram, open: () => open(), save: () => save(), 'save-as': () => save(true), quit,
+  new: newProgram, open: () => open(), save: () => save(), 'save-as': () => save(true), 'save-vi': () => saveAsVI(), quit,
   undo, redo, duplicate: copySelected, delete: deleteSelected,
   'select-all': () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }),
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),

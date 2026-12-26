@@ -160,7 +160,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &line()?, &item("quit", "Quit VIcraft", "CmdOrCtrl+Q")?,
     ])?;
     let file = Submenu::with_items(app, "File", true, &[
-        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?,
+        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?, &item("save-vi", "Save a Copy as LabVIEW VI…", "")?,
     ])?;
     let edit = Submenu::with_items(app, "Edit", true, &[
         &item("undo", "Undo", "CmdOrCtrl+Z")?, &item("redo", "Redo", "CmdOrCtrl+Shift+Z")?, &line()?,

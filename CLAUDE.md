@@ -69,6 +69,8 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 
 - Never guess. `primitive()` lists only functions whose number is certain; anything else becomes an empty sub-VI with `missing: true`, its wires attached, which stops the program from running until it is filled in or replaced. Everything left out is said in `notes`.
 - Not taken over: event, disable, in-place and flat sequence structures, local variables, property nodes, feedback nodes, default values of controls, free text. LabVIEW 8.5 and older keep their types elsewhere (`TRec`), so names and types are missing there; LabVIEW 7 and older cannot be read.
+- `engine/src/vi_write.rs` writes one (`write_vi`; File ▸ Save a Copy as LabVIEW VI, the AI's `save_program`), without compiled code. Standard controls come from `vi_parts.txt`, functions from `vi_functions.txt`. What cannot be written goes into the notes, never away silently. No such file has been opened in LabVIEW yet: until that is done, do not claim that it works there. A VI that VIcraft did not write is never replaced.
+- `cargo run --release --example write_vi -- <folder> <programs>` writes programs as VIs, reads them back and tells what differs.
 - `cargo run --release --example vis -- <folder>` opens every VI in a folder and counts what is missing; `--example run_vi -- <file> <ms> "Label=value"` runs one. VIs belong to whoever made them: none go in this repository. The tests build their own small file.
 
 ## Starting
