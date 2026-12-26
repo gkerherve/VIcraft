@@ -176,6 +176,8 @@ pub struct Compiled {
     pub events: Vec<Vec<Watched>>,
     pub ids: Vec<String>,
     pub labels: Vec<String>,
+    /// The labels of outputs with a wire on the diagram shown: not those in sub-VIs.
+    pub wired: HashSet<String>,
     pub ports: Vec<crate::serial::Settings>,
     pub panel: PanelSpec,
     /// Nodes with a breakpoint.
@@ -227,6 +229,9 @@ pub fn check(p: &Program) -> (Option<Compiled>, Report) {
         let gone: HashSet<String> = p.nodes.iter().filter(|n| expand::missing(n, p)).map(|n| n.id.clone()).collect();
         let mut said = HashSet::new();
         bad.retain(|b| b.node.as_ref().is_none_or(|n| !gone.contains(n) || said.insert(n.clone())));
+    }
+    if let Some(done) = &mut done {
+        done.wired = p.wires.iter().map(|w| format!("{}:{}", w.from.node, w.from.port)).collect();
     }
     let done = if bad.is_empty() { done } else { None };
     report.problems = bad;

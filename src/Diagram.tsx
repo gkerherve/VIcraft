@@ -15,6 +15,7 @@ import { cleanUp } from './tidy'
 import { insides } from './subvi'
 import { isIcon } from './icon'
 import { IconPicture } from './IconEditor'
+import { Film } from './Film'
 import { createSub, openInside, toggleBreak, toggleHelp, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
@@ -131,6 +132,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   const probe = use((s) => s.probes.indexOf(key(w.from)))
   const value = useLive((l) => l.wires?.[key(w.from)])
   const lit = use((s) => (s.highlight || s.paused) && s.running)
+  const film = use((s) => s.highlight && s.running)
   const pts = route(a, b, w.bend)
   const d = 'M' + pts.map((p) => p.join(' ')).join('L')
   const { colour, width } = look(type)
@@ -165,11 +167,14 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
       {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.startsWith('{') ? 'cluster' : ''} />}
       {!broken && <path d={d} className="shine" strokeWidth={Math.max(0.8, width * 0.35)} />}
       {probe >= 0 && <g transform={`translate(${at[0]} ${at[1]})`}><circle r="8" className="probe" /><text y="3.5" className="probe-n">{probe + 1}</text></g>}
-      {lit && value !== undefined && type !== 'board' && type !== 'serial' && value !== 'no error' && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
+      {lit && value !== undefined && type !== 'board' && type !== 'serial' && value !== 'no error' && !film && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
+      {film && !broken && <Film from={key(w.from)} d={d} colour={colour} text={said} />}
     </g>
   )
 }, (p, q) => p.w === q.w && p.a.x === q.a.x && p.a.y === q.a.y && p.b.x === q.b.x && p.b.y === q.b.y)
 
+/** Beside a dot: nothing for a connection or an empty error. */
+const said = (v: any) => (v === null || v === undefined || v === 'no error' || (typeof v === 'object' && !Array.isArray(v)) ? '' : brief(v))
 export function brief(v: any): string {
   if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(+v.toPrecision(5))
   if (Array.isArray(v)) return `[${v.slice(0, 4).map(brief).join(', ')}${v.length > 4 ? ', …' : ''}]`

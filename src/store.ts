@@ -30,6 +30,8 @@ export interface Live {
   loops: Record<string, number>
   wires?: Record<string, any>
   lit?: string[]
+  /** Values that have just set out along their wires ("node:port"). */
+  flow?: [string, any][]
 }
 export interface Menu { x: number; y: number; items: (MenuItem | null)[] }
 export interface MenuItem {
@@ -343,6 +345,8 @@ export async function run() {
   await checkNow()
   if (state.problems.length) return set({ showProblems: true })
   try {
+    shots.clear()
+    shining = []
     await call('run', { program: state.doc, watch: level(), window: subKey })
     set({ running: true, paused: false, showProblems: false, message: null })
     poll()
@@ -426,10 +430,32 @@ function next(f: () => void) {
   const late = setTimeout(go, 200)
   requestAnimationFrame(go)
 }
+// Highlighting. The engine says once that a block works, or that a value has set
+// out; here it is seen for as long as that takes.
+export const WAY = 600
+let shining: { id: string; until: number }[] = []
+function shine(ids: string[]): string[] {
+  const now = performance.now()
+  shining = [...shining.filter((x) => x.until > now && !ids.includes(x.id)), ...ids.map((id) => ({ id, until: now + 450 }))]
+  return shining.map((x) => x.id)
+}
+export interface Shot { n: number; value: any }
+const shots = new Map<string, Shot>(), watchers = new Set<() => void>()
+let shotCount = 0
+function film(flow: [string, any][]) {
+  for (const [at, value] of flow) shots.set(at, { n: ++shotCount, value })
+  watchers.forEach((f) => f())
+}
+/** The last value that set out from this output. */
+export const useShot = (at: string) => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => shots.get(at))
 async function poll() {
   try {
     const l = await call<Live | null>('snapshot', role === 'panel' ? { widths, watch: false } : { charts: false })
-    if (l) setLive(l)
+    if (l) {
+      if (role === 'diagram' && l.lit) l.lit = shine(l.lit)
+      if (l.flow?.length) film(l.flow)
+      setLive(l)
+    }
     // It pauses by itself at a breakpoint.
     if (l?.running && role === 'diagram' && !!l.paused !== state.paused) set({ paused: !!l.paused })
     if (l?.running) return next(poll)

@@ -28,7 +28,7 @@ function Toolbar() {
   return (
     <header>
       <RunBar act={act} step />
-      <button className={highlight ? 'on' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} data-tip="Highlight execution|Runs slowly and shows the values on the wires." aria-label="Highlight execution"><Icon name="light" /></button>
+      <button className={highlight ? 'on bulb' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} data-tip="Highlight execution|Runs slowly, and shows each value travel along its wire. The lamp is lit while it is on." aria-label="Highlight execution"><Icon name="light" /></button>
       <hr />
       <button onClick={undo} disabled={!past} data-tip="Undo|Ctrl+Z" aria-label="Undo"><Icon name="undo" /></button>
       <button onClick={redo} disabled={!future} data-tip="Redo|Ctrl+Shift+Z" aria-label="Redo"><Icon name="redo" /></button>

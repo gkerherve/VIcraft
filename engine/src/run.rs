@@ -84,7 +84,16 @@ pub struct Run {
     pub watch: AtomicU8,
     seen: Mutex<HashMap<u32, Value>>,
     lit: Mutex<Vec<u32>>,
+    /// Highlighting: the values that set out along their wires, oldest first.
+    flow: Mutex<Vec<(u32, Value)>>,
 }
+
+/// Highlighting: how long a block is lit before it works, and how long a value
+/// is on its way. The page's film (src/Film.tsx) takes as long.
+const LIT: Duration = Duration::from_millis(250);
+const WAY: Duration = Duration::from_millis(600);
+/// More than this is not kept, should nobody look.
+const KEPT: usize = 2000;
 
 impl Run {
     pub fn start(program: Compiled, watch: u8) -> (Arc<Run>, JoinHandle<()>) {
@@ -109,6 +118,7 @@ impl Run {
             watch: AtomicU8::new(watch),
             seen: Mutex::default(),
             lit: Mutex::default(),
+            flow: Mutex::default(),
         });
         let r = run.clone();
         let t = thread::spawn(move || {
@@ -248,6 +258,24 @@ impl Run {
         let lit = std::mem::take(&mut *lock(&self.lit)).iter().map(|k| crate::expand::seen_as(&self.program.ids[*k as usize]).into()).collect();
         (seen, lit)
     }
+    /// What has set out along the wires since last asked.
+    pub fn flowed(&self) -> Vec<(&str, Value)> {
+        std::mem::take(&mut *lock(&self.flow)).into_iter().map(|(k, v)| (self.program.labels[k as usize].as_str(), v)).collect()
+    }
+    /// Shows these values on their way, and waits until they are there.
+    fn film(&self, b: &Block, s: &[Value], slots: impl Iterator<Item = u32>) -> Result<(), Halt> {
+        let mut flow = lock(&self.flow);
+        let before = flow.len();
+        for k in slots {
+            let l = b.label[k as usize];
+            if l != u32::MAX && self.program.wired.contains(&self.program.labels[l as usize]) && flow.len() < KEPT {
+                flow.push((l, s[k as usize].clone()));
+            }
+        }
+        let any = flow.len() > before;
+        drop(flow);
+        if any { self.sleep(Instant::now() + WAY) } else { Ok(()) }
+    }
 
     fn fail(&self, node: Option<u32>, message: String) -> Halt {
         // A device that gives up because the user stopped is no failure.
@@ -267,6 +295,11 @@ impl Run {
         let watch = self.watch.load(Relaxed);
         if watch > 0 {
             self.note(b, s, 0..s.len() as u32);
+            if watch == 2 {
+                // What is there from the start: constants, and what came in through the border.
+                let made: std::collections::HashSet<u32> = b.steps.iter().flat_map(|t| t.out.iter().copied()).collect();
+                self.film(b, s, (0..s.len() as u32).filter(|k| !made.contains(k)))?;
+            }
         }
         if b.parallel {
             self.parallel(b, s, &mut until)?;
@@ -299,13 +332,23 @@ impl Run {
         if !matches!(st.op, Op::ToI32 | Op::ToDbl) {
             self.look(st.node)?;
         }
-        if self.watch.load(Relaxed) == 2 {
-            lock(&self.lit).push(st.node);
-            self.sleep(Instant::now() + Duration::from_millis(250))?;
+        let film = self.watch.load(Relaxed) == 2 && !matches!(st.op, Op::ToI32 | Op::ToDbl);
+        if film {
+            let mut lit = lock(&self.lit);
+            if lit.len() < KEPT {
+                lit.push(st.node);
+            }
+            drop(lit);
+            if !self.program.ids[st.node as usize].contains('/') {
+                self.sleep(Instant::now() + LIT)?;
+            }
         }
         self.step(st, s, until)?;
         if self.watch.load(Relaxed) > 0 {
             self.note(b, s, st.out.iter().copied());
+        }
+        if film && self.watch.load(Relaxed) == 2 {
+            self.film(b, s, st.out.iter().copied())?;
         }
         Ok(())
     }

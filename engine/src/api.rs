@@ -176,6 +176,7 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         let (seen, lit) = r.watched();
         all["wires"] = seen.iter().map(|(k, v)| (k.clone(), v.to_json())).collect::<Map<_, _>>().into();
         all["lit"] = json!(lit);
+        all["flow"] = r.flowed().iter().map(|(k, v)| json!([k, v.to_json()])).collect::<Vec<_>>().into();
     }
     all
 }
