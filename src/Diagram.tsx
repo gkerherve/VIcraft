@@ -13,6 +13,8 @@ import { eventMenu, eventName, settings } from './settings'
 import { palette } from './Toolbars'
 import { cleanUp } from './tidy'
 import { insides } from './subvi'
+import { isIcon } from './icon'
+import { IconPicture } from './IconEditor'
 import { createSub, openInside, toggleBreak, toggleHelp, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
@@ -202,7 +204,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     const c = look(t).colour
     body = <div {...common} onDoubleClick={() => get().tool === 'auto' || get().tool === 'select' ? findOther(n.id) : undefined} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, color: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? <svg viewBox="0 0 30 16" width="30" height="16" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" aria-hidden="true"><path d="M3 8Q9 -4 15 8T27 8" /></svg> : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
-  else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}><b>{n.ports?.title ?? '?'}</b></div>
+  else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}>{isIcon(n.ports?.icon) ? <IconPicture icon={n.ports.icon} size={size(n).w - 6} /> : <b>{n.ports?.title ?? '?'}</b>}</div>
   else {
     const device = s.group === 'Arduino' || s.group === 'Serial'
     body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={size(n).w - 6} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
@@ -214,7 +216,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
 const Stop = ({ x, y }: { x: number; y: number }) => <div className="stop-mark" style={{ left: x - 6, top: y - 6 }} />
 
 function nodeMenu(n: Node): (MenuItem | null)[] {
-  if (n.kind === 'subvi') return [{ text: 'Open sub-VI', do: () => openSub(n.props.sub) }, null]
+  if (n.kind === 'subvi') return [{ text: 'Open sub-VI', do: () => openSub(n.props.sub) }, { text: 'Edit icon and name…', do: () => set({ iconOf: n.props.sub }) }, null]
   if (insides[n.kind]) return [{ text: 'Look inside', do: () => openInside(n.id) }, null]
   return []
 }
@@ -451,8 +453,7 @@ export function DiagramView() {
   }, [])
   // A program just opened: show all of it.
   const saved = use((s) => s.saved)
-  const depth = use((s) => s.around.length)
-  useEffect(() => fit(), [saved.nodes.length && saved.nodes[0].id, depth])
+  useEffect(() => fit(), [saved.nodes.length && saved.nodes[0].id])
 
   const grab = useRef((e: RPointer, id: string, how?: 'size') => {
     if (e.button !== 0 || get().drawing || get().placing) return

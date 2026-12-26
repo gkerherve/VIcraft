@@ -66,7 +66,7 @@ async function program() {
   await checkNow()
   const s = get(), d = s.doc
   return lines({
-    name: d.name, file: s.path, unsaved_changes: dirty(s), running: s.running, ...(s.around.length ? { inside: 'A sub-VI is open: this is what is in it.' } : {}),
+    name: d.name, file: s.path, unsaved_changes: dirty(s), running: s.running,
     blocks: d.nodes.map((n) => ({
       id: n.id, kind: n.kind, ...(n.label ? { label: n.label } : { title: n.ports?.title ?? spec(n.kind).title }),
       ...(n.parent ? { in: (() => { const p = d.nodes.find((q) => q.id === n.parent); return p && hasFrames(p) ? `${n.parent}#${frames(p)[n.frame]}` : n.parent })() } : {}),
@@ -229,7 +229,6 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
   },
   async save_program(a) {
     if (!inApp) throw new Error('Files can only be saved in the app.')
-    if (get().around.length) throw new Error('A sub-VI is open. Ask the user to go back to the program first.')
     const path = a.path ?? get().path
     if (!path) throw new Error('It was never saved: give “path”, a full path that ends in .vicraft.')
     const doc = get().doc

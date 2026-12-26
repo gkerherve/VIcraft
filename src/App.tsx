@@ -4,7 +4,9 @@ import * as E from './edit'
 import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
 import { copyCommand, startMcp, teach } from './mcp'
-import { inApp, onMenu, product, role, send, title, windows } from './link'
+import { inApp, onMenu, product, role, send, subKey, title } from './link'
+import { tellSubs } from './subLink'
+import { IconButton, IconEditor } from './IconEditor'
 import { hasFrames, spec } from './model'
 import { MenuView } from './Menu'
 import { PanelView, Shades } from './Panel'
@@ -18,10 +20,10 @@ import { news } from './news'
 import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
+import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
 
 function Toolbar() {
-  const highlight = use((s) => s.highlight), around = use((s) => s.around)
+  const highlight = use((s) => s.highlight), of = use((s) => s.of)
   const name = use((s) => s.doc.name), changed = use(dirty), past = use((s) => s.past.length), future = use((s) => s.future.length)
   return (
     <header>
@@ -35,12 +37,13 @@ function Toolbar() {
       <PaletteButton />
       <HelpButton />
       <hr />
-      <button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
-      <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button>
-      <button onClick={() => save()} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
-      <select value="" aria-label="Examples" onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>
-      <span className="name"><b>{product}</b> · {around.map((l, k) => <span key={l.key}><button className="way" onClick={() => closeSub(k)} data-tip={`Back to ${l.doc.name}`}>{l.doc.name}</button> › </span>)}{name}{changed ? ' *' : ''}</span>
-      <button onClick={() => windows('switch')} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
+      {!subKey && <><button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
+      <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button></>}
+      <button onClick={() => act('save')} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
+      {!subKey && <select value="" aria-label="Examples" onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>}
+      <IconButton />
+      <span className="name"><b>{product}</b> · {name}{changed ? ' *' : ''}{subKey && of && <small> in {of}</small>}</span>
+      <button onClick={() => showOther()} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
       <button onClick={() => fitWindows()} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
   )
@@ -56,7 +59,7 @@ function Problems() {
       <h4>This program cannot run yet</h4>
       <ul>{list.map((p, k) => {
         const n = nodes.find((q) => q.id === p.node)
-        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? ''])}); if (role === 'panel') windows('switch') }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
+        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? ''])}); if (role === 'panel') showOther() }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
       })}</ul>
       <button onClick={() => set({ showProblems: false })}>Close</button>
     </div>
@@ -99,12 +102,12 @@ const acts: Record<string, () => void> = {
   undo, redo, duplicate: copySelected, delete: deleteSelected,
   'select-all': () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }),
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
-  subvi: createSub, back: () => closeSub(),
+  subvi: createSub, back: () => void closeSub(), icon: () => set({ iconOf: '' }),
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
   grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   start: () => void showStart(), news: () => void showStart(true),
-  switch: () => windows('switch'), tile: () => fitWindows(), 'mcp': copyCommand,
+  switch: () => showOther(), tile: () => fitWindows(), 'mcp': copyCommand,
 }
 async function showStart(news = false) {
   await startWindow('start')
@@ -129,6 +132,8 @@ async function wished(m: Wish) {
     await reply({ t: 'error', text: String(e instanceof Error ? e.message : e) })
   }
 }
+/** In a sub-VI's window these are for the program it is in. */
+const ofProgram = ['new', 'open', 'save', 'save-as', 'save-vi', 'quit', 'start', 'news', 'mcp']
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
 let last = { name: '', at: 0 }
 function act(name: string) {
@@ -138,6 +143,7 @@ function act(name: string) {
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
   if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
   if (role === 'panel' && !['switch', 'tile', 'grid', 'palette', 'help'].includes(name)) return void send({ t: 'do', name })
+  if (subKey && ofProgram.includes(name)) return void tellSubs({ t: 'act', name })
   acts[name]?.()
 }
 const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', g: 'grid', k: 'palette', h: 'help', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
@@ -176,12 +182,12 @@ function keys(e: KeyboardEvent) {
 
 export function App() {
   const palette = use((s) => s.palette), help = use((s) => s.help || (role === 'diagram' && s.tool === 'ask'))
-  const name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
+  const of = use((s) => s.of), name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
   // The diagram's window, which is always there, shows and hides it for both.
   useEffect(() => { if (role === 'diagram') toolsWindow(help ? 'help-show' : 'help-hide') }, [help])
   useEffect(() => {
-    title(`${changed ? '• ' : ''}${product} – ${name} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
-  }, [name, changed])
+    title(`${changed ? '• ' : ''}${product} – ${name}${subKey && of ? ` in ${of}` : ''} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
+  }, [name, changed, of])
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => { if (role === 'diagram' && dirty(get())) e.preventDefault() }
     addEventListener('keydown', keys)
@@ -201,6 +207,7 @@ export function App() {
       <Probes />
       <Problems />
       <MenuView />
+      <IconEditor />
       <Tip />
     </>
   )
@@ -211,9 +218,12 @@ onMenu(act)
 connectWindows(act)
 if (role === 'diagram') {
   findPorts()
-  startMcp()
-  void hearStart<Wish>(wished)
+  // A sub-VI's window hears from the program's what it must show.
+  if (!subKey) {
+    startMcp()
+    void hearStart<Wish>(wished)
+  }
   // In a browser there is no start-up image; the app waits for a choice.
-  if (inApp) check()
+  if (subKey) { /* It comes. */ } else if (inApp) check()
   else load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)
 }

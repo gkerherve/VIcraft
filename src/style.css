@@ -516,3 +516,30 @@ output.number.when { max-width: none; white-space: nowrap; font-size: 13px; widt
 :root:not(.t-mono, .t-blueprint, .t-contrast, .t-phosphor) .structure.event::before { border-radius: 5px; }
 :root:not(.deep, .t-mono, .t-blueprint, .t-contrast, .t-phosphor) .frame-bar { background: linear-gradient(var(--paper, light-dark(#fff, #4a525a)), var(--soft, light-dark(#d5dbe2, #2a2f35))); box-shadow: inset 0 1px light-dark(#fff, #ffffff40), 0 2px 0 light-dark(#6e7989, #0c0e10), 1px 5px 7px #0005; }
 :root:not(.deep, .t-mono, .t-blueprint, .t-contrast, .t-phosphor) :is(.loop-i, .loop-n, .loop-stop, .selector, .timeout) { border-radius: 4px; box-shadow: inset 1px 1px light-dark(#fff, #ffffff30), 1px 2px 3px #0005; } :root:not(.deep, .t-mono, .t-blueprint, .t-contrast, .t-phosphor) :is(.tunnel, .shift):not(.chosen, :hover) { box-shadow: 1px 2px 3px #0006; }
+/* A sub-VI's own icon, and its editor. */
+.own-icon { display: block; image-rendering: pixelated; }
+.node.fn.subvi:has(.own-icon) { padding: 0; }
+.veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #0006; }
+.icon-editor { background: var(--paper, light-dark(#fff, #1d1f23)); color: light-dark(#1a1f26, #e8ebef); border: 1px solid light-dark(#9aa3ad, #4a5058); border-radius: 8px; box-shadow: 0 14px 40px #0007; padding: 14px 16px; font-size: 12.5px; }
+.icon-editor h4 { margin: 0 0 12px; font-size: 14px; display: flex; gap: 14px; align-items: center; }
+.icon-editor label { display: flex; flex-direction: column; gap: 3px; font-weight: 400; }
+.icon-editor h4 label { flex-direction: row; align-items: center; gap: 7px; font-size: 12.5px; flex: 1; }
+.icon-editor h4 input { flex: 1; }
+.icon-editor .tick { flex-direction: row; align-items: center; gap: 6px; }
+.icon-editor input:not([type=checkbox]) { font: inherit; color: inherit; background: light-dark(#fff, #14161a); border: 1px solid light-dark(#a4adb7, #4a5058); border-radius: 4px; padding: 4px 6px; min-width: 0; }
+.icon-editor .work { display: flex; gap: 12px; }
+.icon-editor .kit { display: flex; flex-direction: column; gap: 4px; }
+.icon-editor .kit button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; }
+.icon-editor button { font: inherit; color: inherit; background: light-dark(#f3f5f7, #2a2e34); border: 1px solid light-dark(#a4adb7, #4a5058); border-radius: 5px; padding: 5px 11px; }
+.icon-editor button:disabled { opacity: .45; }
+.icon-editor button.on { background: light-dark(#cfe0f7, #29456b); border-color: #1b5fd0; }
+.icon-editor .main { background: #1b5fd0; border-color: #1b5fd0; color: #fff; }
+.icon-editor .sheet { position: relative; width: 352px; height: 352px; outline: 1px solid light-dark(#7a828c, #6a717a); cursor: crosshair; touch-action: none; }
+.icon-editor .sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, #7778 0 1px, #0000 1px 11px), repeating-linear-gradient(#7778 0 1px, #0000 1px 11px); }
+.icon-editor .side { display: flex; flex-direction: column; gap: 10px; width: 124px; }
+.icon-editor .colours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.icon-editor .colours button { height: 27px; padding: 0; border: 1px solid #0006; }
+.icon-editor .colours .on { outline: 2.5px solid #1b5fd0; outline-offset: 1px; }
+.icon-editor .real { width: 52px; height: 52px; display: grid; place-items: center; border: 3px double #4a5160; border-radius: 4px; background: #fff; }
+.icon-editor footer { display: flex; gap: 7px; margin-top: 13px; } .icon-editor footer i { flex: 1; }
+.icon-editor small { display: block; margin-top: 8px; opacity: .7; }

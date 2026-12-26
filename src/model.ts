@@ -27,13 +27,13 @@ export interface Node {
   /** A breakpoint. */
   stop?: boolean
   /** Sub-VIs: the terminals, from the program inside. */
-  ports?: { title: string; in: Port[]; out: Port[] }
+  ports?: { title: string; icon?: string; in: Port[]; out: Port[] }
 }
 export interface End { node: string; port: string }
 /** `bend`: where the user has put its parts; see `route`. */
 export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[]; /** VIcraft chose the bends, and may choose again. */ auto?: boolean }
 /** What a sub-VI holds. */
-export interface Part { name: string; nodes: Node[]; wires: Wire[] }
+export interface Part { name: string; nodes: Node[]; wires: Wire[]; /** What it looks like as a block: see icon.ts. */ icon?: string }
 export interface Doc extends Part { subs?: Record<string, Part> }
 
 export interface Port { name: string; /** If it is not the name. */ label?: string; type: string; default?: any; /** A whole number that stands for one of these. */ choices?: string[] }

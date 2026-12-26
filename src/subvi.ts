@@ -13,12 +13,20 @@ const isOut = (n: Node) => n.kind.endsWith('_indicator') || n.kind === 'wire_out
  *  Labels are the block's own terminals. Written by scripts/examples.py. */
 export const insides = inside as unknown as Record<string, Part>
 
+export const partOf = (d: Part): Part => ({ name: d.name, nodes: d.nodes, wires: d.wires, ...(d.icon ? { icon: d.icon } : {}) })
+/** Gives a sub-VI an icon, or takes it away; "" is the program itself. */
+export function withIcon(d: Doc, key: string, icon: string | undefined, name?: string): Doc {
+  const look = { icon, ...(name ? { name } : {}) }
+  if (!key) return { ...d, ...look }
+  return d.subs?.[key] ? refresh({ ...d, subs: { ...d.subs, [key]: { ...d.subs[key], ...look } } }) : d
+}
+
 /** The terminals a program has as a block: top to bottom as on its diagram. */
 export function portsOf(p: Part): NonNullable<Node['ports']> {
   const list = (f: (n: Node) => boolean) => p.nodes.filter(f).sort((a, b) => a.y - b.y || a.x - b.x)
   const type = (n: Node) => (n.kind.startsWith('num') ? n.props.rep : n.kind.startsWith('bool') ? 'bool' : n.kind.startsWith('str') ? 'str' : n.props.type ?? 'any')
   return {
-    title: p.name,
+    title: p.name, ...(p.icon ? { icon: p.icon } : {}),
     in: list(isIn).map((n): Port => ({ name: n.id, label: n.label || spec(n.kind).title, type: type(n), ...(n.kind === 'wire_in' || n.kind === 'array_control' ? {} : { default: n.props.value }) })),
     out: list(isOut).map((n): Port => ({ name: n.id, label: n.label || spec(n.kind).title, type: type(n) })),
   }
@@ -33,7 +41,7 @@ export function refresh(d: Doc): Doc {
   const parts = Object.fromEntries(Object.entries(subs).map(([k, p]) => {
     if (!has(p.nodes)) return [k, p]
     const q = tidy({ ...p, nodes: own(p.nodes) })
-    return [k, { name: p.name, nodes: q.nodes, wires: q.wires }]
+    return [k, partOf({ ...p, nodes: q.nodes, wires: q.wires })]
   }))
   return has(d.nodes) || d.subs ? tidy({ ...d, nodes: own(d.nodes), subs: parts }) : d
 }
@@ -57,7 +65,7 @@ export function pruned(d: Doc): Doc {
 /** Takes a program in as a sub-VI, with those it uses itself. */
 export function take(d: Doc, from: Doc): [Doc, string] {
   const key = newId('v'), name = new Map(Object.keys(from.subs ?? {}).map((k) => [k, newId('v')]))
-  const own = (p: Part): Part => ({ name: p.name, wires: p.wires, nodes: p.nodes.map((n) => (n.kind === 'subvi' ? { ...n, props: { ...n.props, sub: name.get(n.props.sub) ?? n.props.sub } } : n)) })
+  const own = (p: Part): Part => ({ ...partOf(p), nodes: p.nodes.map((n) => (n.kind === 'subvi' ? { ...n, props: { ...n.props, sub: name.get(n.props.sub) ?? n.props.sub } } : n)) })
   const subs = { ...d.subs, [key]: own(from) }
   for (const [k, p] of Object.entries(from.subs ?? {})) subs[name.get(k)!] = own(p)
   return [refresh({ ...d, subs }), key]
@@ -161,7 +169,9 @@ export function create(doc: Doc, chosen: Set<string>, types: Record<string, stri
 
 /** Makes a ready-made block a sub-VI of its own, wired as it was. */
 export function own(d: Doc, id: string, sub: Doc): Doc {
-  const key = `own-${id}`, part: Part = { name: sub.name, nodes: sub.nodes, wires: sub.wires }, p = portsOf(part)
+  let key = `own-${id}`
+  while (d.subs?.[key] || sub.subs?.[key]) key += '-'
+  const part = partOf(sub), p = portsOf(part)
   const to = (list: Port[], name: string) => list.find((q) => q.label === name)?.name ?? name
   return refresh({
     ...d, subs: { ...d.subs, ...sub.subs, [key]: part },

@@ -3,7 +3,7 @@
 import { allShapes, booleans, decorations, lists, lookName, numbers, skins, texts, undress } from './faces'
 import { type Props, type Spec, catalogue, colours } from './model'
 
-export interface Entry { kind: string; title: string; group: string; symbol: string; props?: Props; panel: boolean; colour?: string }
+export interface Entry { kind: string; title: string; group: string; symbol: string; props?: Props; panel: boolean; colour?: string; /** A sub-VI's own. */ icon?: string }
 
 const faces: Record<string, [string, Props, string][]> = {
   array_control: [['Numeric Array Control', { type: '[dbl]' }, '[1.2]'], ['Integer Array Control', { type: '[i32]' }, '[12]'], ['Boolean Array Control', { type: '[bool]' }, '[TF]'], ['String Array Control', { type: '[str]' }, '[abc]']],

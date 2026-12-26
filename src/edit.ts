@@ -1,5 +1,6 @@
 // Changes to a program. Each takes a program and gives a new one.
 import { sizeOf } from './faces'
+import { isIcon } from './icon'
 import { portsOf, pruned, refresh } from './subvi'
 import { type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
 
@@ -450,7 +451,7 @@ export function read(text: string): Doc {
   const v = JSON.parse(text)
   if (!['vicraft', 'klab'].includes(v?.format) || !Array.isArray(v.nodes) || !Array.isArray(v.wires)) throw new Error('This is not a VIcraft program.')
   if (v.version > 1) throw new Error('This program was made by a newer VIcraft.')
-  const part = (p: any): Part => ({ name: p.name ?? 'Untitled', wires: p.wires, nodes: p.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) })
+  const part = (p: any): Part => ({ name: p.name ?? 'Untitled', wires: p.wires, ...(isIcon(p.icon) ? { icon: p.icon } : {}), nodes: p.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) })
   if (!v.subs) return part(v)
   return refresh({ ...part(v), subs: Object.fromEntries(Object.entries(v.subs).map(([k, p]) => [k, part(p)])) })
 }

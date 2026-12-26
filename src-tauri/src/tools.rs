@@ -34,6 +34,8 @@ struct Now {
     wins: BTreeMap<String, Win>,
     /// The owner worked in.
     active: usize,
+    /// The windows in front of each kind: a sub-VI has its own.
+    front: [Option<String>; 2],
     /// Another program is in front.
     away: bool,
 }
@@ -64,6 +66,19 @@ fn first(k: usize) -> String {
 pub fn owner_of(label: &str) -> Option<usize> {
     let of = label.strip_prefix("tools-")?.split('-').next()?;
     OWNERS.iter().position(|o| *o == of)
+}
+/// Which kind of window this is: a block diagram or a front panel.
+fn kind_of(label: &str) -> Option<usize> {
+    OWNERS.iter().position(|o| *o == label).or(label.starts_with("sub-").then_some(0)).or(label.starts_with("subpanel-").then_some(1))
+}
+/// The window that the palette of this kind works for now.
+pub fn front(app: &AppHandle, k: usize) -> String {
+    now(app, |n| n.front[k].clone()).filter(|l| app.get_webview_window(l).is_some()).unwrap_or(OWNERS[k].into())
+}
+/// A sub-VI's window goes.
+pub fn gone(app: &AppHandle, label: &str) {
+    now(app, |n| n.front.iter_mut().for_each(|f| if f.as_deref() == Some(label) { *f = None }));
+    sync(app);
 }
 fn is_group(label: &str) -> bool {
     label.matches('-').count() > 1
@@ -125,7 +140,7 @@ fn sync(app: &AppHandle) {
         for (label, want) in all {
             let Some(w) = me.get_webview_window(&label) else { continue };
             let there = |o: &str| me.get_webview_window(o).is_some_and(|o| o.is_visible().unwrap_or(false));
-            let want = want && match owner_of(&label) { Some(k) => there(OWNERS[k]), None => OWNERS.iter().any(|o| there(o)) };
+            let want = want && match owner_of(&label) { Some(k) => there(&front(&me, k)), None => OWNERS.iter().any(|o| there(o)) };
             if want != w.is_visible().unwrap_or(false) {
                 if want { native::show(&w) } else { let _ = w.hide(); }
             }
@@ -143,8 +158,9 @@ pub fn focused(app: &AppHandle, label: &str, on: bool) {
         now(app, |n| {
             // No palette lies over Getting Started.
             n.away = matches!(label, "start" | "splash");
-            if let Some(k) = OWNERS.iter().position(|o| *o == label) {
+            if let Some(k) = kind_of(label) {
                 n.active = k;
+                n.front[k] = Some(label.into());
             }
         });
         return sync(app);
@@ -245,7 +261,7 @@ pub fn shut(app: &AppHandle, label: &str) {
         now(app, |n| *n.of(label) = Win { ready: true, ..Win::default() });
         sync(app);
     } else if let Some(k) = owner_of(label) {
-        let _ = app.emit_to(OWNERS[k], "tools", json!({ "do": "close" }));
+        let _ = app.emit_to(front(app, k).as_str(), "tools", json!({ "do": "close" }));
     }
 }
 
@@ -266,7 +282,7 @@ fn group(app: &AppHandle, k: usize, name: &str, number: u64) -> tauri::Result<()
         None => {
             let of = if k == 0 { "diagram" } else { "panel" };
             let name = name.replace('&', "%26").replace(' ', "%20").replace('/', "%2F");
-            let w = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("index.html?palette={of}&group={name}").into()))
+            let w = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("index.html?palette={of}&group={name}&owner={}", front(app, k)).into()))
                 .title("VIcraft").inner_size(WIDTH, 120.0).decorations(false).resizable(false).maximizable(false).minimizable(false)
                 .always_on_top(true).skip_taskbar(true).accept_first_mouse(true).visible(false).focused(false)
                 .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).build()?;
@@ -314,8 +330,8 @@ pub fn watch_pointer(app: AppHandle) {
 pub async fn palette(app: AppHandle, window: WebviewWindow, what: String, x: f64, y: f64, tool: Option<Value>) -> Result<(), String> {
     let label = window.label().to_string();
     // The owner itself, or one of its palettes.
-    let Some(k) = owner_of(&label).or(OWNERS.iter().position(|o| *o == label)).or((label == HELP).then(|| now(&app, |n| n.active))) else { return Ok(()) };
-    let (Some(own), Some(owner)) = (app.get_webview_window(&first(k)), app.get_webview_window(OWNERS[k])) else { return Ok(()) };
+    let Some(k) = owner_of(&label).or(kind_of(&label)).or((label == HELP).then(|| now(&app, |n| n.active))) else { return Ok(()) };
+    let (Some(own), Some(owner)) = (app.get_webview_window(&first(k)), app.get_webview_window(&front(&app, k))) else { return Ok(()) };
     match what.as_str() {
         "show" | "hide" => {
             now(&app, |n| {
@@ -376,7 +392,7 @@ pub async fn palette(app: AppHandle, window: WebviewWindow, what: String, x: f64
         "drag" | "drop" => (|| {
             let (c, p, f) = (app.cursor_position()?, owner.outer_position()?, owner.scale_factor()?);
             let size: LogicalSize<f64> = owner.outer_size()?.to_logical(f);
-            app.emit_to(OWNERS[k], "tools", json!({ "do": what, "tool": tool, "x": (c.x - p.x as f64) / f, "y": (c.y - p.y as f64) / f, "h": size.height }))?;
+            app.emit_to(owner.label(), "tools", json!({ "do": what, "tool": tool, "x": (c.x - p.x as f64) / f, "y": (c.y - p.y as f64) / f, "h": size.height }))?;
             if what == "drop" { key(&app, &owner) } else { Ok(()) }
         })(),
         _ => Ok(()),

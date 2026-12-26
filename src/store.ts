@@ -5,7 +5,9 @@ import { type Opened, readFile, call, openFile, saveFile, saveVI } from './api'
 import { remember } from './startLink'
 import { read, tidy, write } from './edit'
 import { layWires } from './tidy'
-import { inApp, listen, role, send, windows } from './link'
+import { inApp, listen, role, send, subKey, windows } from './link'
+import { closeWindow, hearSubs, openWindow, showWindow, tellSubs } from './subLink'
+import { chain, insideKey, keyNow, partAt, putAt } from './subPlace'
 import type { Doc, Part, Term } from './model'
 import * as S from './subvi'
 import { bars, keepTheme, keptTheme, wear } from './theme'
@@ -55,9 +57,6 @@ export interface MenuItem {
   find?: Entry[]
 }
 
-/** A program left behind to work on a sub-VI in it. */
-interface Level { doc: Doc; past: Doc[]; future: Doc[]; /** The sub-VI opened. */ key: string; /** What it was then, and when last saved. */ was: Doc; saved: Doc }
-
 export type Tool = 'auto' | 'select' | 'wire' | 'hand' | 'ask' | 'probe' | 'break'
 
 interface State {
@@ -69,8 +68,11 @@ interface State {
   theme: string
   /** What the mouse does on the diagram. */
   tool: Tool
-  /** From the program itself to the one around the sub-VI shown. */
-  around: Level[]
+  /** A sub-VI's window: the sub-VIs that cannot be put into it, and the program's name. */
+  within: string[]
+  of: string
+  /** The icon editor is open, for this sub-VI; "" for what this window shows. */
+  iconOf: string | null
   doc: Doc
   past: Doc[]
   future: Doc[]
@@ -105,14 +107,18 @@ const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {
+  const was = state
   take(p)
-  if (role === 'diagram') tell(p)
+  if (role === 'diagram') {
+    tell(p)
+    if (state.doc !== was.doc) subKey ? report(was) : spread()
+  }
   else {
     if (p.selected) send({ t: 'select', ids: [...p.selected] })
     if (p.message !== undefined) send({ t: 'message', text: p.message })
@@ -156,17 +162,102 @@ export async function connectWindows(act: (name: string) => void) {
       case 'select': return set({ selected: new Set(m.ids) })
       case 'message': return set({ message: m.text })
       case 'ask': case 'told': return void dispatchEvent(new CustomEvent(`klab-${m.t}`, { detail: m }))
-      case 'help': return set({ help: m.on })
-      case 'theme': wear(m.id); return set({ theme: m.id })
+      case 'help': if (role === 'diagram') tellSubs({ t: 'help', on: m.on }); return set({ help: m.on })
+      case 'theme': if (role === 'diagram') tellSubs({ t: 'theme', id: m.id }); wear(m.id); return set({ theme: m.id })
       case 'do': return act(m.name)
       case 'find': set({ selected: new Set([m.id]) }); return void dispatchEvent(new CustomEvent('klab-found', { detail: m.id }))
     }
   })
+  await connectSubs(act)
   if (role === 'panel') send({ t: 'hello' })
   else {
     tell(state)
     bars(state.theme)
   }
+}
+
+// Sub-VIs in windows of their own. The program's window (the root) has the whole
+// program; the others report each change to it, and hear what became of theirs.
+/** Root: what each of them was last told, and its last change taken in. */
+const known = new Map<string, { ack: number; told: string }>()
+let spreading = false
+function spread() {
+  if (!known.size || spreading) return
+  spreading = true
+  queueMicrotask(() => { spreading = false; known.forEach((_, key) => tellSub(key)) })
+}
+function tellSub(key: string, always = false) {
+  const k = known.get(key)
+  if (!k) return
+  const doc = partAt(state.doc, key), of = state.doc.name, told = JSON.stringify([doc, of])
+  if (!always && told === k.told) return
+  k.told = told
+  tellSubs({ t: 'state', key, ack: k.ack, doc, within: doc ? chain(state.doc, key) : [], of })
+}
+/** Sub-VI: how many changes were sent; nothing before the first answer. */
+let reported = 0, begunSub = false
+function report(was: State) {
+  if (!begunSub) return
+  // Only the sub-VIs that this changed: the others may be changed elsewhere.
+  const subs = Object.fromEntries(Object.entries(state.doc.subs ?? {}).filter(([k, p]) => was.doc.subs?.[k] !== p))
+  tellSubs({ t: 'changed', key: subKey, n: ++reported, doc: { ...S.partOf(state.doc), subs }, quiet: state.past === was.past })
+}
+/** Undo in a sub-VI's window takes back only what was done there: its old
+ *  programs get the other sub-VIs as they are now. */
+function rebased(d: Doc, was: Doc, doc: Doc): Doc {
+  const changed = Object.entries(doc.subs ?? {}).filter(([k, p]) => JSON.stringify(was.subs?.[k]) !== JSON.stringify(p))
+  return changed.length ? { ...d, subs: { ...d.subs, ...Object.fromEntries(changed) } } : d
+}
+const whole = (d: Doc | undefined) => d && (subKey ? S.refresh(d) : d)
+async function connectSubs(act: (name: string) => void) {
+  await hearSubs((m) => {
+    if (m.t === 'theme') {
+      if (m.id === state.theme) return
+      wear(m.id)
+      set({ theme: m.id })
+      if (role === 'diagram') send(m)
+    } else if (m.t === 'help') {
+      if (m.on === state.help) return
+      set({ help: m.on })
+      if (role === 'diagram') send(m)
+    } else if (m.t === 'palette') { if (m.of === role && m.on !== state.palette) set({ palette: m.on }) }
+    else if (role === 'panel') return
+    else if (!subKey) {
+      if (m.t === 'act') return act(m.name)
+      if (m.t === 'hello') {
+        known.set(m.key, { ack: 0, told: '' })
+        return tellSub(m.key, true)
+      }
+      if (m.t !== 'changed') return
+      known.set(m.key, { told: '', ...known.get(m.key), ack: m.n })
+      const { doc } = state, next = putAt(doc, m.key, m.doc)
+      if (next !== doc) {
+        const put = () => (keyNow(doc, m.key) === keyNow(next, m.key) ? next : layWires(next))
+        m.quiet ? (quietly(put), check()) : edit(put)
+      }
+      tellSub(m.key, true)
+    } else if (m.t === 'close') void closeSub()
+    else if (m.t === 'state' && m.key === subKey) {
+      if (!m.doc) return void closeSub()
+      if (!begunSub) {
+        const doc = layWires(m.doc)
+        set({ doc, saved: doc, within: m.within, of: m.of })
+        begunSub = true
+        void checkNow().then(showWindow)
+      } else if (m.ack < reported) take({ within: m.within, of: m.of })
+      else {
+        const { doc: was } = state, doc = m.doc, again = (d: Doc) => rebased(d, was, doc)
+        take({ doc, within: m.within, of: m.of, past: state.past.map(again), future: state.future.map(again) })
+        tell({ doc })
+        check()
+      }
+    }
+  })
+  if (role === 'panel') return
+  if (subKey) {
+    tellSubs({ t: 'hello', key: subKey })
+    setTimeout(() => { if (!begunSub) { say('The program this sub-VI belongs to is not open.'); void showWindow() } }, 4000)
+  } else if (!inApp) addEventListener('pagehide', () => tellSubs({ t: 'close' }))
 }
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))
 export const use = <T>(f: (s: State) => T): T => useSyncExternalStore(subscribe, () => f(state))
@@ -211,14 +302,14 @@ export function quietly(f: (d: Doc) => Doc) {
 const keep = (id: string, value: any) =>
   quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) }))
 export function undo() {
-  const doc = state.past.at(-1)
+  const doc = whole(state.past.at(-1))
   if (!doc) return
   joined = ''
   set({ doc, past: state.past.slice(0, -1), future: [state.doc, ...state.future], selected: new Set(), wiring: null })
   check()
 }
 export function redo() {
-  const [doc, ...future] = state.future
+  const [then, ...future] = state.future, doc = whole(then)
   if (!doc) return
   joined = ''
   set({ doc, past: [...state.past, state.doc], future, selected: new Set(), wiring: null })
@@ -252,7 +343,7 @@ export async function run() {
   await checkNow()
   if (state.problems.length) return set({ showProblems: true })
   try {
-    await call('run', { program: state.doc, watch: level() })
+    await call('run', { program: state.doc, watch: level(), window: subKey })
     set({ running: true, paused: false, showProblems: false, message: null })
     poll()
   } catch (e) {
@@ -288,6 +379,7 @@ export function toggleBreak(id: string) {
 export function togglePalette() {
   set({ palette: !state.palette })
   localStorage.setItem(paletteKey, state.palette ? 'on' : 'off')
+  if (inApp) tellSubs({ t: 'palette', of: role, on: state.palette })
 }
 export function chooseTheme(id: string) {
   wear(id)
@@ -295,15 +387,16 @@ export function chooseTheme(id: string) {
   keepTheme(id)
   bars(id)
   send({ t: 'theme', id })
+  if (role === 'diagram') tellSubs({ t: 'theme', id })
 }
 export function toggleHelp(on = !state.help) {
   set({ help: on })
   localStorage.setItem(helpKey, on ? 'on' : 'off')
-  if (inApp) send({ t: 'help', on })
+  if (inApp) { send({ t: 'help', on }); if (role === 'diagram') tellSubs({ t: 'help', on }) }
 }
 export const getLive = () => live
 export async function abort() {
-  await call('abort').catch(say)
+  await call('abort', { window: subKey }).catch(say)
 }
 export function setHighlight(highlight: boolean) {
   set({ highlight })
@@ -349,62 +442,33 @@ async function poll() {
   }
 }
 
-/** Level k's program as it is now. */
-const now = (s: State, k: number) => s.around[k]?.doc ?? s.doc
-export const dirty = (s: State) => (now(s, 0) !== s.saved && (now(s, 0).nodes.length > 0 || s.path !== null)) || s.around.some((l, k) => now(s, k + 1) !== l.saved)
+/** A sub-VI is saved with its program. */
+export const dirty = (s: State) => !subKey && s.doc !== s.saved && (s.doc.nodes.length > 0 || s.path !== null)
 /** It is as in this file now. */
 export function saved(doc: Doc, path: string) {
   const name = path.split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, ''), named = { ...state.doc, name }
   set({ path, doc: named, saved: state.doc === doc ? named : state.saved })
 }
-/** The program with the changes made in the sub-VIs now open put into it. */
-const insideKey = 'inside:'
-function put(l: Level, sub: Doc): Doc {
-  if (sub === l.was) return l.doc
-  if (l.key.startsWith(insideKey)) return layWires(S.own(l.doc, l.key.slice(insideKey.length), sub))
-  const part: Part = { name: sub.name, nodes: sub.nodes, wires: sub.wires }
-  return S.refresh({ ...l.doc, subs: { ...l.doc.subs, ...sub.subs, [l.key]: part } })
-}
-const whole = (s: State) => s.around.reduceRight((sub, l) => put(l, sub), s.doc)
 
-const still = () => {
-  if (state.running) say('Stop the program first.')
-  return !state.running
+/** Opens a sub-VI in a window of its own. */
+function openPart(key: string, p: Part) {
+  const { diagram } = sizes({ ...p, subs: state.doc.subs }, !inApp)
+  openWindow(key, diagram.w, diagram.h).catch(say)
 }
-const fresh = { selected: new Set<string>(), wiring: null, probes: [], problems: [], types: {}, coerced: new Set<string>(), showProblems: false, message: null }
-/** Shows what is in a sub-VI, to be changed or tried on its own. */
 export function openSub(key: string) {
   const p = state.doc.subs?.[key]
-  if (p) enter(key, p)
+  if (p) openPart(key, p)
 }
 /** Shows what a ready-made block does, built from smaller blocks. Once it is
  *  changed, that block becomes a sub-VI of its own; the others stay. */
 export function openInside(id: string) {
   const n = state.doc.nodes.find((q) => q.id === id), p = n && S.insides[n.kind]
-  if (p) enter(insideKey + id, p)
+  if (p) openPart(insideKey(subKey, id), p)
 }
-function enter(key: string, p: Part) {
-  if (!still()) return
-  if (state.around.some((l) => l.key === key)) return say(`“${p.name}” is already open.`)
-  const doc = layWires({ ...p, subs: state.doc.subs })
-  joined = ''
-  set({ ...fresh, around: [...state.around, { doc: state.doc, past: state.past, future: state.future, key, was: doc, saved: doc }], doc, past: [], future: [] })
-  setLive(nothing)
-  check()
-}
-/** Back to the program at level `k`. */
-export function closeSub(k = state.around.length - 1) {
-  if (k < 0 || k >= state.around.length || !still()) return
-  while (state.around.length > k) {
-    const l = state.around.at(-1)!, clean = !dirty(state), doc = put(l, state.doc), around = state.around.slice(0, -1)
-    const changed = doc !== l.doc
-    // Saved with the change in it: then it is still as saved.
-    if (clean && around.length) around[around.length - 1] = { ...around[around.length - 1], saved: doc }
-    set({ ...fresh, around, doc, past: changed ? [...l.past, l.doc] : l.past, future: changed ? [] : l.future, ...(clean && !around.length ? { saved: doc } : {}) })
-  }
-  joined = ''
-  setLive(nothing)
-  check()
+export async function closeSub() {
+  if (!subKey) return
+  if (state.running) await abort()
+  await closeWindow()
 }
 export function createSub() {
   try {
@@ -439,6 +503,8 @@ export async function fitWindows(doc = state.doc) {
   setTimeout(show, 150)
   setTimeout(() => { removeEventListener('resize', show); show() }, 700)
 }
+/** The other window of this program; a sub-VI's is made when it is first asked for. */
+export const showOther = () => windows('switch', sizes(state.doc, !inApp && role === 'diagram'))
 /** Before anything was opened, only Getting Started is there. */
 let begun = false
 export async function openEmpty() {
@@ -453,16 +519,18 @@ export async function load(doc: Doc, path: string | null) {
   }
   joined = ''
   doc = layWires(tidy(doc))
-  set({ around: [], doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
+  known.clear()
+  tellSubs({ t: 'close' })
+  set({ iconOf: null, doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
   setLive(nothing)
   check()
   if (inApp) await fitWindows()
 }
 async function mayLeave() {
   if (!dirty(state)) return true
-  if (!inApp) return confirm(`Leave “${now(state, 0).name}” without saving it?`)
+  if (!inApp) return confirm(`Leave “${state.doc.name}” without saving it?`)
   const { ask } = await import('@tauri-apps/plugin-dialog')
-  return ask(`Leave “${now(state, 0).name}” without saving it?`, { title: 'VIcraft', kind: 'warning' })
+  return ask(`Leave “${state.doc.name}” without saving it?`, { title: 'VIcraft', kind: 'warning' })
 }
 export async function quit() {
   if (await mayLeave()) windows('quit')
@@ -493,19 +561,11 @@ export async function open(text?: string) {
 }
 export async function save(as = false) {
   try {
-    const doc = state.doc
-    const { around } = state, all = whole(state)
-    const r = await saveFile(as ? null : state.path, all.name, write(all))
+    const doc = state.doc, r = await saveFile(as ? null : state.path, doc.name, write(doc))
     if (!r) return
     if (r.path) remember(r.path, r.name)
-    const same = state.doc === doc && state.around === around
-    if (!state.around.length) {
-      const named = { ...state.doc, name: r.name }
-      return set({ path: r.path, doc: named, ...(same ? { saved: named } : {}) })
-    }
-    const named = { ...state.around[0].doc, name: r.name }
-    const next = state.around.map((l, k) => ({ ...l, ...(k ? {} : { doc: named }), ...(same ? { saved: now(state, k + 1) } : {}) }))
-    set({ path: r.path, around: next, ...(same ? { saved: named } : {}) })
+    const named = { ...state.doc, name: r.name }
+    set({ path: r.path, doc: named, ...(state.doc === doc ? { saved: named } : {}) })
   } catch (e) {
     say(e)
   }
@@ -515,7 +575,7 @@ export const written = (name: string, notes: string[]) => `“${name}.vi” is s
 /** A copy as a LabVIEW VI; the program itself stays the .vicraft file. */
 export async function saveAsVI() {
   try {
-    const all = whole(state), r = await saveVI(all.name, JSON.parse(write(all)))
+    const all = state.doc, r = await saveVI(all.name, JSON.parse(write(all)))
     if (r) set({ message: written(r.name, r.notes) })
   } catch (e) {
     say(e)

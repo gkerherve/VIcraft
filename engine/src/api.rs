@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 #[derive(Default)]
 pub struct App {
     current: Mutex<Option<(Arc<Run>, Option<JoinHandle<()>>)>>,
+    /// The window that started it: "" for the program's own, else a sub-VI's.
+    window: Mutex<String>,
     /// What an AI asks for.
     pub door: crate::mcp::Door,
 }
@@ -44,14 +46,23 @@ impl App {
             }
             "run" => {
                 let c = compile(&program(&args)?).map_err(|b| b[0].message.clone())?;
+                let from = args["window"].as_str().unwrap_or("");
+                let busy = self.current.lock().unwrap().as_ref().is_some_and(|c| c.0.running());
+                if busy && *self.window.lock().unwrap() != from {
+                    return Err("Another window is running its program. Stop that one first.".into());
+                }
                 self.end();
+                *self.window.lock().unwrap() = from.into();
                 let mut now = self.current.lock().unwrap();
                 let (run, t) = Run::start(c, args["watch"].as_u64().unwrap_or(0) as u8);
                 *now = Some((run, Some(t)));
                 Ok(Value::Null)
             }
+            // With `window`: only what that one started.
             "abort" => {
-                self.end();
+                if args["window"].as_str().is_none_or(|w| *self.window.lock().unwrap() == w) {
+                    self.end();
+                }
                 Ok(Value::Null)
             }
             "pause" => {

@@ -1,7 +1,7 @@
 // The palette as a window of its own, one for each of the two windows:
 // Functions for the block diagram, Controls for the front panel. It holds no
 // program: it is told what it must show, and says what was picked.
-import { inApp, role } from './link'
+import { inApp, label, role } from './link'
 
 /** This page is only the help. */
 export const helping = new URLSearchParams(location.search).has('help')
@@ -21,22 +21,27 @@ export type Ask =
   | { do: 'over'; kind: string; sub?: string }
 /** A tool by its name; a sub-VI of one's own by its key. */
 export interface Tool { title: string; sub?: string }
-export interface Shown { theme: string; some: boolean; running: boolean; held: string; subs: [key: string, name: string][] }
+export interface Shown { theme: string; some: boolean; running: boolean; held: string; subs: [key: string, name: string, icon?: string][] }
 /** From the window to its palette. */
 export type Tell = { t: 'shown'; shown: Shown } | { t: 'find' } | { t: 'at'; x: number; y: number } | { t: 'moved'; x: number; y: number }
 
-const mine = role === 'panel' ? 'panel' : 'main', all = `tools-${mine}`
-const channel = inApp ? null : new BroadcastChannel(`klab-tools-${mine}`)
+const kind = role === 'panel' ? 'panel' : 'main', all = `tools-${kind}`
+/** A palette: the window it now works for, the last one in front. That may be a sub-VI's. */
+let owner = new URLSearchParams(location.search).get('owner') ?? kind
+const channel = inApp ? null : new BroadcastChannel(`klab-tools-${kind}`)
 export async function tellTools(m: Ask | Tell) {
   if (channel) return channel.postMessage({ alone, m })
   const { emit, emitTo } = await import('@tauri-apps/api/event')
   // A window may have several palettes.
-  await (alone ? emitTo(mine, 'tools', m) : emit(all, m))
+  await (alone ? emitTo(owner, 'tools', m) : emit(all, { ...m, from: label, front: document.hasFocus() }))
 }
 export async function hearTools<T extends Ask | Tell>(f: (m: T) => void) {
   if (channel) channel.onmessage = (e) => e.data.alone !== alone && f(e.data.m)
   else {
-    if (alone) await (await import('@tauri-apps/api/event')).listen<T>(all, (e) => f(e.payload))
+    if (alone) await (await import('@tauri-apps/api/event')).listen<T & { from: string; front: boolean }>(all, ({ payload: m }) => {
+      if (m.front) owner = m.from
+      if (m.from === owner) f(m)
+    })
     await (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().listen<T>('tools', (e) => f(e.payload))
   }
 }

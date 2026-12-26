@@ -143,6 +143,51 @@ async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<Ap
     }.map_err(|e| e.to_string())
 }
 
+/// The windows of one sub-VI: its block diagram, "sub-<key>", and its front panel,
+/// "subpanel-<key>". Their pages show themselves when there is something to see.
+#[tauri::command]
+async fn sub_window(app: AppHandle, window: WebviewWindow, what: String, key: String, w: f64, h: f64) -> Result<(), String> {
+    let safe: String = key.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_string() } else { format!("_{:x}", c as u32) }).collect();
+    let (diagram, panel) = (format!("sub-{safe}"), format!("subpanel-{safe}"));
+    let front = |w: &WebviewWindow| w.show().and_then(|_| w.unminimize()).and_then(|_| w.set_focus());
+    match what.as_str() {
+        "diagram" | "panel" => {
+            let (label, page, title, least) = if what == "panel" { (&panel, "panel&", "Front Panel", (240.0, 180.0)) } else { (&diagram, "", "Block Diagram", (640.0, 420.0)) };
+            if let Some(w) = app.get_webview_window(label) {
+                return front(&w).map_err(|e| e.to_string());
+            }
+            let query: String = key.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+            (|| {
+                let f = window.scale_factor()?;
+                let from: LogicalPosition<f64> = window.outer_position()?.to_logical(f);
+                let (mut x, mut y, mut wide, mut high) = (from.x + 40.0, from.y + 40.0, if w > 0.0 { w.max(least.0) } else { 520.0 }, if h > 0.0 { h.max(least.1) } else { 420.0 });
+                if let Some(m) = window.current_monitor()? {
+                    let area = m.work_area();
+                    let (at, size): (LogicalPosition<f64>, LogicalSize<f64>) = (area.position.to_logical(m.scale_factor()), area.size.to_logical(m.scale_factor()));
+                    (wide, high) = (wide.min(size.width * 0.9), high.min(size.height * 0.9 - 28.0));
+                    (x, y) = (x.min(at.x + size.width - wide).max(at.x), y.min(at.y + size.height - high - 28.0).max(at.y));
+                }
+                let made = tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::App(format!("index.html?{page}sub={query}").into()))
+                    .title(title).inner_size(wide, high).min_inner_size(least.0, least.1).position(x, y).visible(what == "panel")
+                    .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).build()?;
+                if what == "panel" { made.set_focus() } else { Ok(()) }
+            })()
+        }
+        "ready" => front(&window),
+        "size" => window.set_size(LogicalSize::new(w, h)),
+        "close" => {
+            for l in [panel, diagram] {
+                if let Some(w) = app.get_webview_window(&l) {
+                    let _ = w.destroy();
+                }
+                tools::gone(&app, &l);
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }.map_err(|e| e.to_string())
+}
+
 /// Puts the Arduino sketch in Documents/VIcraft and shows its folder.
 fn firmware(app: &AppHandle) -> Result<(), String> {
     let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("VIcraft").join("VIcraft_Arduino");
@@ -166,7 +211,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("undo", "Undo", "CmdOrCtrl+Z")?, &item("redo", "Redo", "CmdOrCtrl+Shift+Z")?, &line()?,
         &PredefinedMenuItem::cut(app, None)?, &PredefinedMenuItem::copy(app, None)?, &PredefinedMenuItem::paste(app, None)?, &line()?,
         &item("select-all", "Select All", "CmdOrCtrl+A")?, &item("duplicate", "Duplicate", "CmdOrCtrl+D")?, &item("broken", "Remove Broken Wires", "CmdOrCtrl+B")?, &item("clean-up", "Clean Up Diagram", "CmdOrCtrl+U")?, &line()?,
-        &item("subvi", "Create Sub-VI from Selection", "")?, &item("back", "Back out of the Sub-VI", "")?,
+        &item("subvi", "Create Sub-VI from Selection", "")?, &item("icon", "Edit Icon…", "")?, &item("back", "Close the Sub-VI", "")?,
     ])?;
     let operate = Submenu::with_items(app, "Operate", true, &[
         &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("step", "Step", "F10")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
@@ -203,10 +248,15 @@ fn main() {
                 }
                 return;
             }
-            let front = if app.webview_windows().iter().any(|(l, w)| (l == "panel" || tools::owner_of(l) == Some(1)) && w.is_focused().unwrap_or(false)) { "panel" } else if app.get_webview_window("start").is_some_and(|w| w.is_focused().unwrap_or(false)) { "start" } else { "main" };
-            let _ = app.emit_to(front, "menu", e.id().as_ref());
+            let focused = app.webview_windows().into_iter().find(|(_, w)| w.is_focused().unwrap_or(false)).map(|(l, _)| l);
+            let front = match focused {
+                Some(l) if tools::owner_of(&l).is_some() => tools::front(app, tools::owner_of(&l).unwrap_or(0)),
+                Some(l) if l != tools::HELP && l != "splash" => l,
+                _ => "main".into(),
+            };
+            let _ = app.emit_to(front.as_str(), "menu", e.id().as_ref());
         })
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, picture, tools::palette])
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, picture, tools::palette])
         .setup(|app| {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.
@@ -233,6 +283,8 @@ fn main() {
                         "start" if !seen(w.app_handle(), "main") => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
                         "start" => w.hide(),
                         "splash" => Ok(()),
+                        l if l.starts_with("subpanel-") => w.hide(),
+                        l if l.starts_with("sub-") => w.emit_to(l, "menu", "back"),
                         l if l == tools::HELP || l.starts_with("tools-") => { tools::shut(w.app_handle(), l); Ok(()) }
                         _ => w.emit_to("main", "menu", "quit"),
                     };

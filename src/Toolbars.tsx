@@ -1,3 +1,5 @@
+import { isIcon } from './icon'
+import { IconPicture } from './IconEditor'
 import { lookName, skins, styled } from './faces'
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { inApp, role } from './link'
@@ -64,28 +66,27 @@ const fits = (e: Entry, panel: boolean) => (panel ? e.panel : e.kind !== 'decor'
 const looks = skins.filter((q) => q[0]).map(([v]): [string, string[]] => [lookName(v), styled.map((g) => `${lookName(v)}: ${g}`)])
 const every = () => [...left, ...right, ...looks.flatMap(([, l]) => l.map((n): Group => [n, '']))]
 /** A picture; a sub-VI of one's own shows its name. */
-export const Face = ({ e }: { e: Entry }) => (e.props?.sub ? <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
+export const Face = ({ e }: { e: Entry }) => (e.props?.sub ? isIcon(e.icon) ? <IconPicture icon={e.icon} size={30} /> : <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
 /** A bar of icons, in a menu. */
 export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void }) {
   return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><Face e={e} /></button>)}</div>
 }
 /** Every tool, for a right click on an empty place. */
 export function palette(panel: boolean, pick: (e: Entry) => void): (MenuItem | null)[] {
-  const all = [...entries.filter((e) => fits(e, panel)), ...(panel ? [] : ownSubs(get().doc, get().around))]
+  const all = [...entries.filter((e) => fits(e, panel)), ...(panel ? [] : ownSubs(get().doc, get().within))]
   return [{ text: 'Find', find: all, pick }, ...[...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => fits(e, panel)) })).filter((g) => g.list.length)
     .map(({ name, list }) => ({ text: name, sign: [...left, ...right].find((g) => g[0] === name)![1], tint: [...left, ...right].find((g) => g[0] === name)![2], sub: () => [{ text: '', icons: list, pick }] })),
   ...(panel ? [null, ...looks.map(([look, names]): MenuItem => ({ text: look, sub: () => names.map((n) => n.split(': ')[1]).map((g, k) => ({ text: g, sign: left.concat(right).find((q) => q[0] === g)![1], tint: left.concat(right).find((q) => q[0] === g)![2], sub: () => [{ text: '', icons: of(names[k]), pick }] })) }))] : [])]
 }
 
-export const subEntry = (key: string, name: string): Entry => ({ kind: 'subvi', title: name, group: 'Sub-VIs', symbol: name.slice(0, 4), props: { sub: key }, panel: false, colour: '#4a5160' })
-export const ownSubs = (doc: Doc, around: { key: string }[]) => {
-  const open = around.map((l) => l.key)
+export const subEntry = (key: string, name: string, icon?: string): Entry => ({ kind: 'subvi', title: name, group: 'Sub-VIs', symbol: name.slice(0, 4), icon, props: { sub: key }, panel: false, colour: '#4a5160' })
+export const ownSubs = (doc: Doc, open: string[]) => {
   // Not those that would end up inside themselves.
-  return Object.entries(doc.subs ?? {}).filter(([k, p]) => !open.some((o) => o === k || used(doc, p.nodes).has(o))).map(([k, p]) => subEntry(k, p.name))
+  return Object.entries(doc.subs ?? {}).filter(([k, p]) => !open.some((o) => o === k || used(doc, p.nodes).has(o))).map(([k, p]) => subEntry(k, p.name, p.icon))
 }
 export const fromFile = async () => {
   const key = await insertSub()
-  if (key) set({ wiring: null, drawing: null, placing: subEntry(key, get().doc.subs![key].name) })
+  if (key) set({ wiring: null, drawing: null, placing: subEntry(key, get().doc.subs![key].name, get().doc.subs![key].icon) })
 }
 /** Where the palette was put, in each window. */
 const placeKey = `klab-palette-place-${role}`
@@ -135,8 +136,8 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
   const ok = (e: Entry) => fits(e, panel)
   const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('front')) : pick(e))
   const some = use((s) => s.selected.size > 0) || !!out?.some, running = use((s) => s.running) || !!out?.running
-  const doc = use((s) => s.doc), around = use((s) => s.around)
-  const subs = group === 'Sub-VIs' && !panel ? (out ? out.subs.map(([k, name]) => subEntry(k, name)) : ownSubs(doc, around)) : []
+  const doc = use((s) => s.doc), within = use((s) => s.within)
+  const subs = group === 'Sub-VIs' && !panel ? (out ? out.subs.map(([k, name, icon]) => subEntry(k, name, icon)) : ownSubs(doc, within)) : []
   const list = q ? matches(q).filter(ok).slice(0, 24) : group ? [...of(group).filter(ok), ...subs] : null
   const p = inside(at), name = over || pointed
   const close = () => (only ? (setPinned(false), toolsWindow('shut')) : out ? tellTools({ do: 'close' }) : togglePalette())
@@ -203,10 +204,12 @@ function Tile({ e, pick, out, over }: { e: Entry; pick: (e: Entry) => void; out?
 export function PaletteLink() {
   const open = use((s) => s.palette), some = use((s) => s.selected.size > 0), running = use((s) => s.running), theme = use((s) => s.theme)
   const held = use((s) => s.placing?.props?.sub ?? s.placing?.title ?? (s.drawing ? entries.find((e) => e.kind === s.drawing)!.title : ''))
-  const doc = use((s) => s.doc), around = use((s) => s.around)
-  const subs = role === 'diagram' ? ownSubs(doc, around).map((e): [string, string] => [e.props!.sub, e.title]) : []
+  const doc = use((s) => s.doc), within = use((s) => s.within)
+  const subs = role === 'diagram' ? ownSubs(doc, within).map((e): [string, string, string?] => [e.props!.sub, e.title, e.icon]) : []
   const shown = JSON.stringify({ theme, some, running, held, subs } satisfies Shown), now = useRef(shown)
   now.current = shown
+  // A palette serves several windows: the one in front says again what it is to show.
+  useEffect(() => { const f = () => void tellTools({ t: 'shown', shown: JSON.parse(now.current) }); addEventListener('focus', f); return () => removeEventListener('focus', f) }, [])
   useEffect(() => { tellTools({ t: 'shown', shown: JSON.parse(shown) }) }, [shown])
   useEffect(() => { toolsWindow(open ? 'show' : 'hide') }, [open])
   useEffect(() => {
