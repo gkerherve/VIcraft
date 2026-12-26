@@ -40,10 +40,17 @@ export function hitOf(target: EventTarget | null): Hit {
 const nearest = (list: Term[], p: { x: number; y: number }) => list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
 
 /** A press with one of the special tools. True if it is dealt with. */
-export function useTool(e: RPointer, p: { x: number; y: number }, does: { grab(id: string): void; pan(): void; touch(t: Term): void }): boolean {
+export function useTool(e: RPointer, p: { x: number; y: number }, does: { grab(id: string): void; slide(node: string, tunnel: string): void; pan(): void; touch(t: Term): void }): boolean {
   const { tool, doc, wiring } = get(), hit = hitOf(e.target)
   if (tool === 'hand') return does.pan(), true
-  if (tool === 'select') return hit.node && hit.term && !isStructure(hit.node) ? (does.grab(hit.node.id), true) : false
+  if (tool === 'select') {
+    // Nothing starts a wire here: a terminal is part of its block or tunnel.
+    if (!hit.node || !hit.term) return false
+    const port = hit.term.port, t = hit.node.tunnels?.find((q) => port.startsWith(`${q.id}:`))
+    if (t) does.slide(hit.node.id, t.id)
+    else does.grab(hit.node.id)
+    return true
+  }
   if (tool === 'ask') return true
   if (tool === 'wire') {
     if (hit.term) return false

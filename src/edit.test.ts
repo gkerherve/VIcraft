@@ -183,3 +183,13 @@ test('a shift register becomes two tunnels and keeps its wires', () => {
   expect(d.wires.map((w) => [w.from.port, w.to.port])).toEqual([['value', `${t}:a`], [`${t}:b`, 'x']])
   expect(d.nodes.find((n) => n.id === s.loop)!.tunnels).toHaveLength(1)
 })
+
+test('a selected tunnel goes with the arrow keys, and away with Delete', () => {
+  const s = setup()
+  let d = E.connect(s.d, term(s.d, s.k, 'value'), term(s.d, s.add, 'x'), 'dbl')
+  const q = d.nodes.find((n) => n.id === s.loop)!.tunnels![0], one = new Set([E.tunnelKey(s.loop, q.id)])
+  const moved = E.nudge(d, one, 0, 8).nodes.find((n) => n.id === s.loop)!
+  expect([moved.tunnels![0].y, moved.x]).toEqual([q.y + 8, d.nodes.find((n) => n.id === s.loop)!.x])
+  d = E.remove(d, one)
+  expect([d.wires.length, d.nodes.find((n) => n.id === s.loop)!.tunnels!.length]).toEqual([0, 0])
+})

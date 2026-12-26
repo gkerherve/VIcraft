@@ -76,6 +76,8 @@ const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
   const wired = use((s) => s.doc.wires.some((w) => (t.dir === 'in' ? w.to.node === t.node && w.to.port === t.port : w.from.node === t.node && w.from.port === t.port)))
   const coerced = use((s) => t.dir === 'in' && s.coerced.has(key(t)))
   const shown = n.inputs[t.port] ?? t.default
+  // Beside its tunnel, where it can be hit without taking hold of the tunnel.
+  const edge = t.x < n.x + size(n).w / 2 ? n.x : n.x + size(n).w, out = isStructure(n) && t.port.includes(':') && Math.abs(t.x - edge) < 9 ? 5 * Math.sign(t.x - edge) : 0
   const down = (e: RPointer) => {
     if (e.button !== 0) return
     e.stopPropagation()
@@ -90,7 +92,7 @@ const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
     }
   }
   return (
-    <div className={`term ${t.dir} ${wanted ? 'wanted' : ''} ${coerced ? 'coerced' : ''}`} data-term={t.port} data-node={t.node} data-dir={t.dir} style={{ left: t.x - 6, top: t.y - 6, '--c': look(type).colour } as React.CSSProperties}
+    <div className={`term ${t.dir} ${wanted ? 'wanted' : ''} ${coerced ? 'coerced' : ''}`} data-term={t.port} data-node={t.node} data-dir={t.dir} style={{ left: t.x - 6 + out, top: t.y - 6, '--c': look(type).colour } as React.CSSProperties}
       title={`${t.name}: ${typeName(type ?? '')}${t.dir === 'in' && !wired && shown != null ? ` = ${JSON.stringify(shown)}` : ''}${coerced ? ' (converted)' : ''}`}
       onPointerDown={down} onPointerUp={up}
       onContextMenu={(e) => openMenu(e, [
@@ -288,34 +290,30 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   )
 }
 
+/** Takes hold of a tunnel: a click selects it, a move takes it along its border. */
+function slide(e: RPointer, node: string, id: string) {
+  const n = get().doc.nodes.find((q) => q.id === node)!, y = tunnelY(n, n.tunnels!.find((q) => q.id === id)!), from = toWorld(e.clientX, e.clientY).y
+  let moved = false
+  set({ selected: new Set([E.tunnelKey(node, id)]) })
+  follow((m) => {
+    moved ||= Math.abs(m.clientY - e.clientY) > 3
+    if (moved && !get().running) edit((d) => E.slideTunnel(d, node, id, y + toWorld(m.clientX, m.clientY).y - from), `tunnel${id}`)
+  }, () => {})
+}
+
 function TunnelView({ n, id }: { n: Node; id: string }) {
   const t = n.tunnels!.find((q) => q.id === id)!
   const type = use((s) => s.types[`${n.id}:${id}:${t.kind === 'shift' ? 'get' : 'b'}`])
   const whole = use((s) => (n.kind !== 'case' && n.kind !== 'event') || t.kind === 'in' || t.default || frames(n).every((_, f) => s.doc.wires.some((w) => w.parent === n.id && w.frame === f && w.to.port === `${id}:a`)))
   const y = n.y + tunnelY(n, t), c = look(type).colour, w = size(n).w
-  const drag = (e: RPointer) => {
-    if (e.button !== 0) return
-    e.stopPropagation()
-    const el = e.currentTarget as HTMLElement, from = toWorld(e.clientX, e.clientY)
-    let moved = false
-    el.setPointerCapture(e.pointerId)
-    el.onpointermove = (m) => {
-      moved ||= Math.abs(m.clientY - e.clientY) > 3
-      if (moved && !get().running) edit((d) => E.slideTunnel(d, n.id, id, y - n.y + toWorld(m.clientX, m.clientY).y - from.y), `tunnel${id}`)
-    }
-    el.onpointerup = () => {
-      el.onpointermove = el.onpointerup = null
-      // A click that moves nothing starts a wire, on the side clicked.
-      if (!moved) touchTerm(terms(n).filter((q) => q.port.startsWith(`${id}:`)).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0])
-    }
-  }
+  const chosen = use((s) => s.selected.has(E.tunnelKey(n.id, id))) ? 'chosen' : ''
   const menu = (e: React.MouseEvent) => openMenu(e, tunnelMenu(n, `${id}:`).slice(1))
-  const hold = { onPointerDown: drag, onContextMenu: menu, 'data-tunnel': id }, tip = 'Drag it up or down. Right-click for its kinds.'
-  if (t.kind === 'shift') return <>{[w - 8, ...Array(1 + (t.more ?? 0)).fill(-8)].map((x, k) => <div key={k} className="shift" style={{ left: n.x + x, top: y - 9 + 18 * Math.max(0, k - 1), borderColor: c, color: c }} {...hold} title={`Shift register${k > 1 ? `: ${k} turns ago` : ''}. ${tip}`}>{k ? '▼' : '▲'}</div>)}</>
+  const hold = { onPointerDown: (e: RPointer) => { if (e.button === 0) { e.stopPropagation(); slide(e, n.id, id) } }, onContextMenu: menu, 'data-tunnel': id, 'data-node': n.id }, tip = 'Drag it up or down. Right-click for its kinds.'
+  if (t.kind === 'shift') return <>{[w - 8, ...Array(1 + (t.more ?? 0)).fill(-8)].map((x, k) => <div key={k} className={`shift ${chosen}`} style={{ left: n.x + x, top: y - 9 + 18 * Math.max(0, k - 1), borderColor: c, color: c }} {...hold} title={`Shift register${k > 1 ? `: ${k} turns ago` : ''}. ${tip}`}>{k ? '▼' : '▲'}</div>)}</>
   const x = n.x + (t.kind === 'in' ? -6 : w - 6), kind = t.index ? 'indexing' : t.join ? 'concatenating' : isLoop(n) && t.kind === 'out' ? 'last value' : ''
   return <>
-    <div className={`tunnel ${t.index || t.join ? 'index' : ''} ${whole ? '' : 'part'}`} style={{ left: x, top: y - 6, borderColor: c, background: whole && !t.index && !t.join ? c : undefined, color: c }} {...hold} title={`Tunnel${kind && `: ${kind}`}${t.when ? ', conditional' : ''}. ${tip}`}>{t.index ? '[]' : t.join ? '+' : ''}</div>
-    {t.when && <div className="tunnel when" style={{ left: x, top: y + 8 }} {...hold} title="Only turns with True here count">?</div>}
+    <div className={`tunnel ${t.index || t.join ? 'index' : ''} ${whole ? '' : 'part'} ${chosen}`} style={{ left: x, top: y - 6, borderColor: c, background: whole && !t.index && !t.join ? c : undefined, color: c }} {...hold} title={`Tunnel${kind && `: ${kind}`}${t.when ? ', conditional' : ''}. ${tip}`}>{t.index ? '[]' : t.join ? '+' : ''}</div>
+    {t.when && <div className={`tunnel when ${chosen}`} style={{ left: x, top: y + 8 }} {...hold} title="Only turns with True here count">?</div>}
   </>
 }
 
@@ -515,7 +513,7 @@ export function DiagramView() {
         const p = toWorld(e.clientX, e.clientY)
         setMouse(p)
         if (tool === 'auto' || e.button !== 0 || placing || drawing || (e.target as Element).closest('.zoom, input, .frame-bar')) return
-        if (useTool(e, p, { grab: (id) => grab(e, id), touch: touchTerm, pan: () => { const v = view; follow((m) => setView({ ...v, x: v.x + m.clientX - e.clientX, y: v.y + m.clientY - e.clientY }), () => {}) } })) e.stopPropagation()
+        if (useTool(e, p, { grab: (id) => grab(e, id), slide: (node, t) => slide(e, node, t), touch: touchTerm, pan: () => { const v = view; follow((m) => setView({ ...v, x: v.x + m.clientX - e.clientX, y: v.y + m.clientY - e.clientY }), () => {}) } })) e.stopPropagation()
       }}
       onContextMenu={(e) => {
         // The first right click lets go of what is held.

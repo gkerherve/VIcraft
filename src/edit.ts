@@ -109,7 +109,12 @@ export function tidy(doc: Doc): Doc {
   }
 }
 
+/** What a selected tunnel goes by among the selected things. */
+export const tunnelKey = (node: string, tunnel: string) => `${node}>${tunnel}`
+const tunnelsOf = (ids: Set<string>) => [...ids].filter((k) => k.includes('>')).map((k) => k.split('>') as [string, string])
+
 export function remove(doc: Doc, ids: Set<string>): Doc {
+  for (const [n, t] of tunnelsOf(ids)) doc = changeTunnel(doc, n, t, null)
   const gone = descendants(doc, ids)
   return tidy({ ...doc, nodes: doc.nodes.filter((n) => !gone.has(n.id)), wires: doc.wires.filter((w) => !ids.has(w.id) && !gone.has(w.from.node) && !gone.has(w.to.node)) })
 }
@@ -252,6 +257,7 @@ export function addOnPanel(doc: Doc, kind: string, props: Props | undefined, x?:
 
 /** Moves nodes on the diagram, with what is in them; they may enter or leave a structure. */
 export function nudge(doc: Doc, ids: Set<string>, dx: number, dy: number): Doc {
+  for (const [id, t] of tunnelsOf(ids)) { const q = doc.nodes.find((n) => n.id === id)?.tunnels?.find((q) => q.id === t); if (q && dy) doc = slideTunnel(doc, id, t, q.y + dy) }
   const own = new Set(doc.nodes.filter((n) => ids.has(n.id)).map((n) => n.id))
   if (!own.size) return doc
   const all = descendants(doc, own)
