@@ -263,7 +263,7 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   const show = (k: number) => quietly((d) => E.change(d, n.id, { show: (k + list.length) % list.length }))
   return (
     <>
-      <div className={`structure ${n.kind} ${st.className}`} style={{ left: n.x, top: n.y, width: w, height: h }} title={st.wrong} />
+      <div className={`structure ${n.kind} ${st.className}`} style={{ left: n.x - 4, top: n.y - 4, width: w + 8, height: h + 8 }} title={st.wrong} />
       {edge({ left: n.x - 5, top: n.y - 5, width: w + 10, height: 12 }, 't')}
       {edge({ left: n.x - 5, top: n.y + h - 7, width: w + 10, height: 12 }, 'b')}
       {edge({ left: n.x - 5, top: n.y, width: 12, height: h }, 'l')}
