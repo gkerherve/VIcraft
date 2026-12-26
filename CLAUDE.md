@@ -69,6 +69,10 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Not taken over: event, disable, in-place and flat sequence structures, local variables, property nodes, feedback nodes, default values of controls, free text. LabVIEW 8.5 and older keep their types elsewhere (`TRec`), so names and types are missing there; LabVIEW 7 and older cannot be read.
 - `cargo run --release --example vis -- <folder>` opens every VI in a folder and counts what is missing; `--example run_vi -- <file> <ms> "Label=value"` runs one. VIs belong to whoever made them: none go in this repository. The tests build their own small file.
 
+## Starting
+
+`splash` (the start-up image) and `start` (Getting Started, with What's New) are windows of `src/Start.tsx`; they ask the diagram's window for everything (`src/startLink.ts`). The diagram and the panel stay hidden until a program is opened (`arrange` in `main.rs` shows them and puts Getting Started away). A version with something new for the user gets an entry at the top of `src/news.ts`.
+
 ## The front panel's palette
 
 `src/faces.ts` lists every shape of a control; the palette, the right-click menu, the Style menu, sizes and pictures follow it. Each look (`skins`) has all groups again in the palette: "Silver: Paths" holds "File Path Control (Silver)" (`inGroup`, `byTitle`). Titles of tools must be unique: a palette's own window sends only the title. Decorations are nodes of kind `decor` with the parent `#panel`, so that no diagram shows them, and the engine leaves them out before it checks a program.

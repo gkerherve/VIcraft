@@ -14,7 +14,7 @@ export async function call<T = unknown>(op: string, args: object = {}): Promise<
 const kinds = [{ name: 'kLab program', extensions: ['klab'] }]
 const readable = [{ name: 'kLab programs and LabVIEW VIs', extensions: ['klab', 'vi'] }]
 
-export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[] }
+export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[]; /** The file, also of a VI. */ from?: string }
 export const isVI = (path: string) => /\.vi$/i.test(path)
 /** A LabVIEW VI as a kLab program. It has no path: it is saved as a new file. */
 export async function readVI(from: { path: string } | { name: string; bytes: number[] }): Promise<Opened> {
@@ -22,15 +22,19 @@ export async function readVI(from: { path: string } | { name: string; bytes: num
   return { path: null, name: r.program.name, text: JSON.stringify(r.program), notes: r.notes }
 }
 
+export async function pickProgram(): Promise<string | null> {
+  return (await import('@tauri-apps/plugin-dialog')).open({ filters: readable, multiple: false })
+}
+export async function readFile(path: string): Promise<Opened> {
+  if (isVI(path)) return { ...(await readVI({ path })), from: path }
+  const { invoke } = await import('@tauri-apps/api/core')
+  return { path, name: baseName(path), text: await invoke('read_program', { path }), from: path }
+}
 /** Asks for a file and gives its path and text. */
 export async function openFile(): Promise<Opened | null> {
   if (inWindow) {
-    const { open } = await import('@tauri-apps/plugin-dialog')
-    const path = await open({ filters: readable, multiple: false })
-    if (!path) return null
-    if (isVI(path)) return readVI({ path })
-    const { invoke } = await import('@tauri-apps/api/core')
-    return { path, name: baseName(path), text: await invoke('read_program', { path }) }
+    const path = await pickProgram()
+    return path ? readFile(path) : null
   }
   return new Promise((done, fail) => {
     const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.klab,.vi' })

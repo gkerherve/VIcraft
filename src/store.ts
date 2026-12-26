@@ -1,7 +1,8 @@
 // What the window shows: the program with its undo steps, the selection, and
 // the running program's values.
 import { useSyncExternalStore } from 'react'
-import { call, openFile, saveFile } from './api'
+import { type Opened, readFile, call, openFile, saveFile } from './api'
+import { remember } from './startLink'
 import { read, tidy, write } from './edit'
 import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
@@ -230,7 +231,7 @@ export function toggleGrid() {
 }
 
 let timer = 0
-function check() {
+export function check() {
   clearTimeout(timer)
   timer = window.setTimeout(checkNow, 60)
 }
@@ -438,7 +439,13 @@ export async function fitWindows(doc = state.doc) {
   setTimeout(show, 150)
   setTimeout(() => { removeEventListener('resize', show); show() }, 700)
 }
+/** Before anything was opened, only Getting Started is there. */
+let begun = false
+export async function openEmpty() {
+  if (!begun) await load({ ...empty }, null)
+}
 export async function load(doc: Doc, path: string | null) {
+  begun = true
   if (state.running) await abort()
   joined = ''
   doc = layWires(tidy(doc))
@@ -459,14 +466,22 @@ export async function quit() {
 export async function newProgram() {
   if (await mayLeave()) load({ ...empty }, null)
 }
+async function show(f: Opened) {
+  await load({ ...read(f.text), name: f.name }, f.path)
+  if (f.from) remember(f.from, f.name)
+  if (f.notes?.length) set({ message: heard(f.name, f.notes) })
+}
+/** A file that Getting Started named; what goes wrong is told there. */
+export async function openPath(path: string) {
+  const f = await readFile(path)
+  if (await mayLeave()) await show(f)
+}
 export async function open(text?: string) {
   try {
     if (!(await mayLeave())) return
     if (text) return load(read(text), null)
     const f = await openFile()
-    if (!f) return
-    await load({ ...read(f.text), name: f.name }, f.path)
-    if (f.notes?.length) set({ message: heard(f.name, f.notes) })
+    if (f) await show(f)
   } catch (e) {
     say(e)
   }
@@ -477,6 +492,7 @@ export async function save(as = false) {
     const { around } = state, all = whole(state)
     const r = await saveFile(as ? null : state.path, all.name, write(all))
     if (!r) return
+    if (r.path) remember(r.path, r.name)
     const same = state.doc === doc && state.around === around
     if (!state.around.length) {
       const named = { ...state.doc, name: r.name }

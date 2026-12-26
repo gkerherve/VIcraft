@@ -46,6 +46,30 @@ async fn picture(app: AppHandle, window: String) -> Result<Option<String>, Strin
     tauri::async_runtime::spawn_blocking(move || picture::take(&w)).await.map_err(|e| e.to_string())?
 }
 
+fn seen(app: &AppHandle, label: &str) -> bool {
+    app.get_webview_window(label).is_some_and(|w| w.is_visible().unwrap_or(false))
+}
+/// The start-up image has done its work; Getting Started too, once a program is open.
+fn put_away(app: &AppHandle, labels: &[&str]) {
+    for w in labels.iter().filter_map(|l| app.get_webview_window(l)) {
+        let _ = if w.label() == "splash" { w.destroy() } else { w.hide() };
+    }
+}
+fn show_start(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("start") {
+        w.show()?;
+        w.unminimize()?;
+        w.set_focus()?;
+    }
+    put_away(app, &["splash"]);
+    Ok(())
+}
+fn end(app: &AppHandle, engine: &App) {
+    // Lets go of the serial ports in good order.
+    let _ = engine.call("abort", Value::Null);
+    app.exit(0);
+}
+
 /// Front panel at the left, block diagram beside it, each only as large as what
 /// is in it. They stay where the panel is; the first time, in the middle.
 fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> tauri::Result<()> {
@@ -92,6 +116,7 @@ fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> ta
     let edge = at.x + size.width - tools::WIDTH;
     tools::beside(app, "main", (x + dx + mw + GAP).min(edge), y + dy);
     tools::beside(app, "panel", (x + pw + GAP).min(edge), y);
+    put_away(app, &["splash", "start"]);
     Ok(())
 }
 
@@ -104,11 +129,12 @@ async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<Ap
             Ok(())
         }
         "quit" => {
-            // Lets go of the serial ports in good order.
-            let _ = engine.call("abort", Value::Null);
-            app.exit(0);
+            end(&app, &engine);
             Ok(())
         }
+        "start" => show_start(&app),
+        // Its page asks for this once it is drawn.
+        "splash" => window.show(),
         _ => {
             let other = if window.label() == "main" { "panel" } else { "main" };
             app.get_webview_window(other).map_or(Ok(()), |w| w.show().and_then(|_| w.unminimize()).and_then(|_| w.set_focus()))
@@ -150,7 +176,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let window = Submenu::with_items(app, "Window", true, &[
         &item("mcp", "Connect an AI…", "")?, &line()?, &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Fit Both Windows, Side by Side", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
     ])?;
-    Menu::with_items(app, &[&own, &file, &edit, &view, &operate, &window])
+    let help = Submenu::with_items(app, "Help", true, &[&item("start", "Getting Started…", "")?, &item("news", "What’s New", "")?])?;
+    Menu::with_items(app, &[&own, &file, &edit, &view, &operate, &window, &help])
 }
 
 fn main() {
@@ -175,7 +202,7 @@ fn main() {
                 }
                 return;
             }
-            let front = if app.webview_windows().iter().any(|(l, w)| (l == "panel" || tools::owner_of(l) == Some(1)) && w.is_focused().unwrap_or(false)) { "panel" } else { "main" };
+            let front = if app.webview_windows().iter().any(|(l, w)| (l == "panel" || tools::owner_of(l) == Some(1)) && w.is_focused().unwrap_or(false)) { "panel" } else if app.get_webview_window("start").is_some_and(|w| w.is_focused().unwrap_or(false)) { "start" } else { "main" };
             let _ = app.emit_to(front, "menu", e.id().as_ref());
         })
         .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, picture, tools::palette])
@@ -186,9 +213,9 @@ fn main() {
             tools::prepare(&app);
             tools::watch_pointer(app.clone());
             std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_secs(4));
-                if app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(false)) {
-                    let _ = arrange(&app, (720.0, 600.0), (900.0, 600.0));
+                std::thread::sleep(std::time::Duration::from_secs(6));
+                if !seen(&app, "main") && !seen(&app, "start") {
+                    let _ = show_start(&app);
                 }
             });
             Ok(())
@@ -201,6 +228,10 @@ fn main() {
                     api.prevent_close();
                     let _ = match w.label() {
                         "panel" => w.hide(),
+                        // Nothing else is open: that was all.
+                        "start" if !seen(w.app_handle(), "main") => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
+                        "start" => w.hide(),
+                        "splash" => Ok(()),
                         l if l == tools::HELP || l.starts_with("tools-") => { tools::shut(w.app_handle(), l); Ok(()) }
                         _ => w.emit_to("main", "menu", "quit"),
                     };

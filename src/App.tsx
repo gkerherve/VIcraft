@@ -14,9 +14,11 @@ import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
 import { toolsWindow } from './toolsLink'
+import { news } from './news'
+import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
+import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
 
 function Toolbar() {
   const highlight = use((s) => s.highlight), around = use((s) => s.around)
@@ -99,7 +101,31 @@ const acts: Record<string, () => void> = {
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
   grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
+  start: () => void showStart(), news: () => void showStart(true),
   switch: () => windows('switch'), tile: () => fitWindows(), 'mcp': copyCommand,
+}
+async function showStart(news = false) {
+  await startWindow('start')
+  await reply({ t: 'shown', news })
+}
+async function wished(m: Wish) {
+  try {
+    if (m.do === 'begin') {
+      // With news, it comes once even if it is not wanted at every start.
+      if (wanted() || seenNews() < news[0].version) await showStart()
+      else await openEmpty()
+    } else if (m.do === 'act' && m.name === 'mcp') {
+      // The answer belongs where the question was asked.
+      await copyCommand()
+      await reply({ t: 'error', text: get().message ?? '' })
+      set({ message: null })
+    } else if (m.do === 'act') act(m.name)
+    else if (m.do === 'file') await openPath(m.path)
+    else if (m.do === 'lesson') await teach(lessons.find((l) => l.name === m.name)!)
+    else await open(examples.find((x) => x.name === m.name)!.text)
+  } catch (e) {
+    await reply({ t: 'error', text: String(e instanceof Error ? e.message : e) })
+  }
 }
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
 let last = { name: '', at: 0 }
@@ -184,5 +210,8 @@ connectWindows(act)
 if (role === 'diagram') {
   findPorts()
   startMcp()
-  load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)
+  void hearStart<Wish>(wished)
+  // In a browser there is no start-up image; the app waits for a choice.
+  if (inApp) check()
+  else load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)
 }

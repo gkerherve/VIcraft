@@ -141,7 +141,8 @@ fn key(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
 pub fn focused(app: &AppHandle, label: &str, on: bool) {
     if on {
         now(app, |n| {
-            n.away = false;
+            // No palette lies over Getting Started.
+            n.away = matches!(label, "start" | "splash");
             if let Some(k) = OWNERS.iter().position(|o| *o == label) {
                 n.active = k;
             }

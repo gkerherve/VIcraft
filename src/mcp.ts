@@ -12,7 +12,7 @@ import { type Doc, type Node, type Port, frames, hasFrames, inputs, isLoop, isSt
 import { snapshot } from './picture'
 import { Stopped, askPanel, hide, onPanel, showStep, showing, stopShow } from './show'
 import { type Step, apply, brief, nodeOf, rehearse } from './steps'
-import { type Live, type Problem, abort, checkNow, dirty, edit, empty, fitWindows, get, load, quietly, run, saved, set, setValue, undo } from './store'
+import { openEmpty, type Live, type Problem, abort, checkNow, dirty, edit, empty, fitWindows, get, load, quietly, run, saved, set, setValue, undo } from './store'
 import { cleanUp } from './tidy'
 
 type Args = Record<string, any>
@@ -292,6 +292,8 @@ export async function startMcp() {
         try {
           const f = Object.hasOwn(tools, q.tool) && tools[q.tool]
           if (!f) throw new Error(`kLab has no tool “${q.tool}”.`)
+          // It works in what the user can see.
+          if (!['guide', 'find_blocks', 'list_examples', 'get_program', 'open_program', 'new_program', 'show_lesson'].includes(q.tool)) await openEmpty()
           a = { ok: (await f(q.args ?? {})) ?? 'Done.' }
         } catch (e) {
           a = { error: String(e instanceof Error ? e.message : e) }
