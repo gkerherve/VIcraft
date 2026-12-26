@@ -1,0 +1,149 @@
+//! The file format, as far as the engine needs it. Positions and sizes are
+//! the editor's business and are ignored here.
+//!
+//! Wires never cross the border of a structure. They end at its tunnels:
+//! data goes in at port `<tunnel>:a` and comes out at `<tunnel>:b`. A shift
+//! register has `:init` and `:out` outside the loop, `:get` and `:put` inside.
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Program {
+    pub nodes: Vec<Node>,
+    pub wires: Vec<Wire>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Node {
+    pub id: String,
+    pub kind: String,
+    /// The structure it is in, and which frame of it (Case only).
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub frame: usize,
+    #[serde(default)]
+    pub props: HashMap<String, serde_json::Value>,
+    /// Values of the inputs that no wire reaches.
+    #[serde(default)]
+    pub inputs: HashMap<String, serde_json::Value>,
+    #[serde(default)]
+    pub tunnels: Vec<Tunnel>,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum TunnelKind {
+    In,
+    Out,
+    Shift,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Tunnel {
+    pub id: String,
+    pub kind: TunnelKind,
+    /// Loops: one array element per turn.
+    #[serde(default)]
+    pub index: bool,
+    /// Case outputs: frames that leave it unwired give the type's default.
+    #[serde(default)]
+    pub default: bool,
+}
+
+impl Node {
+    pub fn num(&self, prop: &str, default: f64) -> f64 {
+        self.props.get(prop).and_then(|v| v.as_f64()).unwrap_or(default)
+    }
+    pub fn flag(&self, prop: &str) -> bool {
+        self.props.get(prop).and_then(|v| v.as_bool()).unwrap_or(false)
+    }
+    pub fn text(&self, prop: &str) -> &str {
+        self.props.get(prop).and_then(|v| v.as_str()).unwrap_or("")
+    }
+    pub fn is_loop(&self) -> bool {
+        self.kind == "while" || self.kind == "for"
+    }
+    pub fn is_structure(&self) -> bool {
+        self.is_loop() || self.kind == "case"
+    }
+    pub fn frames(&self) -> Vec<String> {
+        if self.kind != "case" {
+            return vec![String::new()];
+        }
+        let list = self.props.get("frames").and_then(|v| v.as_array());
+        list.into_iter().flatten().map(|v| v.as_str().unwrap_or("").to_string()).collect()
+    }
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Wire {
+    pub id: String,
+    /// The diagram it lies in, as for a node.
+    #[serde(default)]
+    pub parent: Option<String>,
+    #[serde(default)]
+    pub frame: usize,
+    pub from: End,
+    pub to: End,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct End {
+    pub node: String,
+    pub port: String,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Port {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub ty: String,
+    /// Present, even if null, when the input may stay unwired.
+    #[serde(default, deserialize_with = "present")]
+    pub default: Option<serde_json::Value>,
+}
+
+fn present<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Option<serde_json::Value>, D::Error> {
+    serde_json::Value::deserialize(d).map(Some)
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Spec {
+    pub kind: String,
+    #[serde(rename = "in")]
+    inputs: Vec<Port>,
+    #[serde(rename = "out")]
+    outputs: Vec<Port>,
+    /// The name of an input that repeats `props.n` times.
+    grow: Option<String>,
+}
+
+impl Spec {
+    pub fn inputs(&self, n: &Node) -> Vec<Port> {
+        match &self.grow {
+            Some(name) => (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize)
+                .map(|k| Port { name: format!("{name} {k}"), ty: if n.kind == "str_concat" { "str" } else if n.kind == "bundle" { "any" } else { "T" }.into(), default: None })
+                .collect(),
+            None => self.inputs.clone(),
+        }
+    }
+    pub fn outputs(&self, n: &Node) -> Vec<Port> {
+        if n.kind == "unbundle" {
+            return (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize)
+                .map(|k| Port { name: format!("element {k}"), ty: format!("#{k}"), default: None })
+                .collect();
+        }
+        self.outputs.clone()
+    }
+}
+
+pub fn spec(kind: &str) -> Option<&'static Spec> {
+    static ALL: OnceLock<HashMap<String, Spec>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let list: Vec<Spec> = serde_json::from_str(include_str!("../catalogue.json")).expect("catalogue.json");
+        list.into_iter().map(|s| (s.kind.clone(), s)).collect()
+    })
+    .get(kind)
+}

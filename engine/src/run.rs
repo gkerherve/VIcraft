@@ -1,0 +1,511 @@
+//! Runs a compiled program. A diagram's steps go in order on one thread;
+//! slow ones that do not depend on each other each get a thread of their own.
+use crate::board::{self, Board};
+use crate::compile::*;
+use crate::ops::{self, Fun};
+use crate::panel::{Panel, lock};
+use crate::serial::Line;
+use crate::value::*;
+use serde::Serialize;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Failure {
+    pub node: Option<String>,
+    pub message: String,
+}
+
+/// The program is to end now: it was stopped, or a step failed.
+struct Halt;
+
+enum Device {
+    Serial(Line),
+    Board(Box<dyn Board>),
+}
+type DeviceSlot = Arc<Mutex<Option<Device>>>;
+
+pub struct Run {
+    pub program: Compiled,
+    pub panel: Panel,
+    /// The slots of each block. A block never runs twice at once.
+    slots: Vec<Mutex<Vec<Value>>>,
+    /// What shift registers that nobody initialises held last.
+    kept: Vec<Mutex<Vec<Value>>>,
+    halt: AtomicBool,
+    over: AtomicBool,
+    failure: Mutex<Option<Failure>>,
+    devices: Mutex<Vec<DeviceSlot>>,
+    start: Instant,
+    /// 0 nothing, 1 keep the values on wires for probes, 2 also go slowly
+    /// and tell which node runs (highlight execution).
+    pub watch: AtomicU8,
+    seen: Mutex<HashMap<u32, Value>>,
+    lit: Mutex<Vec<u32>>,
+}
+
+impl Run {
+    pub fn start(program: Compiled, watch: u8) -> (Arc<Run>, JoinHandle<()>) {
+        let run = Arc::new(Run {
+            panel: Panel::new(&program.panel),
+            slots: program.blocks.iter().map(|b| Mutex::new(b.slots.clone())).collect(),
+            kept: program.loops.iter().map(|l| Mutex::new(l.shifts.iter().map(|s| s.blank.clone()).collect())).collect(),
+            program,
+            halt: AtomicBool::new(false),
+            over: AtomicBool::new(false),
+            failure: Mutex::new(None),
+            devices: Mutex::new(vec![]),
+            start: Instant::now(),
+            watch: AtomicU8::new(watch),
+            seen: Mutex::default(),
+            lit: Mutex::default(),
+        });
+        let r = run.clone();
+        let t = thread::spawn(move || {
+            let work = std::panic::AssertUnwindSafe(|| r.block(0, &mut lock(&r.slots[0])));
+            if std::panic::catch_unwind(work).is_err() {
+                r.fail(None, "kLab's engine failed. This is a fault in kLab, not in the program.".into());
+            }
+            lock(&r.devices).clear(); // lets go of the ports
+            r.over.store(true, Relaxed);
+        });
+        (run, t)
+    }
+
+    pub fn abort(&self) {
+        self.halt.store(true, Relaxed)
+    }
+    pub fn running(&self) -> bool {
+        !self.over.load(Relaxed)
+    }
+    pub fn failure(&self) -> Option<Failure> {
+        lock(&self.failure).clone()
+    }
+    /// The last value on each output, and the nodes that ran since last asked.
+    pub fn watched(&self) -> (HashMap<String, Value>, Vec<String>) {
+        let seen = lock(&self.seen).iter().map(|(k, v)| (self.program.labels[*k as usize].clone(), v.clone())).collect();
+        let lit = std::mem::take(&mut *lock(&self.lit)).iter().map(|k| self.program.ids[*k as usize].clone()).collect();
+        (seen, lit)
+    }
+
+    fn fail(&self, node: Option<u32>, message: String) -> Halt {
+        // A device that gives up because the user stopped is no failure.
+        if !self.halt.load(Relaxed) {
+            lock(&self.failure).get_or_insert(Failure { node: node.map(|k| self.program.ids[k as usize].clone()), message });
+        }
+        self.abort();
+        Halt
+    }
+
+    fn block(&self, me: usize, s: &mut [Value]) -> Result<(), Halt> {
+        let b = &self.program.blocks[me];
+        // A diagram ends when all in it has ended, so a wait, which nothing
+        // reads, only sets the earliest moment for that. This is what lets a
+        // wait and a measurement in the same loop overlap.
+        let mut until = None;
+        let watch = self.watch.load(Relaxed);
+        if watch > 0 {
+            self.note(b, s, 0..s.len() as u32);
+        }
+        if b.parallel {
+            self.parallel(b, s, &mut until)?;
+        } else if watch == 0 {
+            for step in &b.steps {
+                self.step(step, s, &mut until)?;
+            }
+        } else {
+            for step in &b.steps {
+                self.watched_step(b, step, s, &mut until)?;
+            }
+        }
+        match until {
+            Some(t) => self.sleep(t),
+            None => Ok(()),
+        }
+    }
+
+    fn note(&self, b: &Block, s: &[Value], slots: impl Iterator<Item = u32>) {
+        let mut seen = lock(&self.seen);
+        for k in slots {
+            if b.label[k as usize] != u32::MAX {
+                seen.insert(b.label[k as usize], s[k as usize].clone());
+            }
+        }
+    }
+
+    fn watched_step(&self, b: &Block, st: &Step, s: &mut [Value], until: &mut Option<Instant>) -> Result<(), Halt> {
+        if self.watch.load(Relaxed) == 2 {
+            lock(&self.lit).push(st.node);
+            self.sleep(Instant::now() + Duration::from_millis(250))?;
+        }
+        self.step(st, s, until)?;
+        if self.watch.load(Relaxed) > 0 {
+            self.note(b, s, st.out.iter().copied());
+        }
+        Ok(())
+    }
+
+    fn parallel(&self, b: &Block, s: &mut [Value], until: &mut Option<Instant>) -> Result<(), Halt> {
+        thread::scope(|scope| {
+            let (tx, rx) = mpsc::channel();
+            let mut waits = b.waits.clone();
+            let mut ready: BinaryHeap<Reverse<u32>> =
+                (0..b.steps.len() as u32).filter(|&k| waits[k as usize] == 0).map(Reverse).collect();
+            let mut busy = 0;
+            loop {
+                let k = if let Some(Reverse(k)) = ready.pop() {
+                    let step = &b.steps[k as usize];
+                    if step.heavy {
+                        // It works on a copy; its outputs come back.
+                        let mut own = s.to_vec();
+                        let tx = tx.clone();
+                        scope.spawn(move || {
+                            let mut until = None;
+                            let end = self.watched_step(b, step, &mut own, &mut until);
+                            let _ = tx.send((k, end.map(|_| step.out.iter().map(|&o| (o, own[o as usize].clone())).collect::<Vec<_>>())));
+                        });
+                        busy += 1;
+                        continue;
+                    }
+                    self.watched_step(b, step, s, until)?;
+                    k
+                } else if busy > 0 {
+                    // Look up now and then: a thread that panics sends nothing.
+                    let (k, end) = loop {
+                        match rx.recv_timeout(Duration::from_millis(100)) {
+                            Ok(m) => break m,
+                            Err(_) if self.halt.load(Relaxed) => return Err(Halt),
+                            Err(_) => {}
+                        }
+                    };
+                    busy -= 1;
+                    for (o, v) in end? {
+                        s[o as usize] = v;
+                    }
+                    k
+                } else {
+                    return Ok(());
+                };
+                for &r in &b.next[k as usize] {
+                    waits[r as usize] -= 1;
+                    if waits[r as usize] == 0 {
+                        ready.push(Reverse(r));
+                    }
+                }
+            }
+        })
+    }
+
+    fn turns(&self, k: u32, s: &mut [Value]) -> Result<(), Halt> {
+        let l = &self.program.loops[k as usize];
+        let mut inner = lock(&self.slots[l.body]);
+        let t = &mut inner[..];
+        let mut count = l.n.map(|n| s[n as usize].int().max(0) as u64);
+        for e in &l.enter {
+            let v = &s[e.from as usize];
+            if !e.index {
+                t[e.to as usize] = v.clone();
+            } else if l.counted {
+                count = Some(count.unwrap_or(u64::MAX).min(v.len() as u64));
+            }
+        }
+        let count = count.unwrap_or(u64::MAX);
+        if l.counted {
+            t[l.n_inside as usize] = Value::Int(count.min(i32::MAX as u64) as i32);
+        }
+        for (q, h) in l.shifts.iter().enumerate() {
+            t[h.get as usize] = match h.init {
+                Some(i) => s[i as usize].clone(),
+                None => lock(&self.kept[k as usize])[q].clone(),
+            };
+        }
+        let mut gathered: Vec<Gather> = l.leave.iter().map(|e| Gather::new(e, count)).collect();
+        let mut held: Vec<Value> = Vec::with_capacity(l.shifts.len());
+        let mut i = 0u64;
+        while !l.counted || i < count {
+            if self.halt.load(Relaxed) {
+                return Err(Halt);
+            }
+            t[l.i as usize] = Value::Int(i as i32);
+            for e in l.enter.iter().filter(|e| e.index) {
+                t[e.to as usize] = s[e.from as usize].item(i as usize).unwrap_or_else(|| e.blank.clone());
+            }
+            self.block(l.body, t)?;
+            for (e, g) in l.leave.iter().zip(&mut gathered) {
+                g.add(&t[e.from as usize]);
+            }
+            // All right sides are read before any left side changes: one
+            // register may feed another.
+            held.extend(l.shifts.iter().map(|h| t[h.put as usize].clone()));
+            for (h, v) in l.shifts.iter().zip(held.drain(..)) {
+                t[h.get as usize] = v;
+            }
+            i += 1;
+            self.panel.set_turns(k, i);
+            if !l.counted && t[l.stop as usize].flag() {
+                break;
+            }
+        }
+        for (e, g) in l.leave.iter().zip(gathered) {
+            s[e.to as usize] = match g {
+                Gather::Last if i == 0 => e.blank.clone(),
+                Gather::Last => t[e.from as usize].clone(),
+                Gather::Nums(v) => Value::nums(v),
+                Gather::Items(v) => Value::array(&e.ty, v),
+            };
+        }
+        for (q, h) in l.shifts.iter().enumerate() {
+            s[h.out as usize] = t[h.get as usize].clone();
+            if h.init.is_none() {
+                lock(&self.kept[k as usize])[q] = t[h.get as usize].clone();
+            }
+        }
+        Ok(())
+    }
+
+    fn case(&self, c: &Case, s: &mut [Value]) -> Result<(), Halt> {
+        let v = &s[c.pick as usize];
+        let hit = |m: &Match| match (m, v) {
+            (Match::Bool(a), Value::Bool(b)) => a == b,
+            (Match::Int(a, b), Value::Int(v)) => (a..=b).contains(&v),
+            (Match::Text(a), Value::Str(b)) => a == b.as_str(),
+            (Match::Error(a), Value::Err(e)) => *a == e.is_some(),
+            _ => false,
+        };
+        let f = &c.frames[c.frames.iter().position(|f| f.when.iter().any(hit)).unwrap_or(c.default)];
+        let mut t = lock(&self.slots[f.body]);
+        for &(from, to) in &f.enter {
+            t[to as usize] = s[from as usize].clone();
+        }
+        self.block(f.body, &mut t)?;
+        for &(from, to) in &f.leave {
+            s[to as usize] = t[from as usize].clone();
+        }
+        Ok(())
+    }
+
+    fn sleep(&self, until: Instant) -> Result<(), Halt> {
+        loop {
+            if self.halt.load(Relaxed) {
+                return Err(Halt);
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(());
+            }
+            thread::sleep(left.min(Duration::from_millis(20)));
+        }
+    }
+
+    #[inline]
+    fn step(&self, st: &Step, s: &mut [Value], until: &mut Option<Instant>) -> Result<(), Halt> {
+        let v = |k: usize| &s[st.ins[k] as usize];
+        let out = match st.op {
+            Op::Fun(f) => {
+                // Single numbers, by far the most common, take a short way.
+                if let (2, [Value::Num(a), Value::Num(b)]) = (st.ins.len(), [v(0), v(st.ins.len() - 1)]) {
+                    let (a, b) = (*a, *b);
+                    let quick = match f {
+                        Fun::Add => Value::Num(a + b),
+                        Fun::Sub => Value::Num(a - b),
+                        Fun::Mul => Value::Num(a * b),
+                        Fun::Div => Value::Num(a / b),
+                        Fun::Gt => Value::Bool(a > b),
+                        Fun::Lt => Value::Bool(a < b),
+                        Fun::Ge => Value::Bool(a >= b),
+                        Fun::Le => Value::Bool(a <= b),
+                        Fun::Eq => Value::Bool(a == b),
+                        Fun::Ne => Value::Bool(a != b),
+                        _ => return self.function(f, st, s),
+                    };
+                    s[st.out[0] as usize] = quick;
+                    return Ok(());
+                }
+                return self.function(f, st, s);
+            }
+            Op::ToDbl => v(0).to_dbl(),
+            Op::ToI32 => v(0).to_i32(),
+            Op::Time => Value::Num(self.start.elapsed().as_secs_f64()),
+            Op::Tick => Value::Int(self.start.elapsed().as_millis() as i32),
+            Op::ReadNum(k) => Value::Num(self.panel.num(k)),
+            Op::ReadInt(k) => Value::Num(self.panel.num(k)).to_i32(),
+            Op::ReadBool(k) => Value::Bool(self.panel.flag(k)),
+            Op::Latch(k) => Value::Bool(self.panel.latch(k)),
+            Op::ReadVal(k) => self.panel.val(k),
+            Op::ShowNum(k) => {
+                self.panel.set_num(k, v(0).num());
+                return Ok(());
+            }
+            Op::ShowBool(k) => {
+                self.panel.set_flag(k, v(0).flag());
+                return Ok(());
+            }
+            Op::ShowVal(k) => {
+                self.panel.set_val(k, v(0).clone());
+                return Ok(());
+            }
+            Op::Chart(k) => {
+                self.panel.plot(k, v(0));
+                return Ok(());
+            }
+            Op::Wait | Op::Metronome => {
+                let ms = v(0).int().max(0) as u64;
+                let t = if st.op == Op::Wait {
+                    Instant::now() + Duration::from_millis(ms)
+                } else if ms == 0 {
+                    return Ok(());
+                } else {
+                    let every = ms as u128 * 1_000_000;
+                    self.start + Duration::from_nanos(((self.start.elapsed().as_nanos() / every + 1) * every) as u64)
+                };
+                *until = Some(until.map_or(t, |u| u.max(t)));
+                return Ok(());
+            }
+            Op::Loop(k) => return self.turns(k, s),
+            Op::Case(k) => return self.case(&self.program.cases[k as usize], s),
+            Op::Dev(d) => return self.device_step(d, st, s),
+        };
+        s[st.out[0] as usize] = out;
+        Ok(())
+    }
+
+    fn function(&self, f: Fun, st: &Step, s: &mut [Value]) -> Result<(), Halt> {
+        let mut out = [const { Value::Empty }; 4];
+        let mut many;
+        let out = if st.out.len() <= 4 { &mut out[..st.out.len()] } else { many = vec![Value::Empty; st.out.len()]; &mut many[..] };
+        let few: [&Value; 4];
+        let more: Vec<&Value>;
+        let x: &[&Value] = if st.ins.len() <= 4 {
+            few = std::array::from_fn(|k| st.ins.get(k).map_or(&Value::Empty, |&i| &s[i as usize]));
+            &few[..st.ins.len()]
+        } else {
+            more = st.ins.iter().map(|&i| &s[i as usize]).collect();
+            &more
+        };
+        ops::apply(f, x, &st.blank, out);
+        for (o, v) in st.out.iter().zip(out) {
+            s[*o as usize] = std::mem::replace(v, Value::Empty);
+        }
+        Ok(())
+    }
+
+    /// Devices have "error in" last among their inputs and "error out" last
+    /// among their outputs. An error that comes in is passed on and nothing
+    /// is done. One that arises stops the program unless a wire takes it on.
+    fn device_step(&self, d: Dev, st: &Step, s: &mut [Value]) -> Result<(), Halt> {
+        let (last, given) = st.ins.split_last().unwrap();
+        let mut error = s[*last as usize].clone();
+        let mut got = vec![];
+        if matches!(error, Value::Err(None)) {
+            let args: Vec<Value> = given.iter().map(|&i| s[i as usize].clone()).collect();
+            match self.device(d, &args) {
+                Ok(v) => got = v,
+                Err(message) => {
+                    if !st.caught {
+                        return Err(self.fail(Some(st.node), message));
+                    }
+                    if self.halt.load(Relaxed) {
+                        return Err(Halt);
+                    }
+                    error = Value::Err(Some(Arc::new(Fault { node: st.node, message })));
+                }
+            }
+        }
+        let (end, outs) = st.out.split_last().unwrap();
+        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_));
+        let mut got = got.into_iter();
+        for (q, &o) in outs.iter().enumerate() {
+            s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
+        }
+        s[*end as usize] = error;
+        Ok(())
+    }
+
+    fn device(&self, d: Dev, x: &[Value]) -> Result<Vec<Value>, String> {
+        let port = |k: u32| &self.program.ports[k as usize];
+        let new = match d {
+            Dev::SerialOpen(p) => Some(Device::Serial(Line::open(port(p), x[0].int())?)),
+            Dev::BoardOpen(p) => Some(Device::Board(board::open(&port(p).port, &self.halt)?)),
+            _ => None,
+        };
+        if let Some(new) = new {
+            let mut all = lock(&self.devices);
+            all.push(Arc::new(Mutex::new(Some(new))));
+            return Ok(vec![Value::Dev(all.len() as u32 - 1)]);
+        }
+        let Value::Dev(k) = x[0] else { return Err("Nothing is connected here: the port was not opened.".into()) };
+        let slot = lock(&self.devices)[k as usize].clone();
+        let mut slot = lock(&slot);
+        if d == Dev::Close {
+            *slot = None;
+            return Ok(vec![]);
+        }
+        match slot.as_mut().ok_or("This connection was already closed.")? {
+            Device::Serial(l) => Ok(match d {
+                Dev::SerialWrite => vec![Value::Int(l.write(x[1].str(), &self.halt)? as i32)],
+                Dev::SerialRead => {
+                    let t = l.read(x[1].int(), x[2].int(), &self.halt)?;
+                    let n = t.chars().count() as i32;
+                    vec![Value::text(t), Value::Int(n)]
+                }
+                Dev::SerialReadLine => vec![Value::text(l.read_line(x[1].str(), x[2].int(), &self.halt)?)],
+                Dev::SerialWaiting => vec![Value::Int(l.waiting()? as i32)],
+                _ => {
+                    l.flush()?;
+                    vec![]
+                }
+            }),
+            Device::Board(b) => {
+                let pin = || u8::try_from(x[1].int()).map_err(|_| format!("{} is not a pin number.", x[1].int()));
+                let amount = |what: &str| if x[2].num().is_nan() { Err(format!("The {what} is not a number.")) } else { Ok(x[2].num()) };
+                Ok(match d {
+                    Dev::AnalogRead => vec![Value::Num(b.analog_read(pin()?)?)],
+                    Dev::AnalogMany => vec![Value::nums((0..pin()?).map(|p| b.analog_read(p)).collect::<Result<_, _>>()?)],
+                    Dev::DigitalRead => vec![Value::Bool(b.digital_read(pin()?, x[2].flag())?)],
+                    Dev::StreamStart => vec![Value::Num(b.stream_start(pin()?, x[2].num())?)],
+                    Dev::StreamRead => vec![Value::nums(b.stream_read(x[1].int().max(0) as usize, &self.halt)?)],
+                    _ => {
+                        match d {
+                            Dev::DigitalWrite => b.digital_write(pin()?, x[2].flag())?,
+                            Dev::Pwm => b.pwm(pin()?, (amount("duty")? / 100.0).clamp(0.0, 1.0))?,
+                            Dev::Servo => b.servo(pin()?, amount("angle")?)?,
+                            Dev::Tone => b.tone(pin()?, amount("frequency")?)?,
+                            _ => b.stream_stop()?,
+                        }
+                        vec![]
+                    }
+                })
+            }
+        }
+    }
+}
+
+/// An output tunnel at work.
+enum Gather {
+    Last,
+    Nums(Vec<f64>),
+    Items(Vec<Value>),
+}
+
+impl Gather {
+    fn new(e: &Tunnelled, count: u64) -> Gather {
+        let room = count.min(1 << 16) as usize;
+        match (e.index, &e.ty) {
+            (false, _) => Gather::Last,
+            (true, Type::Dbl) => Gather::Nums(Vec::with_capacity(if count == u64::MAX { 0 } else { room })),
+            _ => Gather::Items(vec![]),
+        }
+    }
+    #[inline]
+    fn add(&mut self, v: &Value) {
+        match self {
+            Gather::Last => {}
+            Gather::Nums(n) => n.push(v.num()),
+            Gather::Items(l) => l.push(v.clone()),
+        }
+    }
+}

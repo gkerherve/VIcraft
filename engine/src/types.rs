@@ -1,0 +1,241 @@
+//! Works out what every wire carries, and says which wires cannot work.
+//!
+//! Port types in the catalogue: a plain type, or
+//! N number or array of them · L Boolean or array of them · E anything that
+//! can be compared · T any one type, [T] an array of it · rep as the node's
+//! `rep` property says · plot, curve, xy what the charts take. Outputs also:
+//! D, I, B as N but DBL, I32, Boolean · bundle · #k the k-th of a cluster.
+use crate::compile::{Graph, Problem, Sink, Source};
+use crate::model::*;
+use crate::value::Type;
+use std::collections::HashMap;
+
+pub struct Types {
+    pub source: HashMap<Source, Type>,
+    /// The type an input turns what it gets into, if it has one of its own.
+    pub sink: HashMap<Sink, Type>,
+}
+
+fn widest(a: &Type, b: &Type) -> Type {
+    let shape = if depth(a) >= depth(b) { a } else { b };
+    if *a.leaf() == Type::I32 && *b.leaf() == Type::I32 { shape.clone() } else { shape.reshaped(Type::Dbl) }
+}
+fn depth(t: &Type) -> usize {
+    t.item().map_or(0, |t| 1 + depth(t))
+}
+/// Both types, or the wider of two numbers of the same shape.
+fn meet(a: &Type, b: &Type) -> Option<Type> {
+    if a == b {
+        Some(a.clone())
+    } else if a.is_num() && b.is_num() && depth(a) == depth(b) {
+        Some(widest(a, b))
+    } else {
+        None
+    }
+}
+fn fits(have: &Type, want: &Type) -> bool {
+    have == want || have.is_num() && want.is_num() && depth(have) == depth(want)
+}
+
+fn rep(n: &Node) -> Type {
+    if n.text("rep") == "i32" { Type::I32 } else { Type::Dbl }
+}
+
+pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
+    let mut t: HashMap<Source, Type> = HashMap::new();
+    // Types flow along wires, and round loops through shift registers, so
+    // go over the program until nothing new turns up.
+    loop {
+        let before = t.len();
+        let mut changed = false;
+        for (k, n) in g.nodes.iter().enumerate() {
+            let found: Vec<(String, Type)> = if n.is_structure() { structure(g, &t, k, n) } else { function(g, &t, k, n) };
+            for (port, ty) in found {
+                changed |= t.insert((k, port), ty.clone()) != Some(ty);
+            }
+        }
+        if !changed && t.len() == before {
+            break;
+        }
+    }
+
+    let mut want: HashMap<Sink, Type> = HashMap::new();
+    for (k, n) in g.nodes.iter().enumerate() {
+        let mut sink = |name: &str, frame: usize, ok: &dyn Fn(&Type) -> Result<Option<Type>, String>| {
+            let key = (k, name.to_string(), frame);
+            let Some(have) = g.feed.get(&key).and_then(|f| t.get(&f.source)) else { return };
+            match ok(have) {
+                Ok(Some(w)) => {
+                    want.insert(key, w);
+                }
+                Ok(None) => {}
+                Err(e) => bad.push(Problem {
+                    node: None,
+                    wire: Some(g.feed[&key].wire.clone()),
+                    message: format!("This wire carries {}, but the input “{}” takes {e}.", have.plain(), name.split(':').next().unwrap()),
+                }),
+            }
+        };
+        let fixed = |w: Type| move |h: &Type| if fits(h, &w) { Ok(Some(w.clone())) } else { Err(w.plain()) };
+        if n.is_structure() {
+            for q in &n.tunnels {
+                match q.kind {
+                    TunnelKind::In if q.index => sink(&format!("{}:a", q.id), 0, &|h| if h.item().is_some() { Ok(None) } else { Err("an array, as this tunnel is indexing".into()) }),
+                    TunnelKind::In => {}
+                    TunnelKind::Out if q.index => {}
+                    TunnelKind::Out => {
+                        if let Some(w) = t.get(&(k, format!("{}:b", q.id))) {
+                            for f in 0..n.frames().len() {
+                                sink(&format!("{}:a", q.id), f, &fixed(w.clone()));
+                            }
+                        }
+                    }
+                    TunnelKind::Shift => {
+                        if let Some(w) = t.get(&(k, format!("{}:get", q.id))) {
+                            sink(&format!("{}:init", q.id), 0, &fixed(w.clone()));
+                            sink(&format!("{}:put", q.id), 0, &fixed(w.clone()));
+                        }
+                    }
+                }
+            }
+            match n.kind.as_str() {
+                "while" => sink("stop", 0, &fixed(Type::Bool)),
+                "for" => sink("N", 0, &fixed(Type::I32)),
+                _ => sink("?", 0, &|h| match h {
+                    Type::Bool | Type::I32 | Type::Str | Type::Err => Ok(None),
+                    Type::Dbl => Ok(Some(Type::I32)),
+                    _ => Err("a Boolean, a number, a string or an error".into()),
+                }),
+            }
+            continue;
+        }
+        let s = spec(&n.kind).unwrap();
+        let ins = s.inputs(n);
+        let (elem, _) = generic(g, &t, k, &ins);
+        let first = ins.iter().find(|p| p.ty == "E").and_then(|p| g.type_at(&t, k, &p.name));
+        for p in &ins {
+            sink(&p.name, 0, &|h| match p.ty.as_str() {
+                "N" => if h.is_num() { Ok(None) } else { Err("a number".into()) },
+                "L" => if *h.leaf() == Type::Bool { Ok(None) } else { Err("a Boolean".into()) },
+                "E" => {
+                    let f = first.unwrap_or(h);
+                    let one = matches!(h.leaf(), Type::Dbl | Type::I32 | Type::Bool | Type::Str);
+                    if one && (h.is_num() && f.is_num() || h.leaf() == f.leaf()) { Ok(None) } else { Err(f.plain()) }
+                }
+                "T" => match &elem {
+                    Some(w) if !fits(h, w) => Err(w.plain()),
+                    w => Ok(w.clone()),
+                },
+                "[T]" => match (&elem, h.item()) {
+                    (_, None) => Err("an array".into()),
+                    (Some(w), Some(i)) if !fits(i, w) => Err(w.clone().arr().plain()),
+                    (w, _) => Ok(w.clone().map(Type::arr)),
+                },
+                "any" => Ok(None),
+                "cluster" => match h {
+                    Type::Cluster(c) if c.len() >= n.num("n", 2.0) as usize => Ok(None),
+                    Type::Cluster(c) => Err(format!("a cluster of at least {} elements (this one has {})", n.num("n", 2.0), c.len())),
+                    _ => Err("a cluster".into()),
+                },
+                "rep" => fixed(rep(n))(h),
+                "plot" => match h {
+                    h if h.is_num() && depth(h) < 2 => Ok(None),
+                    Type::Cluster(c) if c.iter().all(|t| t.is_num() && depth(t) == 0) => Ok(None),
+                    _ => Err("a number, an array of numbers, or a cluster of numbers (one plot each)".into()),
+                },
+                "curve" => match h {
+                    h if h.is_num() && (1..=2).contains(&depth(h)) => Ok(None),
+                    Type::Cluster(c) if c.len() == 3 && c.iter().all(Type::is_num) && depth(&c[0]) == 0 && depth(&c[1]) == 0 && (1..=2).contains(&depth(&c[2])) => Ok(None),
+                    _ => Err("an array of numbers, or a cluster of x0, dx and that array".into()),
+                },
+                "xy" => match h {
+                    Type::Cluster(c) if c.len() == 2 && c.iter().all(|t| t.is_num() && depth(t) == 1) => Ok(None),
+                    _ => Err("a cluster of two arrays, X and Y".into()),
+                },
+                w => fixed(Type::parse(w).unwrap())(h),
+            });
+        }
+    }
+    Types { source: t, sink: want }
+}
+
+/// What T and N stand for in a node, from what reaches its inputs.
+fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Option<Type>, Option<Type>) {
+    let (mut elem, mut n): (Option<Type>, Option<Type>) = (None, None);
+    for p in ins {
+        let Some(have) = g.type_at(t, k, &p.name) else { continue };
+        match p.ty.as_str() {
+            "T" | "[T]" => {
+                let e = if p.ty == "T" { Some(have.clone()) } else { have.item().cloned() };
+                elem = match (elem, e) {
+                    (Some(a), Some(b)) => Some(meet(&a, &b).unwrap_or(a)),
+                    (a, b) => a.or(b),
+                };
+            }
+            "N" if !have.is_num() => {}
+            "N" | "L" | "E" => n = Some(n.map_or(have.clone(), |n| if n.is_num() && have.is_num() { widest(&n, have) } else if depth(&n) >= depth(have) { n } else { have.clone() })),
+            _ => {}
+        }
+    }
+    (elem, n)
+}
+
+fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(String, Type)> {
+    let s = spec(&n.kind).unwrap();
+    let ins = s.inputs(n);
+    let (elem, num) = generic(g, t, k, &ins);
+    let out = |p: Port| {
+        let ty = match p.ty.as_str() {
+            "rep" => Some(rep(n)),
+            "T" => elem.clone(),
+            "[T]" => elem.clone().map(Type::arr),
+            "N" | "L" => num.clone(),
+            "D" => num.as_ref().map(|t| t.reshaped(Type::Dbl)),
+            "I" => num.as_ref().map(|t| t.reshaped(Type::I32)),
+            "B" => num.as_ref().map(|t| t.reshaped(Type::Bool)),
+            "bundle" => ins.iter().map(|p| g.type_at(t, k, &p.name).cloned()).collect::<Option<Vec<_>>>().map(Type::Cluster),
+            s if s.starts_with('#') => match g.type_at(t, k, "cluster") {
+                Some(Type::Cluster(c)) => c.get(s[1..].parse::<usize>().unwrap()).cloned(),
+                _ => None,
+            },
+            s => Type::parse(s),
+        };
+        ty.map(|t| (p.name, t))
+    };
+    s.outputs(n).into_iter().filter_map(out).collect()
+}
+
+fn structure(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(String, Type)> {
+    let at = |port: String, frame: usize| g.feed.get(&(k, port, frame)).and_then(|f| t.get(&f.source)).cloned();
+    let mut out = vec![];
+    if n.is_loop() {
+        out.push(("i".into(), Type::I32));
+    }
+    if n.kind == "for" {
+        out.push(("n".into(), Type::I32));
+    }
+    for q in &n.tunnels {
+        let b = format!("{}:b", q.id);
+        match q.kind {
+            TunnelKind::In => {
+                let a = at(format!("{}:a", q.id), 0);
+                if let Some(ty) = if q.index { a.and_then(|a| a.item().cloned()) } else { a } {
+                    out.push((b, ty));
+                }
+            }
+            TunnelKind::Out => {
+                let all: Vec<Type> = (0..n.frames().len()).filter_map(|f| at(format!("{}:a", q.id), f)).collect();
+                if let Some(ty) = all.into_iter().reduce(|a, b| meet(&a, &b).unwrap_or(a)) {
+                    out.push((b, if q.index { ty.arr() } else { ty }));
+                }
+            }
+            TunnelKind::Shift => {
+                if let Some(ty) = at(format!("{}:init", q.id), 0).or_else(|| at(format!("{}:put", q.id), 0)) {
+                    out.push((format!("{}:get", q.id), ty.clone()));
+                    out.push((format!("{}:out", q.id), ty));
+                }
+            }
+        }
+    }
+    out
+}

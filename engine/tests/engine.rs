@@ -1,0 +1,300 @@
+use klab_engine::api::App;
+use klab_engine::board::{Arduino, Board};
+use klab_engine::compile::compile;
+use klab_engine::model::Program;
+use klab_engine::panel::Trace;
+use klab_engine::run::Run;
+use serde_json::{Value, json};
+use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
+
+/// Nodes as (id, kind, "parent" or "parent#frame", props); a "tunnels" prop
+/// lists them as "id kind [index|default]". Wires as "node.port>node.port",
+/// after "parent|" when inside a structure.
+fn program(nodes: &[(&str, &str, &str, Value)], wires: &[&str]) -> Value {
+    let end = |s: &str| { let (n, p) = s.split_once('.').unwrap(); json!({"node": n, "port": p}) };
+    let place = |s: &str| { let (p, f) = s.split_once('#').unwrap_or((s, "0")); (if p.is_empty() { Value::Null } else { json!(p) }, f.parse::<usize>().unwrap()) };
+    json!({
+        "nodes": nodes.iter().map(|(id, kind, at, props)| {
+            let (parent, frame) = place(at);
+            let tunnels: Vec<Value> = props["tunnels"].as_array().into_iter().flatten().map(|t| {
+                let w: Vec<&str> = t.as_str().unwrap().split(' ').collect();
+                json!({"id": w[0], "kind": w[1], "index": w.contains(&"index"), "default": w.contains(&"default")})
+            }).collect();
+            json!({"id": id, "kind": kind, "props": props, "inputs": props, "parent": parent, "frame": frame, "tunnels": tunnels})
+        }).collect::<Vec<_>>(),
+        "wires": wires.iter().enumerate().map(|(k, w)| {
+            let (at, w) = w.split_once('|').filter(|(at, _)| !at.contains('.')).unwrap_or(("", w));
+            let (parent, frame) = place(at);
+            let (a, b) = w.split_once('>').unwrap();
+            json!({"id": format!("w{k}"), "parent": parent, "frame": frame, "from": end(a), "to": end(b)})
+        }).collect::<Vec<_>>(),
+    })
+}
+/// Runs it and gives the indicators' values.
+fn values(nodes: &[(&str, &str, &str, Value)], wires: &[&str]) -> Value {
+    let s = finish(program(nodes, wires));
+    assert_eq!(s["failure"], Value::Null);
+    s["values"].clone()
+}
+fn n(v: f64) -> Value { json!({ "value": v }) }
+fn i(v: i32) -> Value { json!({ "value": v, "rep": "i32" }) }
+fn none() -> Value { json!({}) }
+
+fn problems(p: Value) -> Vec<String> {
+    compile(&serde_json::from_value::<Program>(p).unwrap()).err().unwrap_or_default().into_iter().map(|b| b.message).collect()
+}
+fn finish(p: Value) -> Value {
+    let app = App::default();
+    app.call("run", json!({ "program": p })).unwrap();
+    wait(&app, |s| s["running"] == false)
+}
+fn wait(app: &App, ok: impl Fn(&Value) -> bool) -> Value {
+    let end = Instant::now() + Duration::from_secs(10);
+    loop {
+        let s = app.call("snapshot", json!({})).unwrap();
+        if ok(&s) { return s; }
+        assert!(Instant::now() < end, "still waiting: {s}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn for_loop_indexes_arrays_in_and_out() {
+    let v = values(&[
+        ("five", "num_const", "", i(5)), ("f", "for", "", json!({"tunnels": ["t out index", "last out"]})),
+        ("sq", "square", "f", none()), ("arr", "array_indicator", "", none()), ("l", "num_indicator", "", none()),
+        // The array sets the count of a second loop, whose N is not wired.
+        ("g", "for", "", json!({"tunnels": ["a in index", "s shift"]})), ("zero", "num_const", "", n(0.0)),
+        ("add", "add", "g", none()), ("sum", "num_indicator", "", none()),
+    ], &["five.value>f.N", "f|f.i>sq.x", "f|sq.x²>f.t:a", "f|sq.x²>f.last:a", "f.t:b>arr.value", "f.last:b>l.value",
+        "f.t:b>g.a:a", "zero.value>g.s:init", "g|g.a:b>add.x", "g|g.s:get>add.y", "g|add.x+y>g.s:put", "g.s:out>sum.value"]);
+    assert_eq!(v, json!({"arr": [0, 1, 4, 9, 16], "l": 16.0, "sum": 30.0}));
+}
+
+#[test]
+fn for_loop_of_no_turns_gives_defaults() {
+    let v = values(&[
+        ("zero", "num_const", "", i(0)), ("seven", "num_const", "", n(7.0)),
+        ("f", "for", "", json!({"tunnels": ["t out index", "l out", "s shift"]})),
+        ("arr", "array_indicator", "", none()), ("last", "num_indicator", "", none()), ("sh", "num_indicator", "", none()),
+    ], &["zero.value>f.N", "seven.value>f.s:init", "f|f.i>f.t:a", "f|f.i>f.l:a", "f|f.s:get>f.s:put", "f.t:b>arr.value", "f.l:b>last.value", "f.s:out>sh.value"]);
+    assert_eq!(v, json!({"arr": [], "last": 0.0, "sh": 7.0}));
+}
+
+#[test]
+fn shift_registers_change_together() {
+    // Fibonacci: each register feeds the other.
+    let v = values(&[
+        ("ten", "num_const", "", i(10)), ("a0", "num_const", "", i(0)), ("b0", "num_const", "", i(1)),
+        ("f", "for", "", json!({"tunnels": ["a shift", "b shift"]})), ("add", "add", "f", none()), ("o", "num_indicator", "", none()),
+    ], &["ten.value>f.N", "a0.value>f.a:init", "b0.value>f.b:init", "f|f.a:get>add.x", "f|f.b:get>add.y",
+        "f|f.b:get>f.a:put", "f|add.x+y>f.b:put", "f.a:out>o.value"]);
+    assert_eq!(v["o"], 55.0);
+}
+
+#[test]
+fn a_register_nobody_initialises_remembers() {
+    // The inner loop runs three times and counts on from where it was.
+    let v = values(&[
+        ("three", "num_const", "", i(3)), ("two", "num_const", "f", i(2)), ("f", "for", "", json!({"tunnels": ["o out"]})),
+        ("g", "for", "f", json!({"tunnels": ["s shift"]})), ("inc", "inc", "g", none()), ("out", "num_indicator", "", none()),
+    ], &["three.value>f.N", "f|two.value>g.N", "g|g.s:get>inc.x", "g|inc.x+1>g.s:put", "f|g.s:out>f.o:a", "f.o:b>out.value"]);
+    assert_eq!(v["out"], 6.0);
+}
+
+#[test]
+fn while_loop_gives_its_last_value() {
+    let v = values(&[
+        ("k", "num_const", "", n(3.0)), ("w", "while", "", json!({"tunnels": ["k in", "o out"]})), ("m", "mul", "w", none()),
+        ("last", "num_const", "w", i(9)), ("g", "ge", "w", none()), ("out", "num_indicator", "", none()),
+    ], &["k.value>w.k:a", "w|w.i>m.x", "w|w.k:b>m.y", "w|w.i>g.x", "w|last.value>g.y", "w|g.result>w.stop", "w|m.x×y>w.o:a", "w.o:b>out.value"]);
+    assert_eq!(v["out"], 27.0);
+}
+
+#[test]
+fn case_structures_choose_their_frame() {
+    let on_number = |k: i32| values(&[
+        ("s", "num_const", "", i(k)), ("c", "case", "", json!({"frames": ["0", "1, 2", "5..", "Default"], "tunnels": ["x in", "o out"]})),
+        ("ten", "num_const", "", n(10.0)), ("d", "num_const", "c#1", n(2.0)), ("m", "mul", "c#1", none()),
+        ("big", "num_const", "c#2", n(99.0)), ("def", "num_const", "c#3", n(-1.0)), ("out", "num_indicator", "", none()),
+    ], &["s.value>c.?", "ten.value>c.x:a", "c#0|c.x:b>c.o:a", "c#1|c.x:b>m.x", "c#1|d.value>m.y", "c#1|m.x×y>c.o:a",
+        "c#2|big.value>c.o:a", "c#3|def.value>c.o:a", "c.o:b>out.value"])["out"].clone();
+    assert_eq!([0, 1, 2, 7, 3, -4].map(on_number).to_vec(), [10.0, 20.0, 20.0, 99.0, -1.0, -1.0]);
+    let on_bool = |b: bool| values(&[
+        ("s", "bool_const", "", json!({"value": b})), ("c", "case", "", json!({"frames": ["False", "True"], "tunnels": ["o out default"]})),
+        ("t", "str_const", "c#1", json!({"value": "yes"})), ("out", "str_indicator", "", none()),
+    ], &["s.value>c.?", "c#1|t.value>c.o:a", "c.o:b>out.value"])["out"].clone();
+    assert_eq!([on_bool(true), on_bool(false)], ["yes", ""]);
+}
+
+#[test]
+fn arithmetic_adapts_to_what_it_gets() {
+    let v = values(&[
+        ("a", "num_const", "", i(7)), ("b", "num_const", "", i(-2)), ("h", "num_const", "", n(2.5)),
+        ("q", "quotient", "", none()), ("r", "num_indicator", "", none()), ("qq", "num_indicator", "", none()),
+        ("div", "div", "", none()), ("d", "num_indicator", "", none()),
+        ("t", "to_i32", "", none()), ("ti", "num_indicator", "", none()),
+        ("ar", "array_build", "", json!({"n": 3})), ("p", "mul", "", none()), ("pa", "array_indicator", "", none()),
+    ], &["a.value>q.x", "b.value>q.y", "q.remainder>r.value", "q.quotient>qq.value", "a.value>div.x", "b.value>div.y", "div.x÷y>d.value",
+        "h.value>t.x", "t.i32>ti.value", "a.value>ar.element 0", "b.value>ar.element 1", "h.value>ar.element 2", "ar.array>p.x", "h.value>p.y", "p.x×y>pa.value"]);
+    assert_eq!(v, json!({"r": -1.0, "qq": -4.0, "d": -3.5, "ti": 2.0, "pa": [17.5, -5.0, 6.25]}));
+}
+
+#[test]
+fn types_are_reported_for_the_editor() {
+    let p = program(&[("a", "num_const", "", i(1)), ("b", "num_const", "", n(1.0)), ("add", "add", "", none()), ("two", "num_const", "", i(2)),
+        ("f", "for", "", json!({"tunnels": ["x in", "t out index"]})), ("w", "wait", "", none()), ("s", "sqrt", "", none())],
+        &["a.value>add.x", "b.value>add.y", "two.value>f.N", "add.x+y>f.x:a", "f|f.x:b>f.t:a", "f.t:b>s.x", "b.value>w.milliseconds"]);
+    let r = klab_engine::compile::check(&serde_json::from_value(p).unwrap()).1;
+    assert_eq!(r.problems, vec![]);
+    assert_eq!((r.types["add:x+y"].as_str(), r.types["f:t:b"].as_str(), r.types["s:√x"].as_str()), ("dbl", "[dbl]", "[dbl]"));
+    assert_eq!(r.coerced, ["w:milliseconds"]);
+}
+
+#[test]
+fn independent_loops_run_at_the_same_time() {
+    // The first ends only by its own button; the second must still finish.
+    let app = App::default();
+    app.call("run", json!({"program": program(&[
+        ("a", "while", "", none()), ("s", "bool_control", "a", json!({"action": "latch"})), ("wa", "wait", "a", none()),
+        ("b", "while", "", json!({"tunnels": ["o out"]})), ("yes", "bool_const", "b", json!({"value": true})), ("after", "num_indicator", "", none()),
+    ], &["a|s.value>a.stop", "b|yes.value>b.stop", "b|b.i>b.o:a", "b.o:b>after.value"])})).unwrap();
+    wait(&app, |s| s["loops"]["b"] == 1 && s["loops"]["a"].as_u64() > Some(3));
+    app.call("set", json!({"id": "s", "value": true})).unwrap();
+    let s = wait(&app, |s| s["running"] == false);
+    assert_eq!(s["values"]["s"], false, "the button springs back");
+    assert_eq!(s["failure"], Value::Null);
+}
+
+#[test]
+fn metronome_keeps_time() {
+    let t = Instant::now();
+    values(&[("k", "num_const", "", i(50)), ("f", "for", "", none()), ("m", "metronome", "f", json!({"millisecond multiple": 10}))], &["k.value>f.N"]);
+    let ms = t.elapsed().as_millis();
+    assert!((490..560).contains(&ms), "50 turns of 10 ms took {ms} ms");
+}
+
+#[test]
+fn mistakes_are_explained() {
+    let has = |nodes: &[(&str, &str, &str, Value)], wires: &[&str], s: &str| {
+        let b = problems(program(nodes, wires));
+        assert!(b.iter().any(|m| m.contains(s)), "{b:?}")
+    };
+    has(&[("w", "while", "", none())], &[], "never end");
+    has(&[("w", "for", "", none())], &[], "Wire the count");
+    has(&[("a", "add", "", none())], &[], "not wired");
+    has(&[("a", "add", "", none()), ("b", "abs", "", none()), ("k", "num_const", "", none())], &["k.value>a.x", "b.|x|>a.y", "a.x+y>b.x"], "shift register");
+    has(&[("k", "bool_const", "", none()), ("b", "abs", "", none())], &["k.value>b.x"], "carries a Boolean");
+    has(&[("k", "bool_const", "", none()), ("c", "case", "", json!({"frames": ["True", "False"], "tunnels": ["o out"]})), ("n", "num_const", "c#0", none())],
+        &["k.value>c.?", "c#0|n.value>c.o:a"], "“False” gives nothing");
+    has(&[("k", "num_const", "", i(1)), ("c", "case", "", json!({"frames": ["0", "1"]}))], &["k.value>c.?"], "Default");
+    // A wire may not pass a border without a tunnel.
+    has(&[("k", "num_const", "", i(1)), ("f", "for", "", none()), ("b", "abs", "f", none())], &["k.value>f.N", "f|k.value>b.x"], "loose end");
+}
+
+#[test]
+fn strings_and_serial() {
+    let v = values(&[
+        ("o", "serial_open", "", json!({"port": "Loopback"})), ("t", "str_const", "", json!({"value": "T=23.5 C\r\nrest"})),
+        ("w", "serial_write", "", none()), ("r", "serial_read_line", "", none()), ("c", "serial_waiting", "", none()), ("x", "serial_close", "", none()),
+        ("sp", "str_split", "", json!({"delimiter": "="})), ("ix", "array_index", "", json!({"index": 1})), ("num", "str_to_num", "", none()),
+        ("line", "str_indicator", "", none()), ("n", "num_indicator", "", none()), ("left", "num_indicator", "", none()),
+    ], &["o.port>w.port", "t.value>w.text", "w.port>r.port", "r.port>c.port", "c.port>x.port", "r.line>sp.string", "sp.parts>ix.array",
+        "ix.element>num.string", "r.line>line.value", "num.number>n.value", "c.bytes>left.value"]);
+    assert_eq!(v, json!({"line": "T=23.5 C", "n": 23.5, "left": 4.0}));
+}
+
+#[test]
+fn errors_stop_the_program_or_follow_the_wire() {
+    let s = finish(program(&[("o", "arduino_open", "", json!({"port": "Simulated"})), ("r", "arduino_analog_read", "", json!({"pin": 12}))], &["o.board>r.board"]));
+    assert_eq!(s["failure"]["node"], "r");
+    let v = values(&[
+        ("o", "serial_open", "", json!({"port": "/dev/nothing-here"})), ("w", "serial_write", "", json!({})), ("t", "str_const", "", json!({"value": "x"})),
+        ("e", "error_status", "", none()), ("bad", "bool_indicator", "", none()), ("why", "str_indicator", "", none()),
+    ], &["o.port>w.port", "o.error out>w.error in", "t.value>w.text", "w.error out>e.error in", "e.error?>bad.value", "e.message>why.value"]);
+    assert_eq!(v["bad"], true);
+    assert!(v["why"].as_str().unwrap().contains("Could not open"));
+}
+
+#[test]
+fn fast_sampling_on_the_simulated_board() {
+    let t = Instant::now();
+    let v = values(&[
+        ("o", "arduino_open", "", json!({"port": "Simulated"})), ("s", "arduino_stream_start", "", json!({"pin": 4, "rate Hz": 2000.0})),
+        ("r", "arduino_stream_read", "", json!({"samples": 200})), ("m", "mean", "", none()), ("o1", "num_indicator", "", none()), ("g", "graph", "", none()),
+    ], &["o.board>s.board", "s.board>r.board", "r.volts>m.X", "m.mean>o1.value", "r.volts>g.value"]);
+    assert!((v["o1"].as_f64().unwrap() - 3.3).abs() < 0.01 && t.elapsed() >= Duration::from_millis(100));
+    assert_eq!(v["g"]["plots"][0]["count"], 200);
+}
+
+#[test]
+fn example_runs_on_the_simulated_board() {
+    let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();
+    assert_eq!(problems(p.clone()), Vec::<String>::new());
+    let app = App::default();
+    app.call("run", json!({ "program": p, "watch": 1 })).unwrap();
+    wait(&app, |s| s["charts"]["chart"][0]["count"].as_u64() > Some(20) && s["wires"]["mul:x×y"].is_number());
+    app.call("set", json!({"id": "gain", "value": 0.0})).unwrap();
+    wait(&app, |s| s["values"]["now"] == 0.0);
+    app.call("set", json!({"id": "stop", "value": true})).unwrap();
+    let s = wait(&app, |s| s["running"] == false);
+    assert_eq!(s["failure"], Value::Null);
+}
+
+#[test]
+fn abort_ends_a_long_wait() {
+    let p = program(&[("m", "wait", "", json!({"milliseconds": 60000}))], &[]);
+    let (run, t) = Run::start(compile(&serde_json::from_value(p).unwrap()).unwrap(), 0);
+    let at = Instant::now();
+    run.abort();
+    t.join().unwrap();
+    assert!(at.elapsed() < Duration::from_millis(200));
+}
+
+#[test]
+fn charts_keep_every_spike() {
+    let mut d = vec![0.0; 100_000];
+    d[54_321] = 9.0;
+    let t = Trace::new(7, &d, 500);
+    assert!(t.lo.len() <= 502 && t.hi.contains(&9.0));
+}
+
+#[cfg(unix)]
+#[test]
+fn driver_talks_to_the_real_firmware() {
+    use std::os::{fd::OwnedFd, unix::net::UnixStream};
+    use std::process::Command;
+    let exe = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("fake_arduino");
+    let src = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake_arduino.cpp");
+    assert!(Command::new("c++").args(["-std=c++17", "-Wall", "-o"]).arg(&exe).arg(src).status().unwrap().success());
+    let (mut ours, theirs) = UnixStream::pair().unwrap();
+    let mut child = Command::new(&exe).stdin(OwnedFd::from(theirs.try_clone().unwrap())).stdout(OwnedFd::from(theirs)).spawn().unwrap();
+    ours.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+    // Noise first, with the start of a frame in it, as a restarting board gives.
+    std::io::Write::write_all(&mut ours, b"xxK\x01\x01").unwrap();
+    let mut a = Arduino::connect(ours, &AtomicBool::new(false)).ok().expect("no hello");
+    assert!((a.analog_read(3).unwrap() - 300.0 * 5.0 / 1023.0).abs() < 1e-9);
+    a.digital_write(13, true).unwrap();
+    assert!(a.digital_read(13, false).unwrap());
+    a.pwm(9, 0.1).unwrap();
+    assert!(!a.digital_read(9, true).unwrap());
+    assert!(a.analog_read(6).unwrap_err().contains("no analog pin 6"));
+    a.servo(9, 90.0).unwrap_err(); // this pretend board has no servo library
+    a.tone(8, 440.0).unwrap();
+    // Samples come numbered and timed by the board, and commands still work.
+    assert_eq!(a.stream_start(5, 2000.0).unwrap(), 2000.0);
+    let t = Instant::now();
+    let halt = AtomicBool::new(false);
+    let x = a.stream_read(640, &halt).unwrap();
+    a.digital_write(13, false).unwrap();
+    let y = a.stream_read(320, &halt).unwrap();
+    assert!((440..700).contains(&t.elapsed().as_millis()), "960 samples took {:?}", t.elapsed());
+    let count = |v: &f64| (v * 1023.0 / 5.0).round() as i64;
+    assert!(x.iter().chain(&y).map(count).collect::<Vec<_>>().windows(2).all(|w| w[1] == w[0] + 1), "a sample is missing");
+    a.stream_stop().unwrap();
+    assert!((a.analog_read(3).unwrap() - 300.0 * 5.0 / 1023.0).abs() < 1e-9);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(a.analog_read(0).is_err());
+}

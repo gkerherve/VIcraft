@@ -1,0 +1,308 @@
+// Changes to a program. Each takes a program and gives a new one.
+import { type Diagram, type Doc, type End, type Node, type Props, type Term, type Tunnel, type Wire, frames, home, isLoop, isStructure, same, size, spec, terms } from './model'
+
+let last = 0
+export function newId(prefix: string) {
+  last = Math.max(last + 1, Date.now() % 1e9)
+  return prefix + last.toString(36)
+}
+
+const clone = (d: Doc): Doc => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, tunnels: n.tunnels?.map((t) => ({ ...t })) })), wires: [...d.wires] })
+const find = (d: Doc, id: string | null) => d.nodes.find((n) => n.id === id)
+
+/** The structures a diagram is in, outermost first. */
+function path(d: Doc, at: Diagram): Diagram[] {
+  const out: Diagram[] = []
+  for (let q = at; q.parent; ) {
+    out.unshift(q)
+    const n = find(d, q.parent)
+    if (!n) break
+    q = home(n)
+  }
+  return out
+}
+export function descendants(d: Doc, ids: Set<string>): Set<string> {
+  const all = new Set(ids)
+  for (let n = -1; n !== all.size; ) {
+    n = all.size
+    for (const q of d.nodes) if (q.parent && all.has(q.parent)) all.add(q.id)
+  }
+  return all
+}
+
+const isArray = (t?: string) => !!t?.startsWith('[')
+const free = (n: Node, y: number) => {
+  const taken = (v: number) => (n.tunnels ?? []).some((t) => Math.abs(t.y - v) < 13)
+  const h = size(n).h
+  y = Math.max(16, Math.min(h - 16, y))
+  for (let k = 0; k < 40; k++) for (const v of [y + k * 14, y - k * 14]) if (v >= 16 && v <= h - 16 && !taken(v)) return v
+  return y
+}
+
+function link(d: Doc, at: Diagram, from: End, to: End) {
+  const frame = (e: End) => (isStructure(find(d, e.node)!) && at.parent === e.node ? at.frame : -1)
+  // An input takes one wire; a case's output tunnel takes one in each frame.
+  d.wires = d.wires.filter((w) => !(w.to.node === to.node && w.to.port === to.port && (frame(to) < 0 || w.frame === at.frame)))
+  d.wires.push({ id: newId('w'), ...at, from: { node: from.node, port: from.port }, to: { node: to.node, port: to.port } })
+}
+
+/** Wires an output to an input, making a tunnel at each border between them. */
+export function connect(doc: Doc, from: Term, to: Term, type?: string): Doc {
+  const d = clone(doc)
+  const up = path(d, from.at)
+  const down = path(d, to.at)
+  let common = 0
+  while (common < up.length && common < down.length && same(up[common], down[common])) common++
+  let cur: End = from
+  let at = from.at
+  let y = from.y
+  const reuse = (n: Node, kind: Tunnel['kind']) => n.tunnels?.find((t) => t.kind === kind && d.wires.some((w) => same(home(w), at) && w.from.node === cur.node && w.from.port === cur.port && w.to.node === n.id && w.to.port === `${t.id}:a`))
+  const tunnel = (n: Node, kind: 'in' | 'out') => {
+    let t = reuse(n, kind)
+    if (!t) {
+      // As in LabVIEW: a For loop indexes unless told otherwise.
+      t = { id: newId('t'), kind, y: free(n, y - n.y), index: n.kind === 'for' && (kind === 'out' || isArray(type)) }
+      n.tunnels = [...(n.tunnels ?? []), t]
+    }
+    if (t.index) type = kind === 'in' ? type?.slice(1, -1) : type && `[${type}]`
+    link(d, at, cur, { node: n.id, port: `${t.id}:a` })
+    cur = { node: n.id, port: `${t.id}:b` }
+  }
+  for (let k = up.length - 1; k >= common; k--) {
+    const n = find(d, up[k].parent)!
+    tunnel(n, 'out')
+    at = home(n)
+  }
+  y = to.y
+  for (let k = common; k < down.length; k++) {
+    const n = find(d, down[k].parent)!
+    tunnel(n, 'in')
+    at = down[k]
+  }
+  link(d, at, cur, to)
+  return tidy(d)
+}
+
+/** Drops wires with a missing end and tunnels nobody uses. */
+export function tidy(doc: Doc): Doc {
+  const d = clone(doc)
+  for (;;) {
+    const ok = new Map<string, { term: Term; n: Node }>()
+    for (const n of d.nodes) for (let f = 0; f < frames(n).length; f++) for (const term of terms(n, f)) ok.set(`${n.id}|${term.port}|${term.at.parent}|${term.at.frame}`, { term, n })
+    const good = (e: End, w: Wire) => ok.has(`${e.node}|${e.port}|${w.parent}|${w.frame}`)
+    d.wires = d.wires.filter((w) => good(w.from, w) && good(w.to, w))
+    let changed = false
+    for (const n of d.nodes) {
+      const used = n.tunnels?.filter((t) => t.kind === 'shift' || d.wires.some((w) => [w.from, w.to].some((e) => e.node === n.id && e.port.startsWith(`${t.id}:`))))
+      if (used && used.length !== n.tunnels!.length) {
+        n.tunnels = used
+        changed = true
+      }
+    }
+    if (!changed) return d
+  }
+}
+
+export function remove(doc: Doc, ids: Set<string>): Doc {
+  const gone = descendants(doc, ids)
+  return tidy({ ...doc, nodes: doc.nodes.filter((n) => !gone.has(n.id)), wires: doc.wires.filter((w) => !ids.has(w.id) && !gone.has(w.from.node) && !gone.has(w.to.node)) })
+}
+
+/** The innermost visible structure around a rectangle's middle. */
+export function placeAt(d: Doc, x: number, y: number, not: Set<string> = new Set()): Diagram {
+  let best: Node | undefined
+  for (const n of d.nodes) {
+    if (!isStructure(n) || not.has(n.id) || !visible(d, n)) continue
+    const { w, h } = size(n)
+    if (x > n.x && x < n.x + w && y > n.y && y < n.y + h && (!best || path(d, home(n)).length >= path(d, home(best)).length)) best = n
+  }
+  return best ? { parent: best.id, frame: best.kind === 'case' ? best.show ?? 0 : 0 } : { parent: null, frame: 0 }
+}
+export function visible(d: Doc, n: Node | Wire): boolean {
+  for (let q: Diagram = home(n); q.parent; ) {
+    const s = find(d, q.parent)
+    if (!s || (s.kind === 'case' && (s.show ?? 0) !== q.frame)) return false
+    q = home(s)
+  }
+  return true
+}
+
+/** Puts nodes into the diagrams they now lie in, and wires them up again
+ *  through new tunnels where a border has come between. */
+export function settle(doc: Doc, ids: Set<string>): Doc {
+  let d = clone(doc)
+  const inside = descendants(d, ids)
+  const moved = d.nodes.filter((n) => {
+    if (!ids.has(n.id) || (n.parent && inside.has(n.parent))) return false
+    const { w, h } = size(n)
+    const at = placeAt(d, n.x + w / 2, n.y + h / 2, inside)
+    if (same(at, home(n))) return false
+    n.parent = at.parent
+    n.frame = at.frame
+    return true
+  })
+  if (!moved.length) return doc
+  const set = new Set(moved.map((n) => n.id))
+  // Wires between two nodes that moved together go with them.
+  for (const [k, w] of d.wires.entries()) {
+    const a = moved.find((n) => n.id === w.from.node), b = moved.find((n) => n.id === w.to.node)
+    if (a && b && same(home(a), home(b)) && !(w.parent === a.id || w.parent === b.id)) d.wires[k] = { ...w, ...home(a) }
+  }
+  const tunnelOf = (e: End, kind: 'in' | 'out') => find(d, e.node)?.tunnels?.find((t) => t.kind === kind && !t.index && e.port.startsWith(`${t.id}:`))
+  const start = (w: Wire): Wire => {
+    const t = tunnelOf(w.from, 'in')
+    const before = t && d.wires.find((q) => q.to.node === w.from.node && q.to.port === `${t.id}:a`)
+    return before ? start(before) : w
+  }
+  const ends = (w: Wire): Wire[] => {
+    const t = tunnelOf(w.to, 'out')
+    const after = t && find(d, w.to.node)?.kind !== 'case' ? d.wires.filter((q) => q.from.node === w.to.node && q.from.port === `${t.id}:b`) : []
+    return after.length ? after.flatMap(ends) : [w]
+  }
+  const redo: [Wire, Wire][] = []
+  const old = new Set<string>()
+  for (const w of d.wires) {
+    const own = (e: End) => set.has(e.node) && w.parent !== e.node
+    const a = own(w.from) && !same(home(w), home(find(d, w.from.node)!))
+    const b = own(w.to) && !same(home(w), home(find(d, w.to.node)!))
+    if (!a && !b) continue
+    old.add(w.id)
+    if (b) redo.push([start(w), w])
+    else for (const e of ends(w)) {
+      old.add(e.id)
+      redo.push([w, e])
+    }
+  }
+  d.wires = d.wires.filter((w) => !old.has(w.id))
+  const term = (e: End, w: Wire, dir: 'in' | 'out') => {
+    const n = find(d, e.node)!
+    const own = w.parent === n.id
+    return terms(n, own ? w.frame : undefined).find((t) => t.port === e.port && t.dir === dir && (own || t.at.parent !== n.id))
+  }
+  for (const [a, b] of redo) {
+    const from = term(a.from, a, 'out'), to = term(b.to, b, 'in')
+    if (from && to) d = connect(d, from, to)
+  }
+  // Tunnels the old way went through, and nothing else does, go too.
+  for (;;) {
+    const sides = (q: Doc, n: string, t: string) => [q.wires.some((w) => w.to.node === n && w.to.port === `${t}:a`), q.wires.some((w) => w.from.node === n && w.from.port === `${t}:b`)]
+    const spent = d.wires.filter((w) => [w.from, w.to].some((e) => {
+      const [t, side] = e.port.split(':')
+      if (side !== 'a' && side !== 'b') return false
+      const before = sides(doc, e.node, t), now = sides(d, e.node, t)
+      return before[0] && before[1] && !(now[0] && now[1])
+    }))
+    if (!spent.length) return tidy(d)
+    d.wires = d.wires.filter((w) => !spent.includes(w))
+  }
+}
+
+export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<Node> = {}): [Doc, Node] {
+  const s = spec(kind)
+  const n: Node = { id: newId('n'), kind, x: Math.round(x), y: Math.round(y), label: '', frame: 0, parent: null, inputs: {}, ...more, props: { ...structuredClone(s.props ?? {}), ...more.props } }
+  Object.assign(n, placeAt(doc, n.x + size(n).w / 2, n.y + size(n).h / 2))
+  if (s.panel && !n.label) n.label = freshLabel(doc, n)
+  if (s.panel && !n.panel) n.panel = panelSpot(doc, n)
+  return [{ ...doc, nodes: [...doc.nodes, n] }, n]
+}
+function freshLabel(d: Doc, n: Node) {
+  const base = ({ num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: 'XY Graph' } as Props)[n.kind]
+  const used = new Set(d.nodes.map((q) => q.label))
+  if (!used.has(base)) return base
+  let k = 2
+  while (used.has(`${base} ${k}`)) k++
+  return `${base} ${k}`
+}
+export function panelSize(n: Node): { w: number; h: number } {
+  if (['chart', 'graph', 'xy_graph'].includes(n.kind)) return { w: 420, h: 240 }
+  if (n.kind === 'array_indicator') return { w: 130, h: 170 }
+  if (n.kind.startsWith('str')) return { w: 200, h: 64 }
+  const s = n.props.style
+  if (['knob', 'gauge'].includes(s)) return { w: 130, h: 150 }
+  if (s === 'slider') return { w: 170, h: 74 }
+  if (['vslider', 'tank', 'thermometer'].includes(s)) return { w: 90, h: 190 }
+  if (s === 'led') return { w: 90, h: 80 }
+  return { w: 120, h: 64 }
+}
+/** The first free place on the front panel. */
+function panelSpot(d: Doc, n: Node) {
+  const { w, h } = panelSize(n)
+  const taken = d.nodes.flatMap((q) => (q.panel ? [q.panel] : []))
+  for (let y = 20; ; y += 20)
+    for (let x = 20; x + w <= 660; x += 20) if (!taken.some((r) => x < r.x + r.w + 10 && x + w + 10 > r.x && y < r.y + r.h + 10 && y + h + 10 > r.y)) return { x, y, w, h }
+}
+
+/** A structure drawn around nodes takes them in. */
+export function addStructure(doc: Doc, kind: string, r: { x: number; y: number; w: number; h: number }): [Doc, Node] {
+  const [d, n] = add(doc, kind, r.x, r.y, { w: Math.max(120, Math.round(r.w)), h: Math.max(90, Math.round(r.h)), tunnels: [], show: kind === 'case' ? 1 : undefined })
+  const { w, h } = size(n)
+  const taken = new Set(doc.nodes.filter((q) => same(home(q), home(n)) && q.x > n.x && q.y > n.y && q.x + size(q).w < n.x + w && q.y + size(q).h < n.y + h).map((q) => q.id))
+  return [settle(d, taken), n]
+}
+
+export const change = (d: Doc, id: string, f: Partial<Node> | ((n: Node) => Partial<Node>)): Doc => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, ...(typeof f === 'function' ? f(n) : f) } : n)) })
+export const setProps = (d: Doc, id: string, p: Props) => change(d, id, (n) => ({ props: { ...n.props, ...p } }))
+
+export function addShift(d: Doc, id: string, y?: number): Doc {
+  return change(d, id, (n) => ({ tunnels: [...(n.tunnels ?? []), { id: newId('s'), kind: 'shift' as const, y: free(n, y ?? 46) }] }))
+}
+export function changeTunnel(d: Doc, id: string, t: string, p: Partial<Tunnel> | null): Doc {
+  return tidy(change(d, id, (n) => ({ tunnels: n.tunnels?.flatMap((q) => (q.id !== t ? [q] : p ? [{ ...q, ...p }] : [])) })))
+}
+/** A plain tunnel becomes a shift register, with its wires, and back. */
+export function tunnelToShift(d: Doc, id: string, t: string): Doc {
+  const q = d.nodes.find((n) => n.id === id)?.tunnels?.find((q) => q.id === t)
+  if (!q || q.kind === 'shift') return d
+  const names: Props = q.kind === 'in' ? { a: 'init', b: 'get' } : { a: 'put', b: 'out' }
+  const turn = (e: End): End => (e.node === id && e.port.startsWith(`${t}:`) ? { ...e, port: `${t}:${names[e.port.split(':')[1]]}` } : e)
+  return changeTunnel({ ...d, wires: d.wires.map((w) => ({ ...w, from: turn(w.from), to: turn(w.to) })), nodes: d.nodes.map((n) => n.id === id ? { ...n, tunnels: n.tunnels!.map((x) => (x.id === t ? { ...x, kind: 'shift' as const, index: false } : x)) } : n) }, id, t, {})
+}
+
+export function addFrame(d: Doc, id: string): Doc {
+  return change(d, id, (n) => {
+    const list = frames(n)
+    const nums = list.flatMap((l) => l.match(/-?\d+/g) ?? []).map(Number)
+    const label = !list.includes('True') ? (list.includes('False') ? 'True' : nums.length ? String(Math.max(...nums) + 1) : `"${list.length}"`) : 'Default'
+    return { props: { ...n.props, frames: [...list, label] }, show: list.length }
+  })
+}
+export function removeFrame(d: Doc, id: string, f: number): Doc {
+  const n = d.nodes.find((q) => q.id === id)!
+  if (frames(n).length < 2) return d
+  const gone = descendants(d, new Set(d.nodes.filter((q) => q.parent === id && q.frame === f).map((q) => q.id)))
+  const shift = <T extends Diagram>(q: T): T => (q.parent === id && q.frame > f ? { ...q, frame: q.frame - 1 } : q)
+  return tidy({
+    ...d,
+    nodes: d.nodes.filter((q) => !gone.has(q.id)).map(shift).map((q) => (q.id === id ? { ...q, props: { ...q.props, frames: frames(q).filter((_, k) => k !== f) }, show: Math.max(0, f - 1) } : q)),
+    wires: d.wires.filter((w) => !(w.parent === id && w.frame === f) && !(w.parent && gone.has(w.parent))).map(shift),
+  })
+}
+
+export function duplicate(d: Doc, ids: Set<string>, by = 20): [Doc, Set<string>] {
+  const all = descendants(d, ids)
+  const name = new Map([...all].map((id) => [id, newId('n')]))
+  const nodes = d.nodes.filter((n) => all.has(n.id)).map((n) => ({ ...structuredClone(n), id: name.get(n.id)!, parent: n.parent && (name.get(n.parent) ?? n.parent), x: n.x + by, y: n.y + by, panel: undefined as Node['panel'] }))
+  let out: Doc = { ...d, nodes: [...d.nodes] }
+  for (const n of nodes) {
+    if (spec(n.kind).panel) {
+      n.label = freshLabel(out, n)
+      n.panel = panelSpot(out, n)
+    }
+    out.nodes.push(n)
+  }
+  const wires = d.wires.filter((w) => all.has(w.from.node) && all.has(w.to.node)).map((w) => ({ ...w, id: newId('w'), parent: w.parent && (name.get(w.parent) ?? w.parent), from: { ...w.from, node: name.get(w.from.node)! }, to: { ...w.to, node: name.get(w.to.node)! } }))
+  out = tidy({ ...out, wires: [...out.wires, ...wires] })
+  return [out, new Set([...ids].flatMap((id) => name.get(id) ?? []))]
+}
+
+export const hasLoop = (d: Doc, at: Diagram) => path(d, at).some((q) => isLoop(find(d, q.parent)!))
+
+export function write(d: Doc): string {
+  return JSON.stringify({ format: 'klab', version: 1, ...d }, null, 1)
+}
+export function read(text: string): Doc {
+  const v = JSON.parse(text)
+  if (v?.format !== 'klab' || !Array.isArray(v.nodes) || !Array.isArray(v.wires)) throw new Error('This is not a kLab program.')
+  if (v.version > 1) throw new Error('This program was made by a newer kLab.')
+  return { name: v.name ?? 'Untitled', wires: v.wires, nodes: v.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) }
+}

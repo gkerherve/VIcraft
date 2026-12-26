@@ -1,0 +1,14 @@
+[package]
+name = "klab"
+version = "0.1.0"
+description = "kLab - programs drawn as wires, with a front panel"
+edition = "2024"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+klab-engine = { path = "../engine" }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"

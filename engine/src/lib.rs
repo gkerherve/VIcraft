@@ -1,0 +1,14 @@
+//! kLab's engine. A program is a graph of nodes and wires (`model`). It is
+//! checked, its types worked out (`types`) and turned into ordered steps over
+//! numbered slots (`compile`), then run on its own threads (`run`). `api` is
+//! what the interface calls.
+pub mod api;
+pub mod board;
+pub mod compile;
+pub mod model;
+pub mod ops;
+pub mod panel;
+pub mod run;
+pub mod serial;
+pub mod types;
+pub mod value;

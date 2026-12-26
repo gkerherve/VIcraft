@@ -1,0 +1,127 @@
+// The program as the editor holds it, and where everything is on the diagram.
+import list from '../engine/catalogue.json'
+
+export type Props = Record<string, any>
+export interface Rect { x: number; y: number; w: number; h: number }
+export interface Tunnel { id: string; kind: 'in' | 'out' | 'shift'; index?: boolean; default?: boolean; /** From the structure's top. */ y: number }
+export interface Node {
+  id: string
+  kind: string
+  x: number
+  y: number
+  /** Structures only. */
+  w?: number
+  h?: number
+  parent: string | null
+  frame: number
+  label: string
+  props: Props
+  inputs: Props
+  tunnels?: Tunnel[]
+  /** Place on the front panel. */
+  panel?: Rect
+  /** Case: the frame shown. */
+  show?: number
+}
+export interface End { node: string; port: string }
+export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End }
+export interface Doc { name: string; nodes: Node[]; wires: Wire[] }
+
+export interface Port { name: string; type: string; default?: any }
+export interface Spec { kind: string; title: string; group: string; symbol?: string; in: Port[]; out: Port[]; props?: Props; panel?: 'control' | 'indicator'; grow?: string }
+
+export const catalogue = list as unknown as Spec[]
+const byKind = new Map(catalogue.map((s) => [s.kind, s]))
+export const spec = (kind: string): Spec => byKind.get(kind) ?? { kind, title: kind, group: '', in: [], out: [] }
+
+export const isStructure = (n: { kind: string }) => n.kind === 'while' || n.kind === 'for' || n.kind === 'case'
+export const isLoop = (n: { kind: string }) => n.kind === 'while' || n.kind === 'for'
+export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
+export const frames = (n: Node): string[] => (n.kind === 'case' ? n.props.frames ?? [] : [''])
+
+export function inputs(n: Node): Port[] {
+  const s = spec(n.kind)
+  if (!s.grow) return s.in
+  const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' ? 'any' : 'T'
+  return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `${s.grow} ${k}`, type }))
+}
+export function outputs(n: Node): Port[] {
+  if (n.kind === 'unbundle') return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `element ${k}`, type: `#${k}` }))
+  return spec(n.kind).out
+}
+
+/** Some nodes fit in a square; those with words need more room. */
+export function size(n: Node): { w: number; h: number } {
+  if (isStructure(n)) return { w: n.w ?? 240, h: n.h ?? 160 }
+  if (spec(n.kind).panel) return { w: 58, h: 26 }
+  if (n.kind === 'num_const') return { w: Math.max(34, String(n.props.value ?? 0).length * 7.5 + 14), h: 22 }
+  if (n.kind === 'bool_const') return { w: 34, h: 22 }
+  if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
+  const rows = Math.max(inputs(n).length, outputs(n).length)
+  const s = spec(n.kind).symbol ?? ''
+  return { w: ['Arduino', 'Serial'].includes(spec(n.kind).group) ? 58 : s.length > 3 ? 46 : 36, h: Math.max(32, rows * 14 + 4) }
+}
+
+export interface Diagram { parent: string | null; frame: number }
+export const same = (a: Diagram, b: Diagram) => a.parent === b.parent && a.frame === b.frame
+export const home = (n: Node | Wire): Diagram => ({ parent: n.parent, frame: n.frame })
+
+/** A place a wire can end, and the diagram that wire is in. */
+export interface Term extends End { dir: 'in' | 'out'; x: number; y: number; at: Diagram; type: string; name: string; default?: any }
+
+export function terms(n: Node, frame = n.show ?? 0): Term[] {
+  const { w, h } = size(n)
+  const at = home(n)
+  if (!isStructure(n)) {
+    const side = (ports: Port[], dir: 'in' | 'out'): Term[] =>
+      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + (h * (k + 0.5)) / ports.length) }))
+    return [...side(inputs(n), 'in'), ...side(outputs(n), 'out')]
+  }
+  const inside: Diagram = { parent: n.id, frame: n.kind === 'case' ? frame : 0 }
+  const t = (port: string, name: string, dir: 'in' | 'out', d: Diagram, x: number, y: number, type = 'any'): Term => ({ node: n.id, port, name, dir, at: d, x: n.x + x, y: n.y + y, type })
+  const out: Term[] = []
+  if (isLoop(n)) out.push(t('i', 'iteration', 'out', inside, 32, h - 20, 'i32'))
+  if (n.kind === 'for') out.push(t('N', 'count', 'in', at, 0, 20, 'i32'), t('n', 'count', 'out', inside, 32, 20, 'i32'))
+  if (n.kind === 'while') out.push(t('stop', 'stop if true', 'in', inside, w - 32, h - 20, 'bool'))
+  if (n.kind === 'case') out.push(t('?', 'case selector', 'in', at, 0, h / 2))
+  for (const q of n.tunnels ?? []) {
+    const y = tunnelY(n, q)
+    if (q.kind === 'in') out.push(t(`${q.id}:a`, 'tunnel', 'in', at, -5, y), t(`${q.id}:b`, 'tunnel', 'out', inside, 5, y))
+    else if (q.kind === 'out') out.push(t(`${q.id}:a`, 'tunnel', 'in', inside, w - 5, y), t(`${q.id}:b`, 'tunnel', 'out', at, w + 5, y))
+    else out.push(t(`${q.id}:init`, 'shift register: first value', 'in', at, -7, y), t(`${q.id}:get`, 'shift register: from the last turn', 'out', inside, 7, y),
+      t(`${q.id}:put`, 'shift register: to the next turn', 'in', inside, w - 7, y), t(`${q.id}:out`, 'shift register: last value', 'out', at, w + 7, y))
+  }
+  return out
+}
+export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14, q.y))
+
+export const colours: Record<string, string> = {
+  dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790',
+}
+export const words: Record<string, string> = {
+  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino',
+  N: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
+}
+/** A type as the engine writes it ("[dbl]") in words. */
+export function typeName(t: string): string {
+  if (t.startsWith('[')) return `array of ${typeName(t.slice(1, -1))}`
+  if (t.startsWith('{')) return 'cluster'
+  return words[t] ?? 'any type'
+}
+export function look(type: string | undefined): { colour: string; width: number } {
+  if (!type) return { colour: '#555b66', width: 1.6 }
+  if (type.startsWith('{')) return { colour: '#8a5a2b', width: 3 }
+  const depth = type.lastIndexOf('[') + 1
+  return { colour: colours[type.replace(/[[\]]/g, '')] ?? '#8a5a2b', width: 1.8 + depth * 1.8 }
+}
+
+/** A wire's way: out, along, down, along, in. */
+export function route(a: { x: number; y: number }, b: { x: number; y: number }): [number, number][] {
+  if (a.y === b.y && b.x > a.x) return [[a.x, a.y], [b.x, b.y]]
+  if (b.x >= a.x + 16) {
+    const m = Math.round((a.x + b.x) / 2)
+    return [[a.x, a.y], [m, a.y], [m, b.y], [b.x, b.y]]
+  }
+  const m = Math.abs(a.y - b.y) > 60 ? Math.round((a.y + b.y) / 2) : Math.max(a.y, b.y) + 34
+  return [[a.x, a.y], [a.x + 10, a.y], [a.x + 10, m], [b.x - 10, m], [b.x - 10, b.y], [b.x, b.y]]
+}

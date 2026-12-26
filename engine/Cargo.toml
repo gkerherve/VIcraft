@@ -1,0 +1,11 @@
+[package]
+name = "klab-engine"
+version = "0.1.0"
+edition = "2024"
+description = "kLab: checks, compiles and runs dataflow programs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = "4"
+tiny_http = "0.12"

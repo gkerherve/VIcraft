@@ -1,0 +1,749 @@
+//! From graph to steps. Each diagram (the top one, the inside of a loop,
+//! each frame of a case) becomes a `Block` with numbered slots for the values
+//! on its wires. Its steps are put in an order that respects the wires.
+use crate::model::*;
+use crate::ops::{self, Fun};
+use crate::panel::PanelSpec;
+use crate::types::{self, Types};
+use crate::value::*;
+use serde::Serialize;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
+
+/// An output: node and port. A structure's inner outputs count as its own.
+pub type Source = (usize, String);
+/// An input: node, port and, for a case's output tunnels, the frame.
+pub type Sink = (usize, String, usize);
+
+pub struct Feed {
+    pub source: Source,
+    pub wire: String,
+}
+
+pub struct Graph<'a> {
+    pub nodes: &'a [Node],
+    pub feed: HashMap<Sink, Feed>,
+}
+
+impl Graph<'_> {
+    pub fn type_at<'t>(&self, t: &'t HashMap<Source, Type>, node: usize, port: &str) -> Option<&'t Type> {
+        t.get(&self.feed.get(&(node, port.to_string(), 0))?.source)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Op {
+    Fun(Fun),
+    ToDbl, ToI32,
+    Wait, Metronome, Tick, Time,
+    ReadNum(u32), ReadInt(u32), ReadBool(u32), Latch(u32), ReadVal(u32),
+    ShowNum(u32), ShowBool(u32), ShowVal(u32), Chart(u32),
+    Dev(Dev),
+    Loop(u32),
+    Case(u32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Dev {
+    SerialOpen(u32), SerialWrite, SerialRead, SerialReadLine, SerialWaiting, SerialFlush, Close,
+    BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
+}
+
+#[derive(Debug)]
+pub struct Step {
+    pub op: Op,
+    pub ins: Box<[u32]>,
+    pub out: Box<[u32]>,
+    pub blank: Box<[Value]>,
+    /// Index into `Compiled::ids`, to say where an error happened.
+    pub node: u32,
+    /// Devices: a wire takes the error on, so it does not stop the program.
+    pub caught: bool,
+    /// May take a while: worth its own thread beside another such step.
+    pub heavy: bool,
+}
+
+#[derive(Debug, Default)]
+pub struct Block {
+    pub steps: Vec<Step>,
+    pub slots: Vec<Value>,
+    /// What each slot is: an index into `Compiled::labels`.
+    pub label: Vec<u32>,
+    /// How many steps each step waits for, and which ones wait for it.
+    pub waits: Vec<u32>,
+    pub next: Vec<Vec<u32>>,
+    /// Two heavy steps do not depend on each other.
+    pub parallel: bool,
+}
+
+#[derive(Debug)]
+pub struct Tunnelled {
+    pub from: u32,
+    pub to: u32,
+    pub index: bool,
+    /// The type's default value; for an indexing tunnel, of an element.
+    pub blank: Value,
+    pub ty: Type,
+}
+
+#[derive(Debug)]
+pub struct Shift {
+    pub init: Option<u32>,
+    pub get: u32,
+    pub put: u32,
+    pub out: u32,
+    pub blank: Value,
+}
+
+#[derive(Debug)]
+pub struct Loop {
+    pub body: usize,
+    pub counted: bool,
+    pub n: Option<u32>,
+    pub i: u32,
+    pub n_inside: u32,
+    pub stop: u32,
+    pub enter: Vec<Tunnelled>,
+    pub leave: Vec<Tunnelled>,
+    pub shifts: Vec<Shift>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Match {
+    Bool(bool),
+    Int(i32, i32),
+    Text(String),
+    Error(bool),
+}
+
+#[derive(Debug)]
+pub struct Frame {
+    pub body: usize,
+    pub when: Vec<Match>,
+    pub enter: Vec<(u32, u32)>,
+    pub leave: Vec<(u32, u32)>,
+}
+
+#[derive(Debug)]
+pub struct Case {
+    pub pick: u32,
+    pub frames: Vec<Frame>,
+    pub default: usize,
+}
+
+#[derive(Debug, Default)]
+pub struct Compiled {
+    /// Block 0 is the top diagram.
+    pub blocks: Vec<Block>,
+    pub loops: Vec<Loop>,
+    pub cases: Vec<Case>,
+    pub ids: Vec<String>,
+    pub labels: Vec<String>,
+    pub ports: Vec<crate::serial::Settings>,
+    pub panel: PanelSpec,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Problem {
+    pub node: Option<String>,
+    pub wire: Option<String>,
+    pub message: String,
+}
+
+/// What the editor shows of a program: its problems, the type on each output
+/// ("node:port") and the inputs that convert what they get.
+#[derive(Serialize, Default, Debug)]
+pub struct Report {
+    pub problems: Vec<Problem>,
+    pub types: HashMap<String, String>,
+    pub coerced: Vec<String>,
+}
+
+const TOP: usize = usize::MAX;
+type Diagram = (usize, usize);
+
+pub fn compile(p: &Program) -> Result<Compiled, Vec<Problem>> {
+    let (c, r) = check(p);
+    c.ok_or(r.problems)
+}
+
+pub fn check(p: &Program) -> (Option<Compiled>, Report) {
+    let mut bad = vec![];
+    let mut report = Report::default();
+    let done = build(p, &mut bad, &mut report);
+    let done = if bad.is_empty() { done } else { None };
+    report.problems = bad;
+    (done, report)
+}
+
+fn at(n: &Node, message: impl Into<String>) -> Problem {
+    Problem { node: Some(n.id.clone()), wire: None, message: message.into() }
+}
+
+fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Compiled> {
+    let nodes = &p.nodes;
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    for (k, n) in nodes.iter().enumerate() {
+        if index.insert(&n.id, k).is_some() {
+            bad.push(at(n, "Two nodes have the same id."));
+        }
+        if spec(&n.kind).is_none() {
+            bad.push(at(n, format!("This version of kLab has no node called “{}”.", n.kind)));
+        }
+        let mut seen = HashSet::new();
+        if n.tunnels.iter().any(|t| !seen.insert(&t.id)) {
+            bad.push(at(n, "Two tunnels have the same id."));
+        }
+        if n.kind == "case" && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift || t.index) {
+            bad.push(at(n, "Only loops have shift registers and indexing tunnels."));
+        }
+    }
+    // The diagram each node and wire is in.
+    let diagram = |parent: &Option<String>, frame: usize| -> Option<Diagram> {
+        let Some(q) = parent else { return Some((TOP, 0)) };
+        let &q = index.get(q.as_str())?;
+        (nodes[q].is_structure() && frame < nodes[q].frames().len()).then_some((q, if nodes[q].kind == "case" { frame } else { 0 }))
+    };
+    let mut home = vec![(TOP, 0); nodes.len()];
+    for (k, n) in nodes.iter().enumerate() {
+        match diagram(&n.parent, n.frame) {
+            Some(d) => home[k] = d,
+            None => bad.push(at(n, "The structure it is in is missing.")),
+        }
+    }
+    for (k, n) in nodes.iter().enumerate() {
+        let (mut q, mut steps) = (k, 0);
+        while q != TOP && steps <= nodes.len() {
+            q = home[q].0;
+            steps += 1;
+        }
+        if q != TOP {
+            bad.push(at(n, "This structure is inside itself."));
+        }
+    }
+    if !bad.is_empty() {
+        return None;
+    }
+
+    let mut g = Graph { nodes, feed: HashMap::new() };
+    for w in &p.wires {
+        let mut on = |m: &str| bad.push(Problem { node: None, wire: Some(w.id.clone()), message: m.into() });
+        let (Some(d), Some(&a), Some(&b)) = (diagram(&w.parent, w.frame), index.get(w.from.node.as_str()), index.get(w.to.node.as_str())) else {
+            on("This wire has a loose end.");
+            continue;
+        };
+        let from = if home[a] == d && outer(&nodes[a]).1.contains(&w.from.port) || d.0 == a && inner(&nodes[a]).1.contains(&w.from.port) {
+            (a, w.from.port.clone())
+        } else {
+            on("This wire has a loose end.");
+            continue;
+        };
+        let to = if home[b] == d && outer(&nodes[b]).0.contains(&w.to.port) {
+            (b, w.to.port.clone(), 0)
+        } else if d.0 == b && inner(&nodes[b]).0.contains(&w.to.port) {
+            (b, w.to.port.clone(), d.1)
+        } else {
+            on("This wire has a loose end.");
+            continue;
+        };
+        if g.feed.contains_key(&to) {
+            on("Two wires go to the same input.");
+            continue;
+        }
+        g.feed.insert(to, Feed { source: from, wire: w.id.clone() });
+    }
+
+    let types = types::infer(&g, bad);
+    for ((k, port), t) in &types.source {
+        report.types.insert(format!("{}:{port}", nodes[*k].id), t.to_string());
+    }
+
+    let mut c = Builder {
+        g: &g, home: &home, types: &types, bad, report,
+        done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), ..Default::default() },
+        number: HashMap::new(),
+    };
+    c.block((TOP, 0));
+    Some(c.done)
+}
+
+/// The ports of a node seen from the diagram it is in: inputs, outputs.
+fn outer(n: &Node) -> (Vec<String>, Vec<String>) {
+    if !n.is_structure() {
+        let s = spec(&n.kind).unwrap();
+        return (s.inputs(n).into_iter().map(|p| p.name).collect(), s.outputs(n).into_iter().map(|p| p.name).collect());
+    }
+    let (mut a, mut b) = (vec![], vec![]);
+    match n.kind.as_str() {
+        "for" => a.push("N".into()),
+        "case" => a.push("?".into()),
+        _ => {}
+    }
+    for t in &n.tunnels {
+        match t.kind {
+            TunnelKind::In => a.push(format!("{}:a", t.id)),
+            TunnelKind::Out => b.push(format!("{}:b", t.id)),
+            TunnelKind::Shift => {
+                a.push(format!("{}:init", t.id));
+                b.push(format!("{}:out", t.id));
+            }
+        }
+    }
+    (a, b)
+}
+
+/// The ports of a structure seen from inside it: inputs, outputs.
+fn inner(n: &Node) -> (Vec<String>, Vec<String>) {
+    let (mut a, mut b) = (vec![], vec![]);
+    if n.is_loop() {
+        b.push("i".into());
+    }
+    match n.kind.as_str() {
+        "while" => a.push("stop".into()),
+        "for" => b.push("n".into()),
+        _ => {}
+    }
+    for t in &n.tunnels {
+        match t.kind {
+            TunnelKind::In => b.push(format!("{}:b", t.id)),
+            TunnelKind::Out => a.push(format!("{}:a", t.id)),
+            TunnelKind::Shift => {
+                b.push(format!("{}:get", t.id));
+                a.push(format!("{}:put", t.id));
+            }
+        }
+    }
+    (a, b)
+}
+
+struct Draft {
+    slots: Vec<Value>,
+    label: Vec<u32>,
+    made_by: Vec<Option<usize>>,
+    of: HashMap<Source, u32>,
+    steps: Vec<Step>,
+}
+
+impl Draft {
+    fn slot(&mut self, v: Value, label: u32, made_by: Option<usize>) -> u32 {
+        self.slots.push(v);
+        self.label.push(label);
+        self.made_by.push(made_by);
+        self.slots.len() as u32 - 1
+    }
+}
+
+struct Builder<'a> {
+    g: &'a Graph<'a>,
+    home: &'a [Diagram],
+    types: &'a Types,
+    bad: &'a mut Vec<Problem>,
+    report: &'a mut Report,
+    done: Compiled,
+    /// The loop or case of each structure node.
+    number: HashMap<usize, usize>,
+}
+
+impl Builder<'_> {
+    fn label(&mut self, node: usize, port: &str) -> u32 {
+        self.done.labels.push(format!("{}:{port}", self.g.nodes[node].id));
+        self.done.labels.len() as u32 - 1
+    }
+    fn blank(&self, node: usize, port: &str) -> Value {
+        self.types.source.get(&(node, port.to_string())).map_or(Value::Empty, |t| t.blank())
+    }
+
+    /// The slot an input reads, through a conversion if it needs one.
+    fn wired(&mut self, b: &mut Draft, node: usize, port: &str, frame: usize) -> Option<u32> {
+        let key = (node, port.to_string(), frame);
+        let f = self.g.feed.get(&key)?;
+        let slot = *b.of.get(&f.source)?;
+        let (Some(have), Some(want)) = (self.types.source.get(&f.source), self.types.sink.get(&key)) else { return Some(slot) };
+        if have == want || !have.is_num() {
+            return Some(slot);
+        }
+        self.report.coerced.push(format!("{}:{port}", self.g.nodes[node].id));
+        let op = if *want.leaf() == Type::I32 { Op::ToI32 } else { Op::ToDbl };
+        let out = b.slot(want.blank(), u32::MAX, Some(b.steps.len()));
+        b.steps.push(Step { op, ins: [slot].into(), out: [out].into(), blank: [].into(), node: node as u32, caught: false, heavy: false });
+        Some(out)
+    }
+
+    fn block(&mut self, d: Diagram) -> usize {
+        let me = self.done.blocks.len();
+        self.done.blocks.push(Block::default());
+        let nodes = self.g.nodes;
+        let members: Vec<usize> = (0..nodes.len()).filter(|&k| self.home[k] == d).collect();
+        let mut b = Draft { slots: vec![], label: vec![], made_by: vec![], of: HashMap::new(), steps: vec![] };
+
+        // A slot for each output, and a place for the step that fills it.
+        if d.0 != TOP {
+            for port in inner(&nodes[d.0]).1 {
+                let label = self.label(d.0, &port);
+                let s = b.slot(self.blank(d.0, &port), label, None);
+                b.of.insert((d.0, port), s);
+            }
+        }
+        let mut place = HashMap::new();
+        for &k in &members {
+            let n = &nodes[k];
+            let constant = n.kind.ends_with("_const");
+            if !constant {
+                place.insert(k, b.steps.len());
+                b.steps.push(Step { op: Op::Tick, ins: [].into(), out: [].into(), blank: [].into(), node: k as u32, caught: false, heavy: false });
+            }
+            for port in outer(n).1 {
+                let v = match (constant, self.types.source.get(&(k, port.clone()))) {
+                    (true, Some(t)) => Value::from_json(t, n.props.get("value").unwrap_or(&serde_json::Value::Null)),
+                    _ => self.blank(k, &port),
+                };
+                let label = self.label(k, &port);
+                let s = b.slot(v, label, place.get(&k).copied());
+                b.of.insert((k, port), s);
+            }
+        }
+        for &k in &members {
+            if let Some(&at) = place.get(&k) {
+                let step = if nodes[k].is_structure() { self.structure(&mut b, k) } else { self.function(&mut b, k) };
+                b.steps[at] = step;
+            }
+        }
+        // The owner reads its inner inputs from the finished block.
+        if d.0 != TOP {
+            self.owner(&mut b, d);
+        }
+        self.order(me, b);
+        me
+    }
+
+    fn function(&mut self, b: &mut Draft, k: usize) -> Step {
+        let n = &self.g.nodes[k];
+        let s = spec(&n.kind).unwrap();
+        let mut ins = vec![];
+        for port in s.inputs(n) {
+            let slot = match (self.wired(b, k, &port.name, 0), &port.default) {
+                (Some(s), _) => s,
+                (None, _) if self.g.feed.contains_key(&(k, port.name.clone(), 0)) => 0, // broken upstream
+                (None, Some(v)) => {
+                    let t = Type::parse(&port.ty).unwrap();
+                    b.slot(Value::from_json(&t, n.inputs.get(&port.name).unwrap_or(v)), u32::MAX, None)
+                }
+                // An indicator that nothing writes to is not a mistake.
+                (None, None) if n.kind.ends_with("_indicator") || matches!(n.kind.as_str(), "chart" | "graph" | "xy_graph") => {
+                    self.show(n, k);
+                    return Step { op: Op::ToDbl, ins: [b.slot(Value::Empty, u32::MAX, None)].into(), out: [b.slot(Value::Empty, u32::MAX, None)].into(), blank: [].into(), node: k as u32, caught: false, heavy: false };
+                }
+                (None, None) => {
+                    self.bad.push(at(n, format!("The input “{}” is not wired.", port.name)));
+                    0
+                }
+            };
+            ins.push(slot);
+        }
+        let outs = s.outputs(n);
+        let out: Vec<u32> = outs.iter().map(|p| b.of[&(k, p.name.clone())]).collect();
+        let op = self.op(n, k);
+        let error_out = (k, "error out".to_string());
+        Step {
+            op,
+            ins: ins.into(),
+            out: out.into(),
+            blank: outs.iter().map(|p| self.blank(k, &p.name)).collect(),
+            node: k as u32,
+            caught: self.g.feed.values().any(|f| f.source == error_out),
+            heavy: matches!(op, Op::Dev(_)),
+        }
+    }
+
+    fn show(&mut self, n: &Node, k: usize) -> Op {
+        let p = &mut self.done.panel;
+        let ty = self.g.type_at(&self.types.source, k, "value").cloned();
+        match n.kind.as_str() {
+            "num_indicator" => Op::ShowNum(p.num(&n.id, 0.0)),
+            "bool_indicator" => Op::ShowBool(p.flag(&n.id, false)),
+            "chart" => Op::Chart(p.chart(&n.id, n.num("history", 1024.0))),
+            kind => Op::ShowVal(p.val(&n.id, ty.map_or(Value::Empty, |t| t.blank()), matches!(kind, "graph" | "xy_graph"))),
+        }
+    }
+
+    fn op(&mut self, n: &Node, k: usize) -> Op {
+        if let Some(f) = ops::named(&n.kind) {
+            return Op::Fun(f);
+        }
+        let port = |done: &mut Compiled| {
+            done.ports.push(crate::serial::Settings::of(n));
+            done.ports.len() as u32 - 1
+        };
+        let p = &mut self.done.panel;
+        match n.kind.as_str() {
+            "wait" => Op::Wait,
+            "metronome" => Op::Metronome,
+            "tick" => Op::Tick,
+            "time" => Op::Time,
+            "num_control" if n.text("rep") == "i32" => Op::ReadInt(p.num(&n.id, n.num("value", 0.0))),
+            "num_control" => Op::ReadNum(p.num(&n.id, n.num("value", 0.0))),
+            "bool_control" if n.text("action") == "latch" => Op::Latch(p.flag(&n.id, false)),
+            "bool_control" => Op::ReadBool(p.flag(&n.id, n.flag("value"))),
+            "str_control" => Op::ReadVal(p.val(&n.id, Value::text(n.text("value")), false)),
+            "serial_open" => Op::Dev(Dev::SerialOpen(port(&mut self.done))),
+            "serial_write" => Op::Dev(Dev::SerialWrite),
+            "serial_read" => Op::Dev(Dev::SerialRead),
+            "serial_read_line" => Op::Dev(Dev::SerialReadLine),
+            "serial_waiting" => Op::Dev(Dev::SerialWaiting),
+            "serial_flush" => Op::Dev(Dev::SerialFlush),
+            "serial_close" | "arduino_close" => Op::Dev(Dev::Close),
+            "arduino_open" => Op::Dev(Dev::BoardOpen(port(&mut self.done))),
+            "arduino_analog_read" => Op::Dev(Dev::AnalogRead),
+            "arduino_analog_many" => Op::Dev(Dev::AnalogMany),
+            "arduino_digital_read" => Op::Dev(Dev::DigitalRead),
+            "arduino_digital_write" => Op::Dev(Dev::DigitalWrite),
+            "arduino_pwm" => Op::Dev(Dev::Pwm),
+            "arduino_servo" => Op::Dev(Dev::Servo),
+            "arduino_tone" => Op::Dev(Dev::Tone),
+            "arduino_stream_start" => Op::Dev(Dev::StreamStart),
+            "arduino_stream_read" => Op::Dev(Dev::StreamRead),
+            "arduino_stream_stop" => Op::Dev(Dev::StreamStop),
+            _ => self.show(n, k),
+        }
+    }
+
+    fn structure(&mut self, b: &mut Draft, k: usize) -> Step {
+        let n = &self.g.nodes[k];
+        let (ins, outs) = outer(n);
+        let out: Vec<u32> = outs.iter().map(|p| b.of[&(k, p.clone())]).collect();
+        let mut from: HashMap<String, u32> = HashMap::new();
+        for port in &ins {
+            match self.wired(b, k, port, 0) {
+                Some(s) => {
+                    from.insert(port.clone(), s);
+                }
+                None if self.g.feed.contains_key(&(k, port.clone(), 0)) || port.ends_with(":init") || port == "N" => {}
+                None if port == "?" => self.bad.push(at(n, "Wire something to the case selector (?).")),
+                None => self.bad.push(at(n, "Nothing is wired to one of its input tunnels.")),
+            }
+        }
+        // The loop or case is described from outside here; `owner` adds the
+        // slots inside, once each block is drafted.
+        let op = if n.is_loop() {
+            let counted = n.kind == "for";
+            if counted && !from.contains_key("N") && !n.tunnels.iter().any(|t| t.kind == TunnelKind::In && t.index) {
+                self.bad.push(at(n, "Wire the count (N), or an array to an indexing tunnel."));
+            }
+            let mut l = Loop { body: 0, counted, n: from.get("N").copied(), i: 0, n_inside: 0, stop: 0, enter: vec![], leave: vec![], shifts: vec![] };
+            for t in &n.tunnels {
+                let ty = |p: &str| self.types.source.get(&(k, format!("{}:{p}", t.id))).cloned().unwrap_or(Type::Dbl);
+                let outside = |p: &str| b.of.get(&(k, format!("{}:{p}", t.id))).copied().unwrap_or(0);
+                match t.kind {
+                    TunnelKind::In => l.enter.push(Tunnelled { from: from.get(&format!("{}:a", t.id)).copied().unwrap_or(0), to: 0, index: t.index, blank: ty("b").blank(), ty: ty("b") }),
+                    TunnelKind::Out => l.leave.push(Tunnelled { from: 0, to: outside("b"), index: t.index, blank: ty("b").blank(), ty: ty("b").item().cloned().unwrap_or(Type::Dbl) }),
+                    TunnelKind::Shift => l.shifts.push(Shift { init: from.get(&format!("{}:init", t.id)).copied(), get: 0, put: 0, out: outside("out"), blank: ty("get").blank() }),
+                }
+            }
+            let at = self.done.loops.len();
+            self.done.loops.push(l);
+            self.number.insert(k, at);
+            self.done.panel.loops.push(n.id.clone());
+            let body = self.block((k, 0));
+            self.done.loops[at].body = body;
+            Op::Loop(at as u32)
+        } else {
+            let labels = n.frames();
+            let pick = self.g.type_at(&self.types.source, k, "?").cloned();
+            let (frames, default) = self.frames(n, &labels, pick.as_ref());
+            let mut c = Case { pick: from.get("?").copied().unwrap_or(0), frames, default };
+            for t in &n.tunnels {
+                for f in &mut c.frames {
+                    match t.kind {
+                        TunnelKind::In => f.enter.push((from.get(&format!("{}:a", t.id)).copied().unwrap_or(0), 0)),
+                        _ => f.leave.push((0, b.of[&(k, format!("{}:b", t.id))])),
+                    }
+                }
+            }
+            let at = self.done.cases.len();
+            self.done.cases.push(c);
+            self.number.insert(k, at);
+            for f in 0..labels.len() {
+                let body = self.block((k, f));
+                self.done.cases[at].frames[f].body = body;
+            }
+            Op::Case(at as u32)
+        };
+        let heavy = match op {
+            Op::Case(c) => self.done.cases[c as usize].frames.iter().any(|f| self.done.blocks[f.body].steps.iter().any(|s| s.heavy || matches!(s.op, Op::Wait | Op::Metronome))),
+            _ => true,
+        };
+        let mut reads: Vec<u32> = from.into_values().collect();
+        reads.sort();
+        Step { op, ins: reads.into(), out: out.into(), blank: [].into(), node: k as u32, caught: false, heavy }
+    }
+
+    /// Reads the frames' labels: "True", "0", "1, 2", "3..5", "abc", "Default".
+    fn frames(&mut self, n: &Node, labels: &[String], pick: Option<&Type>) -> (Vec<Frame>, usize) {
+        let mut default = None;
+        let mut frames: Vec<Frame> = vec![];
+        for (f, label) in labels.iter().enumerate() {
+            let mut when = vec![];
+            for word in label.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+                if word.eq_ignore_ascii_case("default") {
+                    if default.replace(f).is_some() {
+                        self.bad.push(at(n, "Two frames are marked Default."));
+                    }
+                    continue;
+                }
+                let text = word.trim_matches('"');
+                let m = match pick {
+                    Some(Type::Bool) => word.to_lowercase().parse().ok().map(Match::Bool),
+                    Some(Type::I32 | Type::Dbl) => match word.split_once("..") {
+                        Some((a, b)) => Some((a.trim(), b.trim())).and_then(|(a, b)| {
+                            Some(Match::Int(if a.is_empty() { i32::MIN } else { a.parse().ok()? }, if b.is_empty() { i32::MAX } else { b.parse().ok()? }))
+                        }),
+                        None => word.parse().ok().map(|v| Match::Int(v, v)),
+                    },
+                    Some(Type::Err) => match text.to_lowercase().as_str() {
+                        "error" => Some(Match::Error(true)),
+                        "no error" => Some(Match::Error(false)),
+                        _ => None,
+                    },
+                    _ => Some(Match::Text(text.into())),
+                };
+                match m {
+                    Some(m) if frames.iter().any(|q| q.when.contains(&m)) || when.contains(&m) => self.bad.push(at(n, format!("Two frames have the value “{word}”."))),
+                    Some(m) => when.push(m),
+                    None => self.bad.push(at(n, format!("The frame “{label}” does not suit the selector, which is {}.", pick.map_or("unknown".into(), |t| t.plain())))),
+                }
+            }
+            frames.push(Frame { body: 0, when, enter: vec![], leave: vec![] });
+        }
+        let has = |m: Match| frames.iter().any(|f| f.when.contains(&m));
+        let complete = has(Match::Bool(true)) && has(Match::Bool(false)) || has(Match::Error(true)) && has(Match::Error(false));
+        if default.is_none() && !complete && pick.is_some() {
+            self.bad.push(at(n, "Mark one frame Default, for the values no other frame has."));
+        }
+        (frames, default.unwrap_or(0))
+    }
+
+    fn owner(&mut self, b: &mut Draft, d: Diagram) {
+        let (k, frame) = d;
+        let n = &self.g.nodes[k];
+        let inside = |b: &Draft, port: String| b.of.get(&(k, port)).copied().unwrap_or(0);
+        if n.is_loop() {
+            let at_loop = self.number[&k];
+            self.done.loops[at_loop].i = inside(b, "i".into());
+            self.done.loops[at_loop].n_inside = inside(b, "n".into());
+            if n.kind == "while" {
+                match self.wired(b, k, "stop", 0) {
+                    Some(s) => self.done.loops[at_loop].stop = s,
+                    None if self.g.feed.contains_key(&(k, "stop".into(), 0)) => {}
+                    None => self.bad.push(at(n, "Wire something to the loop's stop terminal, or it would never end.")),
+                }
+            }
+            let (mut e, mut l, mut s) = (0, 0, 0);
+            for t in &n.tunnels {
+                match t.kind {
+                    TunnelKind::In => {
+                        self.done.loops[at_loop].enter[e].to = inside(b, format!("{}:b", t.id));
+                        e += 1;
+                    }
+                    TunnelKind::Out => {
+                        match self.wired(b, k, &format!("{}:a", t.id), 0) {
+                            Some(v) => self.done.loops[at_loop].leave[l].from = v,
+                            None => self.bad.push(at(n, "Nothing is wired to one of its output tunnels.")),
+                        }
+                        l += 1;
+                    }
+                    TunnelKind::Shift => {
+                        self.done.loops[at_loop].shifts[s].get = inside(b, format!("{}:get", t.id));
+                        match self.wired(b, k, &format!("{}:put", t.id), 0) {
+                            Some(v) => self.done.loops[at_loop].shifts[s].put = v,
+                            None => self.bad.push(at(n, "Nothing is wired to the right side of a shift register.")),
+                        }
+                        s += 1;
+                    }
+                }
+            }
+            return;
+        }
+        let c = self.number[&k];
+        let (mut e, mut l) = (0, 0);
+        for t in &n.tunnels {
+            if t.kind == TunnelKind::In {
+                self.done.cases[c].frames[frame].enter[e].1 = inside(b, format!("{}:b", t.id));
+                e += 1;
+            } else {
+                let s = match self.wired(b, k, &format!("{}:a", t.id), frame) {
+                    Some(s) => s,
+                    None => {
+                        if !t.default && !self.g.feed.contains_key(&(k, format!("{}:a", t.id), frame)) {
+                            self.bad.push(at(n, format!("The frame “{}” gives nothing to one of the output tunnels.", n.frames()[frame])));
+                        }
+                        b.slot(self.blank(k, &format!("{}:b", t.id)), u32::MAX, None)
+                    }
+                };
+                self.done.cases[c].frames[frame].leave[l].0 = s;
+                l += 1;
+            }
+        }
+    }
+
+    /// Puts the steps in order: of those that could go next, quick ones
+    /// first, so that nothing sits behind a slow one without needing it.
+    fn order(&mut self, me: usize, b: Draft) {
+        let count = b.steps.len();
+        let needs: Vec<HashSet<usize>> = b.steps.iter()
+            .map(|s| s.ins.iter().filter_map(|&i| b.made_by.get(i as usize).copied().flatten()).collect()).collect();
+        let mut readers = vec![vec![]; count];
+        for (k, from) in needs.iter().enumerate() {
+            for &f in from {
+                readers[f].push(k);
+            }
+        }
+        let mut left: Vec<usize> = needs.iter().map(|n| n.len()).collect();
+        let class = |k: usize| match b.steps[k].op {
+            Op::Loop(_) => 2,
+            _ => b.steps[k].heavy as u8,
+        };
+        let mut ready: BinaryHeap<Reverse<(u8, usize)>> = (0..count).filter(|&k| left[k] == 0).map(|k| Reverse((class(k), k))).collect();
+        let mut order = vec![];
+        while let Some(Reverse((_, k))) = ready.pop() {
+            order.push(k);
+            for &r in &readers[k] {
+                left[r] -= 1;
+                if left[r] == 0 {
+                    ready.push(Reverse((class(r), r)));
+                }
+            }
+        }
+        if order.len() < count {
+            let done: HashSet<usize> = order.iter().copied().collect();
+            let mut named = HashSet::new();
+            for k in (0..count).filter(|k| !done.contains(k)) {
+                if named.insert(b.steps[k].node) {
+                    let n = &self.g.nodes[b.steps[k].node as usize];
+                    self.bad.push(at(n, "This is part of a circle of wires: it waits for its own result. Use a shift register to carry a value to the next turn."));
+                }
+            }
+            return;
+        }
+        let mut place = vec![0; count];
+        for (i, &k) in order.iter().enumerate() {
+            place[k] = i;
+        }
+        // Which steps come, by wires, before each step.
+        let mut before: Vec<HashSet<usize>> = vec![HashSet::new(); count];
+        for &k in &order {
+            let all: HashSet<usize> = needs[k].iter().flat_map(|&f| before[f].iter().copied().chain([f])).collect();
+            before[k] = all;
+        }
+        let heavy: Vec<usize> = (0..count).filter(|&k| b.steps[k].heavy).collect();
+        let parallel = heavy.iter().any(|&x| heavy.iter().any(|&y| x != y && !before[x].contains(&y) && !before[y].contains(&x)));
+        let mut steps: Vec<Option<Step>> = b.steps.into_iter().map(Some).collect();
+        self.done.blocks[me] = Block {
+            steps: order.iter().map(|&k| steps[k].take().unwrap()).collect(),
+            slots: b.slots,
+            label: b.label,
+            waits: order.iter().map(|&k| needs[k].len() as u32).collect(),
+            next: order.iter().map(|&k| readers[k].iter().map(|&r| place[r] as u32).collect()).collect(),
+            parallel,
+        };
+    }
+}
