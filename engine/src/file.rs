@@ -18,7 +18,17 @@ pub fn write(path: &str, text: &str, append: bool) -> Result<(), String> {
         .and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| format!("Could not write {path}: {e}"))
 }
 
+/// Data that comes with kLab, for the examples: `example:spectrum.csv`.
+const SAMPLES: [(&str, &str); 3] = [
+    ("spectrum.csv", include_str!("../../examples/data/spectrum.csv")),
+    ("calibration.csv", include_str!("../../examples/data/calibration.csv")),
+    ("temperature.csv", include_str!("../../examples/data/temperature.csv")),
+];
+
 pub fn read(path: &str) -> Result<String, String> {
+    if let Some(name) = path.trim().strip_prefix("example:") {
+        return SAMPLES.iter().find(|s| s.0 == name).map(|s| s.1.to_string()).ok_or_else(|| format!("kLab has no example data called “{name}”."));
+    }
     let b = fs::read(place(path)?).map_err(|e| format!("Could not read {path}: {e}"))?;
     Ok(String::from_utf8_lossy(&b).into_owned())
 }

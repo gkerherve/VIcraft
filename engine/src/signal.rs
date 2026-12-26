@@ -113,3 +113,16 @@ pub fn histogram(v: &[f64], bins: usize) -> (Vec<f64>, Vec<f64>) {
     }
     ((0..bins).map(|k| lo + (k as f64 + 0.5) * w).collect(), n)
 }
+
+/// Mean, sample standard deviation and median; what is not a number is left out.
+pub fn stats(v: &[f64]) -> (f64, f64, f64) {
+    let mut v: Vec<f64> = v.iter().copied().filter(|x| !x.is_nan()).collect();
+    v.sort_by(f64::total_cmp);
+    let n = v.len();
+    let mean = v.iter().sum::<f64>() / n as f64;
+    if n == 0 {
+        return (f64::NAN, f64::NAN, f64::NAN);
+    }
+    let sd = if n > 1 { (v.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / (n - 1) as f64).sqrt() } else { 0.0 };
+    (mean, sd, (v[(n - 1) / 2] + v[n / 2]) / 2.0)
+}

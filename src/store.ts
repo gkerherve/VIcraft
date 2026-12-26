@@ -278,3 +278,8 @@ export async function save(as = false) {
 export async function findPorts() {
   await call<State['ports']>('ports').then((ports) => set({ ports }), say)
 }
+
+/** Asks once more for what the panel shows, as when a graph is zoomed. */
+export function refresh() {
+  if (!state.running && Object.keys(live.values).length) poll()
+}

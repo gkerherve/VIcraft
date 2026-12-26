@@ -7,6 +7,8 @@ import { PanelView } from './Panel'
 import { LeftBar, RightBar } from './Toolbars'
 import { abort, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
 
+const groups = ['Basics', 'Data', 'Arduino', 'Serial']
+const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
 const examples = Object.entries(import.meta.glob('../examples/*.klab', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
   .map(([, text]) => ({ name: E.read(text).name, text })).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -25,7 +27,7 @@ function Toolbar() {
       <button className="wide" onClick={newProgram}>New</button>
       <button className="wide" onClick={() => open()} title="Open (Ctrl+O)">Open</button>
       <button className="wide" onClick={() => save()} title="Save (Ctrl+S)">Save</button>
-      <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{examples.map((x) => <option key={x.name}>{x.name}</option>)}</select>
+      <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}</select>
       <span className="name">{name}{changed ? ' *' : ''}</span>
       <button className="wide" onClick={() => windows('switch')} title="Show the Front Panel (Ctrl+E)">Front Panel</button>
       <button className="wide" onClick={() => windows('tile')} title="Both windows side by side (Ctrl+T)">Tile</button>

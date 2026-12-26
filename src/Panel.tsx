@@ -1,7 +1,8 @@
 import { type PointerEvent as RPointer, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
-import { windows } from './link'
+import { pickPath } from './api'
+import { inApp, windows } from './link'
 import { Plot, ticks } from './Plot'
 import { edit, get, set, setValue, use, useLive } from './store'
 
@@ -119,6 +120,7 @@ function Face({ n }: { n: Node }) {
     case 'bool_indicator':
       return <Bool n={n} value={!!v} />
     case 'str_control':
+      if (n.props.style === 'path') return <div className="path"><input className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />{inApp && <button onClick={async () => { const p = await pickPath(); if (p) setValue(n.id, p) }}>Browse…</button>}</div>
       return <textarea className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
     case 'str_indicator':
       return <output className="text">{v ?? ''}</output>

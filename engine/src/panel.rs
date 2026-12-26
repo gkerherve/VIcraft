@@ -139,7 +139,7 @@ pub struct Trace {
 
 impl Trace {
     pub fn new(first: u64, data: &[f64], width: usize) -> Trace {
-        let step = data.len().div_ceil(width.clamp(50, 8000)).max(1);
+        let step = data.len().div_ceil(width.clamp(50, 400_000)).max(1);
         if step == 1 {
             return Trace { first, count: data.len(), step, lo: data.to_vec(), hi: vec![] };
         }
@@ -158,14 +158,20 @@ impl Trace {
 
 /// What a waveform graph or an XY graph shows of its value.
 pub fn curves(v: &Value, width: usize) -> serde_json::Value {
+    let pair = |g: &[Value]| {
+        let (x, y) = (g[0].floats(), g[1].floats());
+        let n = x.len().min(y.len());
+        let step = n.div_ceil(20_000).max(1);
+        let pick = |v: &[f64]| (0..n).step_by(step).map(|k| v[k]).collect::<Vec<_>>();
+        [pick(&x), pick(&y)]
+    };
+    if let Value::List(l) = v && matches!(l.first(), Some(Value::Group(_))) {
+        return json!({ "xy": l.iter().filter_map(|v| if let Value::Group(g) = v { Some(pair(g)) } else { None }).collect::<Vec<_>>() });
+    }
     let (mut x0, mut dx, mut y) = (0.0, 1.0, v.clone());
     if let Value::Group(g) = v {
         if g.len() == 2 {
-            let (x, y) = (g[0].floats(), g[1].floats());
-            let n = x.len().min(y.len());
-            let step = n.div_ceil(20_000).max(1);
-            let pick = |v: &[f64]| (0..n).step_by(step).map(|k| v[k]).collect::<Vec<_>>();
-            return json!({ "xy": [pick(&x), pick(&y)] });
+            return json!({ "xy": [pair(g)] });
         }
         (x0, dx, y) = (g[0].num(), g[1].num(), g[2].clone());
     }

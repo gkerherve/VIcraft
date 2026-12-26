@@ -1,0 +1,553 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Data: statistics and histogram",
+ "nodes": [
+  {
+   "id": "file",
+   "kind": "str_control",
+   "x": 30,
+   "y": 110,
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:temperature.csv"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "id": "rd",
+   "kind": "file_table",
+   "x": 130,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "cx",
+   "kind": "table_column",
+   "x": 230,
+   "y": 60,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "column": 0
+   }
+  },
+  {
+   "id": "cy",
+   "kind": "table_column",
+   "x": 230,
+   "y": 150,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "column": 1
+   }
+  },
+  {
+   "id": "sm",
+   "kind": "sig_smooth",
+   "x": 350,
+   "y": 130,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width": 61
+   }
+  },
+  {
+   "id": "b0",
+   "kind": "bundle",
+   "x": 460,
+   "y": 40,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "b1",
+   "kind": "bundle",
+   "x": 460,
+   "y": 110,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "arr",
+   "kind": "array_build",
+   "x": 560,
+   "y": 70,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 670,
+   "y": 70,
+   "parent": null,
+   "frame": 0,
+   "label": "Temperature",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Measured, Two-hour mean",
+    "xlabel": "Minute",
+    "ylabel": "°C"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 620,
+    "h": 240
+   }
+  },
+  {
+   "id": "bins",
+   "kind": "num_control",
+   "x": 230,
+   "y": 330,
+   "parent": null,
+   "frame": 0,
+   "label": "Bins",
+   "props": {
+    "style": "slider",
+    "rep": "i32",
+    "value": 30,
+    "min": 5,
+    "max": 80
+   },
+   "inputs": {},
+   "panel": {
+    "x": 460,
+    "y": 10,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "id": "h",
+   "kind": "sig_hist",
+   "x": 350,
+   "y": 310,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "b2",
+   "kind": "bundle",
+   "x": 460,
+   "y": 310,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "hg",
+   "kind": "xy_graph",
+   "x": 670,
+   "y": 310,
+   "parent": null,
+   "frame": 0,
+   "label": "Histogram",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "looks": "both",
+    "xlabel": "°C",
+    "ylabel": "Readings"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 340,
+    "w": 620,
+    "h": 220
+   }
+  },
+  {
+   "id": "st",
+   "kind": "sig_stats",
+   "x": 460,
+   "y": 200,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "s0",
+   "kind": "num_indicator",
+   "x": 670,
+   "y": 150,
+   "parent": null,
+   "frame": 0,
+   "label": "Mean (°C)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "panel": {
+    "x": 660,
+    "y": 90,
+    "w": 150,
+    "h": 64
+   }
+  },
+  {
+   "id": "s1",
+   "kind": "num_indicator",
+   "x": 670,
+   "y": 198,
+   "parent": null,
+   "frame": 0,
+   "label": "Standard deviation",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "panel": {
+    "x": 660,
+    "y": 165,
+    "w": 150,
+    "h": 64
+   }
+  },
+  {
+   "id": "s2",
+   "kind": "num_indicator",
+   "x": 670,
+   "y": 246,
+   "parent": null,
+   "frame": 0,
+   "label": "Median (°C)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "panel": {
+    "x": 660,
+    "y": 240,
+    "w": 150,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "st",
+    "port": "mean"
+   },
+   "to": {
+    "node": "s0",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "st",
+    "port": "std dev"
+   },
+   "to": {
+    "node": "s1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "st",
+    "port": "median"
+   },
+   "to": {
+    "node": "s2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "rd",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "rows"
+   },
+   "to": {
+    "node": "cx",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "rows"
+   },
+   "to": {
+    "node": "cy",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cy",
+    "port": "values"
+   },
+   "to": {
+    "node": "sm",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cx",
+    "port": "values"
+   },
+   "to": {
+    "node": "b0",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cy",
+    "port": "values"
+   },
+   "to": {
+    "node": "b0",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cx",
+    "port": "values"
+   },
+   "to": {
+    "node": "b1",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "sm",
+    "port": "smoothed"
+   },
+   "to": {
+    "node": "b1",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b0",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "arr",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b1",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "arr",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "arr",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cy",
+    "port": "values"
+   },
+   "to": {
+    "node": "h",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "bins",
+    "port": "value"
+   },
+   "to": {
+    "node": "h",
+    "port": "bins"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "h",
+    "port": "centres"
+   },
+   "to": {
+    "node": "b2",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "h",
+    "port": "counts"
+   },
+   "to": {
+    "node": "b2",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b2",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "hg",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cy",
+    "port": "values"
+   },
+   "to": {
+    "node": "st",
+    "port": "X"
+   }
+  }
+ ]
+}

@@ -15,7 +15,7 @@ pub enum Fun {
     Bundle, Unbundle,
     StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr,
     ErrorStatus, MergeErrors,
-    SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist,
+    SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, TableColumn, TableTranspose,
 }
 
 pub fn named(kind: &str) -> Option<Fun> {
@@ -38,7 +38,7 @@ pub fn named(kind: &str) -> Option<Fun> {
         "error_status" => ErrorStatus, "merge_errors" => MergeErrors,
         "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
         "sig_low" => SigLow, "sig_high" => SigHigh, "sig_diff" => SigDiff, "sig_int" => SigInt, "sig_rms" => SigRms,
-        "sig_fit" => SigFit, "sig_peaks" => SigPeaks, "sig_hist" => SigHist,
+        "sig_fit" => SigFit, "sig_peaks" => SigPeaks, "sig_hist" => SigHist, "sig_stats" => SigStats, "table_column" => TableColumn, "table_transpose" => TableTranspose,
         _ => return None,
     })
 }
@@ -300,6 +300,22 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             let at = signal::peaks(&v, x[1].num());
             out[1] = Value::nums(at.iter().map(|&k| v[k]).collect());
             Value::Ints(Arc::new(at.iter().map(|&k| k as i32).collect()))
+        }
+        SigStats => {
+            let (m, sd, mid) = signal::stats(&x[0].floats());
+            out[1] = Value::Num(sd);
+            out[2] = Value::Num(mid);
+            Value::Num(m)
+        }
+        // A row that is too short gives NaN, so the rows stay in step.
+        TableColumn => {
+            let c = usize::try_from(x[1].int()).ok();
+            Value::nums(x[0].items().iter().map(|r| c.and_then(|c| r.floats().get(c).copied()).unwrap_or(f64::NAN)).collect())
+        }
+        TableTranspose => {
+            let rows: Vec<Vec<f64>> = x[0].items().iter().map(|r| r.floats().into_owned()).collect();
+            let wide = rows.iter().map(Vec::len).max().unwrap_or(0);
+            Value::List(Arc::new((0..wide).map(|c| Value::nums(rows.iter().map(|r| r.get(c).copied().unwrap_or(f64::NAN)).collect())).collect()))
         }
         SigHist => {
             let (c, n) = signal::histogram(&x[0].floats(), index(x[1]).clamp(1, 100_000));

@@ -1,0 +1,438 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Data: filter a noisy signal, live",
+ "nodes": [
+  {
+   "id": "l",
+   "kind": "while",
+   "x": 30,
+   "y": 30,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 860,
+   "h": 480
+  },
+  {
+   "id": "f1",
+   "kind": "num_control",
+   "x": 60,
+   "y": 80,
+   "parent": "l",
+   "frame": 0,
+   "label": "Signal (Hz)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 12,
+    "min": 1,
+    "max": 100
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 160
+   }
+  },
+  {
+   "id": "na",
+   "kind": "num_control",
+   "x": 60,
+   "y": 170,
+   "parent": "l",
+   "frame": 0,
+   "label": "Noise",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0,
+    "max": 3
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 190,
+    "w": 150,
+    "h": 160
+   }
+  },
+  {
+   "id": "fc",
+   "kind": "num_control",
+   "x": 60,
+   "y": 330,
+   "parent": "l",
+   "frame": 0,
+   "label": "Low-pass cutoff (Hz)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 40,
+    "min": 2,
+    "max": 400
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 360,
+    "w": 150,
+    "h": 160
+   }
+  },
+  {
+   "id": "s",
+   "kind": "sig_sine",
+   "x": 190,
+   "y": 70,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 1000
+   }
+  },
+  {
+   "id": "nz",
+   "kind": "sig_noise",
+   "x": 190,
+   "y": 170,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 1000
+   }
+  },
+  {
+   "id": "add",
+   "kind": "add",
+   "x": 320,
+   "y": 120,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "lp",
+   "kind": "sig_low",
+   "x": 430,
+   "y": 200,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "arr",
+   "kind": "array_build",
+   "x": 560,
+   "y": 110,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "g",
+   "kind": "graph",
+   "x": 740,
+   "y": 110,
+   "parent": "l",
+   "frame": 0,
+   "label": "Signal over 1 s",
+   "props": {
+    "auto": false,
+    "min": -4,
+    "max": 4,
+    "names": "Noisy, Filtered",
+    "xlabel": "Milliseconds"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 600,
+    "h": 250
+   }
+  },
+  {
+   "id": "fft",
+   "kind": "sig_fft",
+   "x": 560,
+   "y": 280,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "b",
+   "kind": "bundle",
+   "x": 650,
+   "y": 280,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "sp",
+   "kind": "xy_graph",
+   "x": 740,
+   "y": 280,
+   "parent": "l",
+   "frame": 0,
+   "label": "Spectrum of the filtered signal",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 1.2,
+    "xlabel": "Hz",
+    "ylabel": "Amplitude"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 190,
+    "y": 280,
+    "w": 600,
+    "h": 240
+   }
+  },
+  {
+   "id": "t",
+   "kind": "metronome",
+   "x": 200,
+   "y": 440,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "millisecond multiple": 40
+   }
+  },
+  {
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 740,
+   "y": 440,
+   "parent": "l",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "panel": {
+    "x": 190,
+    "y": 530,
+    "w": 130,
+    "h": 80
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "f1",
+    "port": "value"
+   },
+   "to": {
+    "node": "s",
+    "port": "frequency Hz"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "na",
+    "port": "value"
+   },
+   "to": {
+    "node": "nz",
+    "port": "amplitude"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "signal"
+   },
+   "to": {
+    "node": "add",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "nz",
+    "port": "noise"
+   },
+   "to": {
+    "node": "add",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "add",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "lp",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "fc",
+    "port": "value"
+   },
+   "to": {
+    "node": "lp",
+    "port": "cutoff Hz"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "add",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "arr",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "lp",
+    "port": "filtered"
+   },
+   "to": {
+    "node": "arr",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "arr",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "lp",
+    "port": "filtered"
+   },
+   "to": {
+    "node": "fft",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "fft",
+    "port": "frequency"
+   },
+   "to": {
+    "node": "b",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "fft",
+    "port": "amplitude"
+   },
+   "to": {
+    "node": "b",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "sp",
+    "port": "value"
+   }
+  }
+ ]
+}

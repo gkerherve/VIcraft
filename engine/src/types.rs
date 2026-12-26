@@ -150,7 +150,8 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 },
                 "xy" => match h {
                     Type::Cluster(c) if c.len() == 2 && c.iter().all(|t| t.is_num() && depth(t) == 1) => Ok(None),
-                    _ => Err("a cluster of two arrays, X and Y".into()),
+                    Type::Arr(c) if matches!(&**c, Type::Cluster(c) if c.len() == 2 && c.iter().all(|t| t.is_num() && depth(t) == 1)) => Ok(None),
+                    _ => Err("a cluster of two arrays, X and Y, or an array of such clusters (one curve each)".into()),
                 },
                 w => fixed(Type::parse(w).unwrap())(h),
             });

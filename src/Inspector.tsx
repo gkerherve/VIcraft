@@ -12,6 +12,9 @@ function Num({ n, name, label, step }: { n: Node; name: string; label: string; s
 function Choice({ n, name, label, options }: { n: Node; name: string; label: string; options: [string | number, string][] }) {
   return <Field label={label}><select value={n.props[name]} onChange={(e) => { const v = options.find((o) => String(o[0]) === e.target.value)![0]; edit((d) => E.setProps(d, n.id, { [name]: v })) }}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></Field>
 }
+function Text({ n, name, label }: { n: Node; name: string; label: string }) {
+  return <Field label={label}><input value={n.props[name] ?? ''} onChange={(e) => { const v = e.target.value; edit((d) => E.setProps(d, n.id, { [name]: v }), `prop${name}${n.id}`) }} /></Field>
+}
 function PortChoice({ n }: { n: Node }) {
   const ports = use((s) => s.ports[n.kind === 'arduino_open' ? 'board' : 'serial'])
   const all = ports.includes(n.props.port) ? ports : [...ports, n.props.port]
@@ -46,6 +49,12 @@ export function Inspector() {
       {(numeric && n.props.style !== 'numeric') && <><Num n={n} name="min" label="Minimum" /><Num n={n} name="max" label="Maximum" /></>}
       {n.kind === 'chart' && <Num n={n} name="history" label="History (samples)" step={1} />}
       {plot && <><Field label="Autoscale Y"><input type="checkbox" checked={!!n.props.auto} onChange={(e) => { const auto = e.target.checked; edit((d) => E.setProps(d, n.id, { auto })) }} /></Field>{!n.props.auto && <><Num n={n} name="min" label="Y minimum" /><Num n={n} name="max" label="Y maximum" /></>}</>}
+      {plot && <>
+        <Text n={n} name="names" label="Curve names, comma between" />
+        <Text n={n} name="looks" label="Drawn as: line, points or both" />
+        <Text n={n} name="xlabel" label="X axis" /><Text n={n} name="ylabel" label="Y axis" />
+      </>}
+      {n.kind === 'str_control' && <Choice n={n} name="style" label="Style" options={[['text', 'Text'], ['path', 'File path']]} />}
       {(s.grow || n.kind === 'unbundle') && <Field label={n.kind === 'unbundle' ? 'Outputs' : 'Inputs'}><input type="number" min={1} max={64} value={n.props.n} onChange={(e) => { const k = e.target.valueAsNumber; if (k >= 1 && k <= 64) edit((d) => E.tidy(E.setProps(d, n.id, { n: Math.round(k) }))) }} /></Field>}
       {n.kind.endsWith('_open') && <PortChoice n={n} />}
       {n.kind === 'serial_open' && <>

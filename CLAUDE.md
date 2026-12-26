@@ -6,10 +6,13 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Follow LabVIEW's behaviour everywhere: wiring, tunnels, auto-indexing, shift registers, case frames, error wires, types and coercion, palettes, shortcuts. When unsure what kLab should do, do what LabVIEW does. The name, icons and artwork are our own, and `.vi` files are not read.
 - It must be fast. Arduino and serial matter most among devices.
 
+- Two separate windows, as in LabVIEW: the Front Panel has no toolbar at all, only the controls and indicators; everything else is in the Block Diagram window (a slim bar on top, vertical bars at the left and right, no floating palettes).
+- Plenty of examples, above all ones that work with data. They are written by `scripts/examples.py`; the data are made up and say so.
+
 ## Commands
 - `cargo test` (engine; also compiles the firmware on a pretend Arduino and talks to it, so it needs a C++ compiler), `npx tsc --noEmit`, `npx vitest run`: all must pass before a commit.
 - In a browser: `cargo run --release --bin bridge`, then `npm run dev` and http://127.0.0.1:5196.
-- `npm run tauri build` makes the app. `cargo run --release --example speed` times the engine.
+- `scripts/install-mac.sh` builds the app and puts it in the Desktop APPS folder; run it after each round so the owner always has the newest. `cargo run --release --example speed` times the engine.
 - `npm install` needs `--legacy-peer-deps` (npm 10 fails without it).
 - On this Mac Rust is in `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin`, which is not on the PATH.
 
@@ -19,8 +22,9 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Wires never cross a structure's border: they end at its tunnels (`<id>:a` where data goes in, `<id>:b` where it comes out). `src/edit.ts` makes the tunnels when the user draws one wire across.
 - A wait only sets when its diagram may end, so it overlaps with the rest, as in LabVIEW. Slow steps that do not depend on each other get threads.
 - `firmware/kLab_Arduino`: 500 000 baud, frames described in `board.rs`. Change `KLAB_PROTOCOL` and `PROTOCOL` together when they change.
-- `src/`: `store` (state, undo, running), `edit` (changes to a program), `model` (geometry, colours), `Diagram`, `Panel`, `Plot`, `Palette`, `Inspector`.
+- `src/link.ts`: the two windows. The diagram's owns the program; the panel's (`index.html?panel`) shows it and sends its changes.
+- `src/`: `store` (state, undo, running), `edit` (changes to a program), `model` (geometry, colours), `Diagram`, `Panel`, `Plot`, `Toolbars`, `Inspector`.
 
 ## Rules
-- Commit subject: `v<N>: <type>: <what>`, N = `git rev-list --count HEAD` + 1; `package.json` has the version `<N>.0.0`.
+- The version is the number of commits. Commit subject: `v<N>: <type>: <what>`, N = `git rev-list --count HEAD` + 1. The hooks in `.githooks` set `package.json` and check the subject (`git config core.hooksPath .githooks` once in a new clone).
 - Work on `dev`. There is no remote yet; no push or release without the owner's approval.

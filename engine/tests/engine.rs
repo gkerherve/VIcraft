@@ -277,6 +277,27 @@ fn every_example_is_sound() {
     }
 }
 
+/// The examples that end by themselves, run on the data that comes with kLab.
+#[test]
+fn data_examples_give_the_right_answers() {
+    let run = |name: &str| {
+        let f = format!("{}/../examples/{name}.klab", env!("CARGO_MANIFEST_DIR"));
+        finish(serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap())
+    };
+    let s = run("data-calibration");
+    assert_eq!(s["failure"], json!(null));
+    // The data were made with 0.385 and 0.12.
+    let near = |v: &Value, want: f64, by: f64| assert!((v.as_f64().unwrap() - want).abs() < by, "{v} is not near {want}");
+    near(&s["values"]["m"], 0.385, 0.02);
+    near(&s["values"]["c"], 0.12, 0.1);
+    assert_eq!(s["values"]["g"]["xy"].as_array().unwrap().len(), 2);
+    let s = run("data-statistics");
+    near(&s["values"]["s0"], 21.0, 0.1);
+    let n: f64 = s["values"]["hg"]["xy"][0][1].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).sum();
+    assert_eq!(n, 1440.0);
+}
+
+
 #[test]
 fn example_runs_on_the_simulated_board() {
     let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();

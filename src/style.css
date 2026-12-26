@@ -111,6 +111,8 @@ main { flex: 1; display: flex; min-height: 0; }
 .push.stop { background: #cc2f2f; border-color: #972020; color: #fff; box-shadow: 0 1.5px 0 #972020; }
 .push.stop:active, .push.stop.on { background: #972020; box-shadow: none; }
 .text { width: 100%; flex: 1; min-height: 0; resize: none; border: 1px solid #b7c0cb; border-radius: 5px; background: #fff; padding: 4px 7px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
+.path { display: flex; gap: 6px; width: 100%; height: 28px; }
+.path button { border: 1px solid #b7c0cb; border-radius: 5px; background: #fff; padding: 0 10px; }
 output.text { background: #eef1f4; user-select: text; -webkit-user-select: text; }
 .array { width: 100%; flex: 1; min-height: 0; overflow: auto; background: #eef1f4; border: 1px solid #b7c0cb; border-radius: 5px; font-variant-numeric: tabular-nums; }
 .array div { display: flex; padding: 1px 7px; border-bottom: 1px solid #dde2e8; }
