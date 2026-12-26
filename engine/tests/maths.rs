@@ -206,6 +206,8 @@ fn statistics_and_the_rest() {
 fn odd_values_do_no_harm() {
     for s in all().iter().filter(|s| matches!(s["kind"].as_str().and_then(ops::named), Some(Fun::More(..)))) {
         let kind = s["kind"].as_str().unwrap();
+        // Blocks for any type are tried with programs, in tests/clusters.rs.
+        if s["in"].as_array().unwrap().iter().any(|p| { let t = p["type"].as_str().unwrap(); t != "N" && Type::parse(t).is_none() }) { continue }
         for odd in 0..4 {
             let given: Vec<Json> = s["in"].as_array().unwrap().iter().map(|p| match (p["type"].as_str().unwrap(), odd) {
                 ("[dbl]", 0) => json!([]), ("[dbl]", 1) => json!([1]), ("[dbl]", 2) => json!([null, 1, null, 1]), ("[dbl]", _) => json!([1, 1, 1, 1]),

@@ -415,6 +415,6 @@ q.n("f", "for", 580, 90, w=220, h=130, tunnels=[("b", "in", 40, 1), ("s", "shift
 q.w(None, "cmd.answer>rev.array", "rev.reversed>f.b:a", "zero.value>f.s:init"); q.w("f", "f.s:get>up.x", "k256.value>up.y", "f.b:b>sum.x", "up.x×y>sum.y", "sum.x+y>f.s:put"); q.end(870, "f.s:out", "count", props=num(rep="i32"))
 json.dump(insides, open(os.path.join(HERE, "..", "src", "insides.json"), "w"), indent=1, ensure_ascii=False)
 
-import data_examples, more_examples, maths_examples, signal_examples, cluster_examples  # noqa: they write theirs when read
+import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples  # noqa: they write theirs when read
 import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft"))))
 data_examples.neat()

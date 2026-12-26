@@ -1,0 +1,975 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Files: LabVIEW's TDMS, two channels",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "which": 1
+   },
+   "id": "n1",
+   "kind": "path_known",
+   "x": 100,
+   "y": 170
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "vicraft-example.tdms"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "str_const",
+   "x": 40,
+   "y": 230
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n3",
+   "kind": "path_build",
+   "x": 279,
+   "y": 185
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "File",
+   "props": {
+    "style": "path"
+   },
+   "inputs": {},
+   "id": "path",
+   "kind": "str_indicator",
+   "x": 380,
+   "y": 177,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 560,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 500,
+    "start": 0,
+    "end": 1
+   },
+   "id": "n5",
+   "kind": "sig_ramp",
+   "x": 100,
+   "y": 68
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Engine"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "str_const",
+   "x": 615,
+   "y": 155
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Speed"
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "str_const",
+   "x": 618,
+   "y": 234
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "mul",
+   "x": 281,
+   "y": 106
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 20,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 103,
+   "y": 272
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "sin",
+   "x": 389,
+   "y": 100
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "mul",
+   "x": 508,
+   "y": 109
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 100,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "num_const",
+   "x": 391,
+   "y": 299
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "add",
+   "x": 626,
+   "y": 101
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 900,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "num_const",
+   "x": 508,
+   "y": 310
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 500,
+    "append": false
+   },
+   "id": "n15",
+   "kind": "file_tdms_write",
+   "x": 744,
+   "y": 115
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Heat"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "str_const",
+   "x": 755,
+   "y": 205
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "mul",
+   "x": 281,
+   "y": 52
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": -4,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n18",
+   "kind": "num_const",
+   "x": 103,
+   "y": 128
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "exp",
+   "x": 389,
+   "y": 40
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n20",
+   "kind": "mul",
+   "x": 508,
+   "y": 51
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 60,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n21",
+   "kind": "num_const",
+   "x": 392,
+   "y": 223
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n22",
+   "kind": "sub",
+   "x": 626,
+   "y": 42
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 90,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n23",
+   "kind": "num_const",
+   "x": 509,
+   "y": 163
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 500,
+    "append": true
+   },
+   "id": "n24",
+   "kind": "file_tdms_write",
+   "x": 866,
+   "y": 148
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n25",
+   "kind": "file_tdms_read",
+   "x": 979,
+   "y": 122
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Show channel",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 1,
+    "items": "Speed, Heat"
+   },
+   "inputs": {},
+   "id": "k",
+   "kind": "num_control",
+   "x": 985,
+   "y": 252,
+   "panel": {
+    "x": 20,
+    "y": 100,
+    "w": 160,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n27",
+   "kind": "array_index",
+   "x": 1137,
+   "y": 106
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "The channel",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 1238,
+   "y": 113,
+   "panel": {
+    "x": 200,
+    "y": 100,
+    "w": 380,
+    "h": 230
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Channels",
+   "props": {},
+   "inputs": {},
+   "id": "names",
+   "kind": "array_indicator",
+   "x": 1128,
+   "y": 60,
+   "panel": {
+    "x": 20,
+    "y": 184,
+    "w": 160,
+    "h": 146
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Properties",
+   "props": {
+    "style": "lines"
+   },
+   "inputs": {},
+   "id": "about",
+   "kind": "array_indicator",
+   "x": 1128,
+   "y": 183,
+   "panel": {
+    "x": 20,
+    "y": 350,
+    "w": 400,
+    "h": 130
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n31",
+   "kind": "error_status",
+   "x": 1137,
+   "y": 229
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Error, if any",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "err",
+   "kind": "str_indicator",
+   "x": 1238,
+   "y": 251,
+   "panel": {
+    "x": 440,
+    "y": 350,
+    "w": 140,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "path"
+   },
+   "to": {
+    "node": "n3",
+    "port": "folder"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "name"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "path",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   },
+   "bend": [
+    227
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "sin x"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n13",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "y"
+   },
+   "bend": [
+    598.5
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n15",
+    "port": "path"
+   },
+   "bend": [
+    339,
+    96,
+    736
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "group"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "channel"
+   },
+   "bend": [
+    718
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n15",
+    "port": "numbers"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "n17",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "y"
+   },
+   "bend": [
+    221
+   ],
+   "auto": true
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n19",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "eˣ x"
+   },
+   "to": {
+    "node": "n20",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n21",
+    "port": "value"
+   },
+   "to": {
+    "node": "n20",
+    "port": "y"
+   },
+   "bend": [
+    444
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n23",
+    "port": "value"
+   },
+   "to": {
+    "node": "n22",
+    "port": "x"
+   },
+   "bend": [
+    549
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n22",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n24",
+    "port": "path"
+   },
+   "bend": [
+    339,
+    96,
+    858
+   ],
+   "auto": true
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n24",
+    "port": "group"
+   },
+   "bend": [
+    706.2,
+    189,
+    858
+   ],
+   "auto": true
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "value"
+   },
+   "to": {
+    "node": "n24",
+    "port": "channel"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n22",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n24",
+    "port": "numbers"
+   },
+   "bend": [
+    842
+   ],
+   "auto": true
+  },
+  {
+   "id": "w26",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n24",
+    "port": "error in"
+   },
+   "bend": [
+    820
+   ],
+   "auto": true
+  },
+  {
+   "id": "w27",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n25",
+    "port": "path"
+   },
+   "bend": [
+    339,
+    96,
+    971
+   ],
+   "auto": true
+  },
+  {
+   "id": "w28",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n24",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n25",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w29",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "channels"
+   },
+   "to": {
+    "node": "n27",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w30",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "k",
+    "port": "value"
+   },
+   "to": {
+    "node": "n27",
+    "port": "index"
+   },
+   "bend": [
+    1103
+   ],
+   "auto": true
+  },
+  {
+   "id": "w31",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n27",
+    "port": "element"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w32",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "names"
+   },
+   "to": {
+    "node": "names",
+    "port": "value"
+   },
+   "bend": [
+    1055
+   ],
+   "auto": true
+  },
+  {
+   "id": "w33",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "properties"
+   },
+   "to": {
+    "node": "about",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w34",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n31",
+    "port": "error in"
+   },
+   "bend": [
+    1067
+   ],
+   "auto": true
+  },
+  {
+   "id": "w35",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n31",
+    "port": "message"
+   },
+   "to": {
+    "node": "err",
+    "port": "value"
+   }
+  }
+ ]
+}

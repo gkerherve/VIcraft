@@ -1,0 +1,708 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Files: what is in a folder",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Folder",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 6,
+    "items": "Home, Temporary files, Desktop, Documents, Downloads, Pictures, Music"
+   },
+   "inputs": {},
+   "id": "of",
+   "kind": "num_control",
+   "x": 40,
+   "y": 271,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 180,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "path_known",
+   "x": 150,
+   "y": 264
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Pattern",
+   "props": {
+    "style": "line",
+    "value": "*"
+   },
+   "inputs": {},
+   "id": "pat",
+   "kind": "str_control",
+   "x": 141,
+   "y": 342,
+   "panel": {
+    "x": 220,
+    "y": 20,
+    "w": 180,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "file_list",
+   "x": 260,
+   "y": 298
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "It is",
+   "props": {
+    "style": "path"
+   },
+   "inputs": {},
+   "id": "where",
+   "kind": "str_indicator",
+   "x": 251,
+   "y": 252,
+   "panel": {
+    "x": 420,
+    "y": 20,
+    "w": 270,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "array_size",
+   "x": 655,
+   "y": 306
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Files",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_indicator",
+   "x": 1051,
+   "y": 312,
+   "panel": {
+    "x": 20,
+    "y": 100,
+    "w": 100,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "array_size",
+   "x": 655,
+   "y": 366
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Folders",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "m",
+   "kind": "num_indicator",
+   "x": 1051,
+   "y": 375,
+   "panel": {
+    "x": 140,
+    "y": 100,
+    "w": 100,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop10",
+   "kind": "for",
+   "x": 370,
+   "y": 40,
+   "w": 610.8,
+   "h": 246,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 59,
+     "index": true
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 105,
+     "index": true
+    }
+   ]
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "file_info",
+   "x": 448,
+   "y": 91
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "path_strip",
+   "x": 799,
+   "y": 115
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "div",
+   "x": 609,
+   "y": 130
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1000,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "num_const",
+   "x": 456,
+   "y": 171
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "precision": 1
+   },
+   "id": "n15",
+   "kind": "num_to_str",
+   "x": 703,
+   "y": 142
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": " kB"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "str_const",
+   "x": 699,
+   "y": 228
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n17",
+   "kind": "str_concat",
+   "x": 799,
+   "y": 175
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "%Y-%m-%d %H:%M"
+   },
+   "inputs": {},
+   "id": "n18",
+   "kind": "str_const",
+   "x": 420,
+   "y": 213
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "date_text",
+   "x": 607,
+   "y": 70
+  },
+  {
+   "parent": "loop10",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 3
+   },
+   "inputs": {},
+   "id": "n20",
+   "kind": "array_build",
+   "x": 891,
+   "y": 125
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Name, size, changed",
+   "props": {
+    "style": "table"
+   },
+   "inputs": {},
+   "id": "table",
+   "kind": "array_indicator",
+   "x": 1051,
+   "y": 132,
+   "panel": {
+    "x": 20,
+    "y": 180,
+    "w": 670,
+    "h": 280
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n22",
+   "kind": "error_status",
+   "x": 655,
+   "y": 426
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Error, if any",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "err",
+   "kind": "str_indicator",
+   "x": 1051,
+   "y": 448,
+   "panel": {
+    "x": 260,
+    "y": 100,
+    "w": 430,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "of",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "which"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "path"
+   },
+   "to": {
+    "node": "n4",
+    "port": "folder"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "pat",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "pattern"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "path"
+   },
+   "to": {
+    "node": "where",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "files"
+   },
+   "to": {
+    "node": "n6",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "size"
+   },
+   "to": {
+    "node": "n",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "folders"
+   },
+   "to": {
+    "node": "n8",
+    "port": "array"
+   },
+   "bend": [
+    306
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "size"
+   },
+   "to": {
+    "node": "m",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "files"
+   },
+   "to": {
+    "node": "loop10",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "loop10",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n11",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "loop10",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n12",
+    "port": "path"
+   },
+   "bend": [
+    413,
+    61,
+    791
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "bytes"
+   },
+   "to": {
+    "node": "n13",
+    "port": "x"
+   },
+   "bend": [
+    514
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n15",
+    "port": "number"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "string"
+   },
+   "to": {
+    "node": "n17",
+    "port": "string 0"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "string 1"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "value"
+   },
+   "to": {
+    "node": "n19",
+    "port": "time format string"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "changed"
+   },
+   "to": {
+    "node": "n19",
+    "port": "time stamp"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "name"
+   },
+   "to": {
+    "node": "n20",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "string"
+   },
+   "to": {
+    "node": "n20",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "date/time string"
+   },
+   "to": {
+    "node": "n20",
+    "port": "element 2"
+   },
+   "bend": [
+    779
+   ],
+   "auto": true
+  },
+  {
+   "id": "w22",
+   "parent": "loop10",
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "array"
+   },
+   "to": {
+    "node": "loop10",
+    "port": "t1:a"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop10",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "table",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n22",
+    "port": "error in"
+   },
+   "bend": [
+    312
+   ],
+   "auto": true
+  },
+  {
+   "id": "w25",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n22",
+    "port": "message"
+   },
+   "to": {
+    "node": "err",
+    "port": "value"
+   }
+  }
+ ]
+}

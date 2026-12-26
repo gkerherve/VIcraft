@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { DiagramView, copySelected, deleteSelected } from './Diagram'
+import { Ask } from './Ask'
 import * as E from './edit'
 import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
@@ -180,7 +181,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView /><Ask />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />

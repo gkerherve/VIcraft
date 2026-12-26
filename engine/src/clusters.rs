@@ -87,7 +87,7 @@ pub fn to_json(t: &Type, v: &Value) -> Json {
 }
 
 /// What is missing, or of another kind, stays as in `like`.
-fn from_json(t: &Type, v: &Json, like: &Value) -> Value {
+pub fn from_json(t: &Type, v: &Json, like: &Value) -> Value {
     match (t, v) {
         (Type::Cluster(p), v) => Value::Group(Arc::new(p.iter().enumerate().map(|(k, t)| {
             let old = like.item(k).unwrap_or_else(|| t.blank());
@@ -118,6 +118,7 @@ pub fn hidden<'t>(n: &Node, at: impl Fn(&str) -> Option<&'t Type>) -> Result<Opt
         }
         "array_to_cluster" => at("array").and_then(|t| t.item()).map_or(Value::Empty, |t| Value::Group(Arc::new(vec![t.blank(); n.num("n", 2.0).clamp(1.0, 256.0) as usize]))),
         "json_write" => Value::text(at("value").map_or(String::new(), |t| t.to_string())),
+        "dlg_values" => Value::text(at("values").map_or(String::new(), |t| t.to_string())),
         "json_read" => Value::text(at("type and defaults").map_or(String::new(), |t| t.to_string())),
         _ => return Ok(None),
     }))

@@ -89,7 +89,7 @@ const types = async (d: Doc) => (await call<{ types: Record<string, string> }>('
 /** What running it would do in the world. */
 function reach(d: Doc): string[] {
   const all = [...d.nodes, ...Object.values(d.subs ?? {}).flatMap((p) => p.nodes)]
-  return [...new Set(all.flatMap((n) => (n.kind === 'arduino_open' || n.kind === 'serial_open') && !['Simulated', 'Loopback'].includes(n.props.port) ? [`uses the device at ${n.props.port}`] : n.kind === 'file_write' || n.kind === 'file_row' ? ['writes to files'] : []))]
+  return [...new Set(all.flatMap((n) => (n.kind === 'arduino_open' || n.kind === 'serial_open') && !['Simulated', 'Loopback'].includes(n.props.port) ? [`uses the device at ${n.props.port}`] : n.kind === 'file_delete' ? ['deletes files'] : /^file_(write|row|copy|move|folder_new|config_write|config_remove|tdms_write|wav_write)/.test(n.kind) ? ['writes to files'] : []))]
 }
 async function start(a: Args) {
   if (get().running) return
@@ -106,7 +106,7 @@ async function read(ids?: string[]) {
   const l = await call<Live | null>('snapshot', { widths: Object.fromEntries(d.nodes.filter((n) => n.kind !== 'stat_graph').map((n) => [n.id, 60])), watch: false })
   if (!l) return { note: 'It has not run yet.' }
   return {
-    running: l.running, seconds: short(l.time ?? 0), ...(l.failure ? { failure: l.failure } : {}), ...(Object.keys(l.loops).length ? { turns_of_loops: l.loops } : {}),
+    running: l.running, ...(l.ask ? { dialog: { kind: l.ask.kind, message: l.ask.message, ...l.ask.q, how_to_answer: 'It waits. Set the control “dialog”: to the number of the button, the text, the path or the values; null cancels.' } } : {}), seconds: short(l.time ?? 0), ...(l.failure ? { failure: l.failure } : {}), ...(Object.keys(l.loops).length ? { turns_of_loops: l.loops } : {}),
     values: want.map((n) => {
       const c = l.charts[n.id]
       // Each step of a curve by its middle.
@@ -119,7 +119,12 @@ async function ends(ms: number) {
   while (get().running && Date.now() < end) await wait(30)
 }
 
-function use(id: string, value: any) {
+async function use(id: string, value: any) {
+  if (id === 'dialog') {
+    const ask = (await call<Live | null>('snapshot', { watch: false, charts: false }))?.ask
+    if (!ask) throw new Error('The program asks nothing at the moment.')
+    return void (await call('reply', { id: ask.id, value: value ?? null }))
+  }
   const n = nodeOf(get().doc, id)
   if (spec(n.kind).panel !== 'control') throw new Error(`“${id}” is no control: only controls can be set.`)
   if (n.kind === 'num_control') {
@@ -254,7 +259,7 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
   },
   async set_control(a) {
     const was = get().running
-    use(String(a.id), a.value)
+    await use(String(a.id), a.value)
     await wait(120)
     return was ? lines(await read()) : 'Set. It counts when the program runs.'
   },
@@ -316,7 +321,7 @@ if (role === 'panel') addEventListener('klab-ask', async (e) => {
   const m = (e as CustomEvent).detail
   if (m.what === 'hide') { stopShow(true); return hide() }
   try {
-    const ok = m.what === 'look' ? await snapshot() : await onPanel(m, m.what === 'use' ? () => use(m.id, m.value) : undefined)
+    const ok = m.what === 'look' ? await snapshot() : await onPanel(m, m.what === 'use' ? () => void use(m.id, m.value) : undefined)
     void send({ t: 'told', n: m.n, ok: ok ?? true })
   } catch (e) {
     void send({ t: 'told', n: m.n, error: String(e instanceof Error ? e.message : e) })

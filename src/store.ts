@@ -16,7 +16,10 @@ import type { Entry } from './entries'
 
 export interface Problem { node: string | null; wire: string | null; message: string }
 export interface Trace { first: number; count: number; step: number; lo: (number | null)[]; hi: (number | null)[] }
+/** A question of the running program: see Ask.tsx. */
+export interface Asked { id: number; kind: string; message: string; q: { buttons?: string[]; value?: any; type?: string; what?: 'open' | 'save' | 'folder'; kinds?: string } }
 export interface Live {
+  ask?: Asked
   running: boolean
   paused?: boolean
   /** The node it is paused before. */

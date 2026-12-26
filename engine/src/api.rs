@@ -105,6 +105,13 @@ impl App {
                 }
                 Ok(Value::Null)
             }
+            // The answer to what a dialog of the program asked.
+            "reply" => {
+                if let Some((run, _)) = self.current.lock().unwrap().as_ref() {
+                    run.reply(args["id"].as_u64().unwrap_or(0), args["value"].clone());
+                }
+                Ok(Value::Null)
+            }
             "snapshot" => {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
                 Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))
@@ -182,6 +189,9 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
     let (time, cpu) = r.work();
     let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
+    if let Some(q) = r.question() {
+        all["ask"] = q;
+    }
     if r.watch.load(Relaxed) > 0 && args["watch"] != false {
         let (seen, lit) = r.watched();
         all["wires"] = seen.iter().map(|(k, v)| (k.clone(), v.to_json())).collect::<Map<_, _>>().into();

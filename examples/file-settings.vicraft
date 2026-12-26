@@ -1,0 +1,886 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Files: remember the settings",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "which": 1
+   },
+   "id": "n1",
+   "kind": "path_known",
+   "x": 96,
+   "y": 229
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "vicraft-example.ini"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "str_const",
+   "x": 40,
+   "y": 289
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n3",
+   "kind": "path_build",
+   "x": 269,
+   "y": 244
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Kept in",
+   "props": {
+    "style": "path"
+   },
+   "inputs": {},
+   "id": "path",
+   "kind": "str_indicator",
+   "x": 403,
+   "y": 263,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 480,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Last time"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "str_const",
+   "x": 248,
+   "y": 68
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "name"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "str_const",
+   "x": 265,
+   "y": 110
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "runs"
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "str_const",
+   "x": 408,
+   "y": 162
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "nobody yet"
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "str_const",
+   "x": 245,
+   "y": 152
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "file_config_read",
+   "x": 407,
+   "y": 92
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "0"
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "str_const",
+   "x": 408,
+   "y": 204
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "file_config_read",
+   "x": 555,
+   "y": 166
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Who ran it last",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "last",
+   "kind": "str_indicator",
+   "x": 551,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 100,
+    "w": 230,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "There was a file",
+   "props": {
+    "style": "led"
+   },
+   "inputs": {},
+   "id": "found",
+   "kind": "bool_indicator",
+   "x": 551,
+   "y": 120,
+   "panel": {
+    "x": 270,
+    "y": 100,
+    "w": 130,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "add",
+   "x": 727,
+   "y": 176
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "num_const",
+   "x": 563,
+   "y": 236
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Times it ran",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "runs",
+   "kind": "num_indicator",
+   "x": 834,
+   "y": 153,
+   "panel": {
+    "x": 20,
+    "y": 180,
+    "w": 230,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Your name",
+   "props": {
+    "style": "line",
+    "value": "Ada"
+   },
+   "inputs": {},
+   "id": "me",
+   "kind": "str_control",
+   "x": 551,
+   "y": 379,
+   "panel": {
+    "x": 270,
+    "y": 180,
+    "w": 230,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Last time"
+   },
+   "inputs": {},
+   "id": "n18",
+   "kind": "str_const",
+   "x": 540,
+   "y": 278
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "name"
+   },
+   "inputs": {},
+   "id": "n19",
+   "kind": "str_const",
+   "x": 556,
+   "y": 320
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n20",
+   "kind": "file_config_write",
+   "x": 720,
+   "y": 273
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Last time"
+   },
+   "inputs": {},
+   "id": "n21",
+   "kind": "str_const",
+   "x": 822,
+   "y": 259
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "runs"
+   },
+   "inputs": {},
+   "id": "n22",
+   "kind": "str_const",
+   "x": 839,
+   "y": 344
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "precision": 0
+   },
+   "id": "n23",
+   "kind": "num_to_str",
+   "x": 843,
+   "y": 199
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n24",
+   "kind": "file_config_write",
+   "x": 964,
+   "y": 254
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n25",
+   "kind": "file_read",
+   "x": 1057,
+   "y": 244
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "The file",
+   "props": {
+    "style": "terminal"
+   },
+   "inputs": {},
+   "id": "all",
+   "kind": "str_indicator",
+   "x": 1149,
+   "y": 225,
+   "panel": {
+    "x": 20,
+    "y": 274,
+    "w": 480,
+    "h": 130
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n27",
+   "kind": "error_status",
+   "x": 1158,
+   "y": 271
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Error, if any",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "err",
+   "kind": "str_indicator",
+   "x": 1250,
+   "y": 293,
+   "panel": {
+    "x": 20,
+    "y": 420,
+    "w": 480,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "path"
+   },
+   "to": {
+    "node": "n3",
+    "port": "folder"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "name"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "path",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n9",
+    "port": "path"
+   },
+   "bend": [
+    381
+   ],
+   "auto": true
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "section"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "key"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "default"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n11",
+    "port": "path"
+   },
+   "bend": [
+    347,
+    235,
+    541
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "section"
+   },
+   "bend": [
+    514.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "key"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "default"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n11",
+    "port": "error in"
+   },
+   "bend": [
+    465,
+    206,
+    547
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "last",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "found?"
+   },
+   "to": {
+    "node": "found",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "number"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "runs",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n20",
+    "port": "path"
+   },
+   "bend": [
+    347,
+    232,
+    712
+   ],
+   "auto": true
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "value"
+   },
+   "to": {
+    "node": "n20",
+    "port": "section"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "value"
+   },
+   "to": {
+    "node": "n20",
+    "port": "key"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "me",
+    "port": "value"
+   },
+   "to": {
+    "node": "n20",
+    "port": "value"
+   },
+   "bend": [
+    669
+   ],
+   "auto": true
+  },
+  {
+   "id": "w22",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n20",
+    "port": "error in"
+   },
+   "bend": [
+    629
+   ],
+   "auto": true
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n23",
+    "port": "number"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n24",
+    "port": "path"
+   },
+   "bend": [
+    347,
+    414,
+    956
+   ],
+   "auto": true
+  },
+  {
+   "id": "w25",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n21",
+    "port": "value"
+   },
+   "to": {
+    "node": "n24",
+    "port": "section"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n22",
+    "port": "value"
+   },
+   "to": {
+    "node": "n24",
+    "port": "key"
+   },
+   "bend": [
+    911
+   ],
+   "auto": true
+  },
+  {
+   "id": "w27",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n23",
+    "port": "string"
+   },
+   "to": {
+    "node": "n24",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w28",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n24",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w29",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "path"
+   },
+   "to": {
+    "node": "n25",
+    "port": "path"
+   },
+   "bend": [
+    347,
+    414,
+    1049
+   ],
+   "auto": true
+  },
+  {
+   "id": "w30",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n24",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n25",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w31",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "text"
+   },
+   "to": {
+    "node": "all",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w32",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n27",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w33",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n27",
+    "port": "message"
+   },
+   "to": {
+    "node": "err",
+    "port": "value"
+   }
+  }
+ ]
+}

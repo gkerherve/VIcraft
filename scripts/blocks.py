@@ -316,6 +316,56 @@ sig_crossings | Level Crossings | ⨯— | X:[dbl], level:dbl=0, direction:i32=0
 sig_trigger | Trigger | ⎍▸ | X:[dbl], level:dbl=0, edge:i32=0{Rising,Falling}, hysteresis:dbl=0, samples before:i32=0 | from trigger:[dbl], triggered?:bool, place:dbl | The signal from the first crossing on, as on an oscilloscope.
 sig_limits | Limit Test | ✓⎴⎵ | X:[dbl], lower:[dbl], upper:[dbl] | passed?:bool, failures:[dbl] | Whether each sample is within its limits; a single limit holds for all.
 sig_a_weight | A-Weighting | dB(A) | X:[dbl], rate Hz:dbl=44100 | weighted:[dbl] | As the ear hears it.
+# File I/O
+file_lines | Read Lines | →≡ | path:str, first line:i32=0, how many:i32=-1 | lines:[str], lines in file:i32 | Lines of a text file from the first line on, counted from 0. Below 0: all.
+file_write_lines | Write Lines | ≡→ | path:str, lines:[str], append:bool=false | | Each text becomes a line.
+file_read_sheet | Read Delimited Spreadsheet | →▦ | path:str, delimiter:i32=0{Found by itself,Comma,Semicolon,Tab,Spaces}, skip rows:i32=0 | rows:[[dbl]], columns:[[dbl]], header:[str] | The numbers of a CSV or text file, by rows and by columns, and the names above them. What is no number becomes NaN.
+file_read_cells | Read Table Of Texts | →▦a | path:str, delimiter:i32=0{Found by itself,Comma,Semicolon,Tab,Spaces}, skip rows:i32=0 | cells:[[str]] | Every cell as text, also within quotes.
+file_write_sheet | Write Delimited Spreadsheet | ▦→ | path:str, rows:[[dbl]], header:str=, delimiter:i32=0{Comma,Semicolon,Tab,Space}, by columns:bool=false, decimals:i32=-1, append:bool=false | | Writes a table of numbers. Names for the header stand between commas; it goes only into a new or empty file.
+file_write_cells | Write Table Of Texts | ▦a→ | path:str, cells:[[str]], delimiter:i32=0{Comma,Semicolon,Tab,Space}, append:bool=false | | Writes a table of texts, with quotes where they are needed.
+# File Handling
+file_info | File Information | i | path:str | exists?:bool, folder?:bool, bytes:dbl, changed:dbl, read only?:bool | Whether a file or folder is there, its size, and when it was changed (for Format Date/Time String).
+file_list | List Folder | ▤ | folder:str, pattern:str=*, with subfolders:bool=false | files:[str], folders:[str] | The files that fit a pattern such as *.csv;*.txt, with their whole paths, in order of name.
+file_folder_new | Create Folder | +▭ | path:str | | Makes a folder, and those it lies in. One that is there already is left as it is.
+file_copy | Copy File | ⧉ | from:str, to:str, replace:bool=false | new path:str | To a new name or into a folder.
+file_move | Move Or Rename File | ⇥ | from:str, to:str, replace:bool=false | new path:str | To a new name or into a folder.
+file_delete | Delete File | ✕ | path:str | | Deletes a file, or a folder that is empty. It does not go to the bin.
+file_next | Next Free File Name | -001 | folder:str, name:str=data.csv | path:str | data-001.csv, data-002.csv and so on: the first that is not there yet.
+file_md5 | MD5 Checksum Of File | MD5 | path:str | checksum:str | Tells whether two files are the same.
+# File Paths
+path_build | Build Path | /+ | folder:str, name:str | path:str | A name put to a folder.
+path_strip | Strip Path | /− | path:str | folder:str, name:str, name without ending:str, ending:str | Takes a path apart.
+path_ending | Change Ending | .x | path:str, ending:str=txt | path:str | The same path with another ending; none if it is empty.
+path_parts | Path To Array Of Texts | /→[ ] | path:str | parts:[str] | Every folder, and the name.
+path_join | Array Of Texts To Path | [ ]→/ | parts:[str] | path:str | Back from the parts.
+path_known | Known Folder | ⌂ | which:i32=0{Home,Temporary files,Desktop,Documents,Downloads,Pictures,Music} | path:str | Where this computer keeps such files.
+# Configuration Files
+file_config_read | Read Setting | ⚙→ | path:str, section:str, key:str, default:str= | value:str, number:dbl, found?:bool | One value of an INI file, or the default if it is not there, also when there is no file yet.
+file_config_write | Write Setting | →⚙ | path:str, section:str, key:str, value:str | | Writes one value and leaves all else in the file, remarks too, as it is.
+file_config_keys | List Settings | ⚙≡ | path:str, section:str= | sections:[str], keys:[str], values:[str] | All sections, and what one of them holds.
+file_config_remove | Remove Setting | ⚙✕ | path:str, section:str, key:str= | | Takes a key out; without a key, the whole section.
+# Binary Files
+file_bytes | Read Bytes | →01 | path:str, from byte:i32=0, how many:i32=-1 | bytes:[i32], bytes in file:dbl | From byte: below 0 it counts from the end. How many: below 0 it is all.
+file_write_bytes | Write Bytes | 01→ | path:str, bytes:[i32], append:bool=false | | Numbers from 0 to 255.
+file_read_numbers | Read From Binary File | →f64 | path:str, format:i32=8{U8,I8,U16,I16,U32,I32,I64,SGL (4 bytes),DBL (8 bytes)}, byte order:i32=0{Little-endian (PC),Big-endian (LabVIEW)}, from byte:i32=0, how many:i32=-1 | numbers:[dbl], bytes in file:dbl | Numbers that lie one after another, from other programs too.
+file_write_numbers | Write To Binary File | f64→ | path:str, numbers:[dbl], format:i32=8{U8,I8,U16,I16,U32,I32,I64,SGL (4 bytes),DBL (8 bytes)}, byte order:i32=0{Little-endian (PC),Big-endian (LabVIEW)}, append:bool=false | | Small and fast to read again. What does not fit a format becomes the nearest number that does.
+# TDMS and Sound
+file_tdms_write | TDMS Write | →TDMS | path:str, group:str=Data, channel:str=Signal, numbers:[dbl], rate Hz:dbl=0, append:bool=true | | LabVIEW's own data file, with channels in groups. Later pieces of a channel go on at its end.
+file_tdms_read | TDMS Read | TDMS→ | path:str | names:[str], channels:[[dbl]], rates Hz:[dbl], text names:[str], texts:[[str]], properties:[str] | All channels of a TDMS file, as group/channel, with their rates and properties.
+file_wav_read | Read Sound File | →♪ | path:str | left:[dbl], right:[dbl], rate Hz:dbl, seconds:dbl | A WAV file, from −1 to 1. With one channel both sides are the same.
+file_wav_write | Write Sound File | ♪→ | path:str, left:[dbl], right:[dbl]=, rate Hz:dbl=44100, format:i32=0{16 bits,24 bits,32 bits (float)} | | A WAV file from numbers between −1 and 1. Without the right side it has one channel.
+# String
+sheet_read | Spreadsheet String To Array | a▦ | text:str, delimiter:i32=0{Found by itself,Comma,Semicolon,Tab,Spaces} | rows:[[dbl]], header:[str] | The numbers in a table that is written as text.
+sheet_cells | Spreadsheet String To Texts | a▦a | text:str, delimiter:i32=0{Found by itself,Comma,Semicolon,Tab,Spaces} | cells:[[str]] | Every cell of a table that is written as text.
+sheet_write | Array To Spreadsheet String | ▦a | rows:[[dbl]], delimiter:i32=2{Comma,Semicolon,Tab,Space}, decimals:i32=-1 | text:str | A table of numbers as text.
+sheet_text | Texts To Spreadsheet String | a▦→ | cells:[[str]], delimiter:i32=2{Comma,Semicolon,Tab,Space} | text:str | A table of texts as one text.
+# Dialog & Error
+dlg_message | One Button Dialog | OK | message:str, button:str=OK | | Shows a message; the program goes on after the click.
+dlg_choice | Two Button Dialog | Y/N | message:str, true button:str=OK, false button:str=Cancel | true?:bool | Asks a question with two answers.
+dlg_three | Three Button Dialog | 1/2/3 | message:str, button 0:str=Yes, button 1:str=No, button 2:str=Cancel | which:i32 | Asks a question with three answers, counted from 0.
+dlg_text | Prompt For Text | ab? | message:str, start with:str= | text:str, cancelled?:bool | Asks for a text. If it is cancelled, the text is the one it started with.
+dlg_values | Prompt User For Input | ⊞? | message:str, values:T | new values:T, cancelled?:bool | Asks for all the elements of a cluster at once, each with its name.
+dlg_file | File Dialog | ▭? | title:str=, what:i32=0{Open a file,Save a file,Choose a folder}, name:str=, endings:str= | path:str, cancelled?:bool | The computer's own dialog for a file or folder. Endings are such as csv, txt.
 """
 
 def spec(text, inputs):
@@ -335,7 +385,9 @@ def blocks():
         if line.startswith("# "): group = line[2:]; continue
         q = line.split(" | ") if " | | " not in line else line.replace(" | | ", " |  | ").split(" | ")
         kind, title, symbol, ins, outs, about = q
-        out.append(dict(kind=kind, title=title, group=group, symbol=symbol, **{"in": spec(ins, True), "out": spec(outs, False)}, help=about))
+        ins, outs = spec(ins, True), spec(outs, False)
+        if kind.startswith(("file_", "dlg_")): ins.append({"name": "error in", "type": "err", "default": None}); outs.append({"name": "error out", "type": "err"})
+        out.append(dict(kind=kind, title=title, group=group, symbol=symbol, **{"in": ins, "out": outs}, help=about))
     return out
 
 if __name__ == "__main__":

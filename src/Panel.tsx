@@ -264,7 +264,7 @@ function List({ n, value }: { n: Node; value: any[] }) {
 function Listed({ n, value }: { n: Node; value: any }) {
   const type = use((s) => clusterAt(s, n.id, 'value')), all = type?.startsWith('[{') ? parts(type.slice(1, -1)) : []
   if (!all.length || (n.props.style ?? 'shown') !== 'shown' && n.props.style !== 'table') return <Table value={value} style={n.props.style} />
-  const rows: any[] = Array.isArray(value) ? value : []
+  const rows: any[] = Array.isArray(value) ? value.slice(0, 500) : []
   return <div className="array grid"><table><thead><tr><th />{all.map((p) => <th key={p.name}>{p.name}</th>)}</tr></thead><tbody>{rows.map((q, k) => <tr key={k}><th>{k}</th>{all.map((_, c) => <td key={c}>{typeof q?.[c] === 'string' ? q[c] : brief(q?.[c])}</td>)}</tr>)}</tbody></table>{!rows.length && <em>empty</em>}</div>
 }
 
@@ -275,7 +275,7 @@ function Cluster({ n, value }: { n: Node; value: any }) {
   if (!parts(type).length) return <div className="cluster-box empty"><em>Wire a cluster to it</em></div>
   return <Elements type={type!} value={value} name={n.label} give={n.kind === 'cluster_control' ? (v) => setValue(n.id, v) : undefined} />
 }
-function Elements({ type, value, name, give }: { type: string; value: any; name: string; give?: (v: any[]) => void }) {
+export function Elements({ type, value, name, give }: { type: string; value: any; name: string; give?: (v: any[]) => void }) {
   const list = parts(type), all = list.map((p, k) => value?.[k] ?? blank(p.type))
   return <div className="cluster-box">{list.map((p, k) => {
     const v = all[k], put = give && ((x: any) => give(all.map((q, i) => (i === k ? x : q)))), title = `${name}: ${p.name}`

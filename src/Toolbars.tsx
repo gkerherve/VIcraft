@@ -45,12 +45,14 @@ export const matches = (q: string) => {
 const maths = ['Trigonometric', 'Hyperbolic', 'Exponential', 'Discrete Math', 'Special Functions', 'Constants', 'Formula', 'Linear Algebra', 'Fitting', 'Interpolation', 'Integration & Differentiation', 'Statistics', 'Probability', 'Polynomial', 'Geometry']
 /** The same for signals. */
 const signals = ['Signal Generation', 'Signal Operation', 'Windows', 'Filters', 'Spectral Analysis', 'Transforms', 'Signal Measurement']
+/** And for files. */
+const files = ['File I/O', 'File Handling', 'File Paths', 'Configuration Files', 'Binary Files', 'TDMS and Sound']
 type Group = [name: string, sign: string, colour?: string]
 const left: Group[] = [
   ['Structures', '↻'], ['Numeric', '1+2', colours.dbl], ['Boolean', '&|', colours.bool],
   ['Comparison', '≥', colours.bool], ['Array', '[ ]', colours.dbl], ['Cluster', '⊞', '#8a5a2b'], ['String', 'abc', colours.str],
   ['Timing', '⏱', colours.i32], ['Sub-VIs', '▣', '#4a5160'],
-  ...[...maths, ...signals].map((name): Group => [name, 'ƒ', colours.dbl]),
+  ...[...maths, ...signals].map((name): Group => [name, 'ƒ', colours.dbl]), ...files.slice(1).map((name): Group => [name, '🗎', '#5a6472']),
 ]
 const right: Group[] = [
   ['Numeric controls', '1.2', colours.dbl], ['Knobs and sliders', '◴', colours.dbl], ['Choices', '☰', colours.i32], ['Gauges and bars', '◔', colours.dbl], ['Time and colour', '◷', colours.dbl], ['Stop buttons', '■', '#cf2e2e'], ['Boolean controls', '◉', colours.bool], ['Lamps and signs', '●', colours.bool], ['String controls', 'abc', colours.str], ['Paths', '%/', colours.str], ['Array controls', '[ ]', colours.dbl], ['Lists and tables', '▤', colours.str], ['Decorations', '▭', '#5a6472'], ['Graph controls', '∿', colours.dbl],
@@ -59,9 +61,10 @@ const right: Group[] = [
 
 /** The palette's headings, as in LabVIEW, with the groups under each. */
 const sections: [string, string[]][] = [
-  ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'File I/O', 'Dialog & Error', 'Sub-VIs']],
+  ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'Dialog & Error', 'Sub-VIs']],
   ['Mathematics', maths],
   ['Signals', signals],
+  ['Files', files],
   ['Instruments', ['Arduino', 'Serial']],
   ['Controls and indicators', ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Time and colour', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Paths', 'Array controls', 'Lists and tables', 'Graph controls', 'Decorations']],
 ]

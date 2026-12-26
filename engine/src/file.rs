@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 /// A whole path is wanted: a program has no folder of its own to start from.
-fn place(path: &str) -> Result<PathBuf, String> {
+pub fn place(path: &str) -> Result<PathBuf, String> {
     let p = match path.trim().strip_prefix("~/") {
         Some(rest) => PathBuf::from(std::env::var_os("HOME").or(std::env::var_os("USERPROFILE")).ok_or("There is no home folder.")?).join(rest),
         None => PathBuf::from(path.trim()),
@@ -35,6 +35,14 @@ const SAMPLES: [(&str, &str); 14] = [
     ("xps.vms", include_str!("../../examples/data/xps.vms")),
     ("temperature.csv", include_str!("../../examples/data/temperature.csv")),
 ];
+
+/// All of a file, also of one that comes with VIcraft.
+pub fn bytes(path: &str) -> Result<Vec<u8>, String> {
+    if path.trim().starts_with("example:") {
+        return read(path).map(String::into_bytes);
+    }
+    fs::read(place(path)?).map_err(|e| format!("Could not read {path}: {e}"))
+}
 
 pub fn read(path: &str) -> Result<String, String> {
     if let Some(name) = path.trim().strip_prefix("example:") {

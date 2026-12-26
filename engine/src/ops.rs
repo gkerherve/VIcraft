@@ -22,8 +22,8 @@ pub enum Fun {
 }
 
 /// Blocks that are kept as tables from name to function.
-fn tables() -> [&'static [(&'static str, Rule)]; 3] {
-    [maths::ALL, crate::dsp::ALL, crate::clusters::ALL]
+fn tables() -> [&'static [(&'static str, Rule)]; 4] {
+    [maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE]
 }
 fn listed(kind: &str) -> Option<Fun> {
     tables().iter().enumerate().find_map(|(t, l)| Some(Fun::More(t as u16, l.iter().position(|b| b.0 == kind)? as u16)))
@@ -446,9 +446,9 @@ pub fn random() -> f64 {
 }
 
 /// Seconds from 1904, where LabVIEW's time begins, to 1970, where the computer's does.
-const SINCE_1904: f64 = 2_082_844_800.0;
+pub const SINCE_1904: f64 = 2_082_844_800.0;
 /// A date and time as text, on this computer's clock; the present one for 0.
-fn date_text(how: &str, at: f64) -> String {
+pub fn date_text(how: &str, at: f64) -> String {
     use chrono::{Local, TimeZone};
     use std::fmt::Write;
     let t = if at == 0.0 { Some(Local::now()) } else { Local.timestamp_micros(((at - SINCE_1904) * 1e6) as i64).single() };

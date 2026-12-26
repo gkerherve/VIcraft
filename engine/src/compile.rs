@@ -52,7 +52,12 @@ pub enum Dev {
     BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
     Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite, Command, Info,
     FileWrite, FileRead, FileRow, FileTable, FileVamas,
+    /// One of `files::ALL`, and one of `ASKS`.
+    File(u16), Ask(u16),
 }
+
+/// The questions a program can put to whoever sits before it.
+pub const ASKS: [&str; 6] = ["dlg_message", "dlg_choice", "dlg_three", "dlg_text", "dlg_values", "dlg_file"];
 
 #[derive(Debug)]
 pub struct Step {
@@ -556,7 +561,11 @@ impl Builder<'_> {
             ins.push(slot);
         }
         match crate::clusters::hidden(n, |port| self.g.type_at(&self.types.source, k, port)) {
-            Ok(Some(v)) => ins.push(b.slot(v, u32::MAX, None)),
+            Ok(Some(v)) => {
+                // "error in" stays last.
+                let end = ins.len() - s.inputs(n).last().is_some_and(|p| p.ty == "err") as usize;
+                ins.insert(end, b.slot(v, u32::MAX, None));
+            }
             Ok(None) => {}
             Err(e) => self.bad.push(at(n, e)),
         }
@@ -597,6 +606,12 @@ impl Builder<'_> {
     fn op(&mut self, n: &Node, k: usize) -> Op {
         if let Some(f) = ops::named(&n.kind) {
             return Op::Fun(f);
+        }
+        if let Some(f) = crate::files::place_of(&n.kind) {
+            return Op::Dev(Dev::File(f));
+        }
+        if let Some(q) = ASKS.iter().position(|q| *q == n.kind) {
+            return Op::Dev(Dev::Ask(q as u16));
         }
         let port = |done: &mut Compiled| {
             done.ports.push(crate::serial::Settings::of(n));

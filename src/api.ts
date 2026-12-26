@@ -1,6 +1,6 @@
 // The engine: in the desktop window through Tauri, in a browser through the
 // development bridge. Same requests, same answers.
-const inWindow = '__TAURI_INTERNALS__' in window
+export const inWindow = '__TAURI_INTERNALS__' in window
 
 export async function call<T = unknown>(op: string, args: object = {}): Promise<T> {
   if (inWindow) return (await import('@tauri-apps/api/core')).invoke<T>('engine', { op, args })

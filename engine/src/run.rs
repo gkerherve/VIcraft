@@ -8,9 +8,10 @@ use crate::panel::{Panel, lock};
 use crate::serial::Line;
 use crate::value::*;
 use serde::Serialize;
+use serde_json::{Value as Json, json};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -78,6 +79,9 @@ pub struct Run {
     at: Mutex<Option<u32>>,
     failure: Mutex<Option<Failure>>,
     devices: Mutex<Vec<DeviceSlot>>,
+    /// What the program asks, and the answer.
+    question: Mutex<Option<(Json, Option<Json>)>>,
+    asked: AtomicU64,
     start: Instant,
     /// How long it ran, once it is over, and the processor time it took.
     took: Mutex<Option<(f64, Option<f64>)>>,
@@ -101,6 +105,8 @@ const KEPT: usize = 2000;
 impl Run {
     pub fn start(program: Compiled, watch: u8) -> (Arc<Run>, JoinHandle<()>) {
         let run = Arc::new(Run {
+            question: Mutex::default(),
+            asked: AtomicU64::new(0),
             panel: Panel::new(&program.panel),
             slots: program.blocks.iter().map(|b| Mutex::new(b.slots.clone())).collect(),
             kept: program.loops.iter().map(|l| Mutex::new(l.shifts.iter().map(|s| s.blank.clone()).collect())).collect(),
@@ -699,7 +705,7 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas);
+        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_));
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
             s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
@@ -708,12 +714,64 @@ impl Run {
         Ok(())
     }
 
+    /// Puts a question to the Front Panel and waits for the answer. One at a time.
+    fn ask(&self, kind: &str, x: &[Value]) -> Result<Vec<Value>, String> {
+        let words = |from: usize| x[from..].iter().map(|v| json!(v.str())).collect::<Vec<_>>();
+        let what = ["open", "save", "folder"][x.get(1).map_or(0, |v| v.int()).clamp(0, 2) as usize];
+        let q = match kind {
+            "dlg_message" => json!({"buttons": words(1)}),
+            "dlg_choice" | "dlg_three" => json!({"buttons": words(1)}),
+            "dlg_text" => json!({"value": x[1].str()}),
+            "dlg_values" => json!({"value": x[1].to_json(), "type": x[2].str()}),
+            _ => json!({"what": what, "value": x[2].str(), "kinds": x[3].str()}),
+        };
+        let id = self.asked.fetch_add(1, Relaxed) + 1;
+        let mut q = Some(json!({"id": id, "kind": kind, "message": x[0].str(), "q": q}));
+        let said = loop {
+            if self.halt.load(Relaxed) {
+                lock(&self.question).take_if(|q| q.0["id"] == id);
+                return Err("The program was stopped.".into());
+            }
+            {
+                let mut now = lock(&self.question);
+                if now.is_none() && let Some(q) = q.take() {
+                    *now = Some((q, None));
+                }
+                if let Some((_, said)) = now.take_if(|q| q.0["id"] == id && q.1.is_some()) {
+                    break said.unwrap();
+                }
+            }
+            thread::sleep(Duration::from_millis(5));
+        };
+        let gone = said.is_null();
+        Ok(match kind {
+            "dlg_message" => vec![],
+            "dlg_choice" => vec![Value::Bool(said == 0)],
+            "dlg_three" => vec![Value::Int(said.as_i64().unwrap_or(2) as i32)],
+            "dlg_values" => vec![if gone { x[1].clone() } else { crate::clusters::from_json(&Type::parse(x[2].str()).ok_or("These values cannot be asked for.")?, &said, &x[1]) }, Value::Bool(gone)],
+            "dlg_text" => vec![Value::text(said.as_str().unwrap_or(x[1].str())), Value::Bool(gone)],
+            _ => vec![Value::text(said.as_str().unwrap_or("")), Value::Bool(gone)],
+        })
+    }
+    /// What the program asks at the moment.
+    pub fn question(&self) -> Option<Json> {
+        lock(&self.question).as_ref().filter(|q| q.1.is_none()).map(|q| q.0.clone())
+    }
+    /// null: the question was put away.
+    pub fn reply(&self, id: u64, value: Json) {
+        if let Some(q) = lock(&self.question).as_mut().filter(|q| q.0["id"] == id) {
+            q.1.get_or_insert(value);
+        }
+    }
+
     fn device(&self, d: Dev, x: &[Value]) -> Result<Vec<Value>, String> {
         match d {
             Dev::FileWrite => return file::write(x[0].str(), x[1].str(), x[2].flag()).map(|_| vec![]),
             Dev::FileRead => return Ok(vec![Value::text(file::read(x[0].str())?)]),
             Dev::FileRow => return file::row(x[0].str(), &x[1].floats(), x[2].str()).map(|_| vec![]),
             Dev::FileTable => return Ok(vec![file::table(x[0].str())?]),
+            Dev::File(k) => return crate::files::ALL[k as usize].1(x),
+            Dev::Ask(k) => return self.ask(ASKS[k as usize], x),
             Dev::FileVamas => return file::vamas(x[0].str(), x[1].int() == 0),
             _ => {}
         }
