@@ -21,6 +21,7 @@ export const themes: Theme[] = [
   { id: 'dark', name: 'Plain dark', dark: true, dot: '#2b3036' },
   { id: 'light3d', name: '3D light', deep: true, skin: 'solid', dot: 'linear-gradient(145deg, #fff, #9aa4ae)' },
   { id: 'dark3d', name: '3D dark', dark: true, deep: true, skin: 'solid', dot: 'linear-gradient(145deg, #6b757f, #111)' },
+  { id: 'night3d', name: '3D night', dark: true, deep: true, skin: 'solid', dot: 'linear-gradient(145deg, #5c86d6, #060b1c)', plot: { back: '#060b18', grid: '#1d2c50', text: '#9db4de', strong: '#e6eeff' } },
   { id: 'grey', name: 'Instrument grey', skin: 'modern', dot: '#b4b8bc' },
   { id: 'paper', name: 'Paper', dot: '#f3e8d0', plot: { back: '#fffaf0', grid: '#e8dcc4', text: '#6b5a41', strong: '#33291a' } },
   { id: 'glass', name: 'Glass', skin: 'pane', dot: 'linear-gradient(135deg, #9fd0ff, #f3b6e6)', plot: { back: '#ffffffb8', grid: '#5b6fa52e', text: '#4b5775', strong: '#1c2440' } },
