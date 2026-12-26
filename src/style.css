@@ -550,3 +550,7 @@ header button.bulb svg path:first-child { fill: #ffd21f; }
 .film path { fill: none; stroke: #ffb300; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; opacity: .8; }
 .film circle { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 4px #ffb300); }
 .film text { font: 700 12px system-ui, sans-serif; text-anchor: middle; fill: light-dark(#111, #fff); stroke: light-dark(#fff, #14161a); stroke-width: 4; paint-order: stroke; }
+/* Terminals of controls and indicators are filled with the colour of what they carry. */
+.node.panel-term { --fill: color-mix(in oklab, var(--tone) 36%, light-dark(#fff, #1d1f23)); color: color-mix(in oklab, var(--tone) 62%, light-dark(#000, #fff)); background: var(--fill); }
+.deep .node.panel-term:not(.wrong, .lit, .at) { background: linear-gradient(color-mix(in oklab, var(--fill) 72%, light-dark(#fff, #8d99a6)), var(--fill) 55%, color-mix(in oklab, var(--fill) 86%, #000)); }
+.t-mono .node.panel-term { background: #fff; color: #000; }
