@@ -204,6 +204,13 @@ pub fn beside(app: &AppHandle, owner: &str, x: f64, y: f64) {
     }
 }
 
+/// A Mac keeps the lower edge when a window's height changes; its title has to stay.
+fn grow_down(w: &WebviewWindow, high: f64) -> tauri::Result<()> {
+    let at = place(w);
+    w.set_size(LogicalSize::new(WIDTH, high))?;
+    at.map_or(Ok(()), |p| w.set_position(p))
+}
+
 /// As high as what it tells, and all of it on the screen: near the bottom it
 /// goes up for a long text and comes back after.
 fn help_fits(app: &AppHandle, w: &WebviewWindow, high: f64) -> tauri::Result<()> {
@@ -360,7 +367,7 @@ pub async fn palette(app: AppHandle, window: WebviewWindow, what: String, x: f64
             window.set_position(LogicalPosition::new(x, y))
         }
         // As high as what is in it.
-        "size" => if label == HELP { help_fits(&app, &window, y.clamp(40.0, 1000.0)) } else { window.set_size(LogicalSize::new(WIDTH, y.clamp(60.0, 1000.0))) }.map(|_| {
+        "size" => if label == HELP { help_fits(&app, &window, y.clamp(40.0, 1000.0)) } else { grow_down(&window, y.clamp(60.0, 1000.0)) }.map(|_| {
             now(&app, |n| n.of(&label).ready = true);
             sync(&app)
         }),
