@@ -352,6 +352,26 @@ fn example_runs_on_the_simulated_board() {
 }
 
 #[test]
+fn pause_holds_and_goes_on() {
+    let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();
+    let app = App::default();
+    let count = |s: &Value| s["charts"]["chart"][0]["count"].as_u64().unwrap_or(0);
+    app.call("run", json!({ "program": p })).unwrap();
+    wait(&app, |s| count(s) > 5);
+    app.call("pause", json!({"on": true})).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    let held = wait(&app, |s| s["paused"] == true && s["running"] == true);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(count(&wait(&app, |_| true)), count(&held));
+    app.call("pause", json!({"on": false})).unwrap();
+    wait(&app, |s| count(s) > count(&held) + 5);
+    // A paused program can be stopped too.
+    app.call("pause", json!({"on": true})).unwrap();
+    app.call("abort", json!({})).unwrap();
+    wait(&app, |s| s["running"] == false && s["paused"] == false);
+}
+
+#[test]
 fn abort_ends_a_long_wait() {
     let p = program(&[("m", "wait", "", json!({"milliseconds": 60000}))], &[]);
     let (run, t) = Run::start(compile(&serde_json::from_value(p).unwrap()).unwrap(), 0);

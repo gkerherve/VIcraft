@@ -35,7 +35,10 @@ interface State {
   /** Outputs ("node:port") whose values are shown. */
   probes: string[]
   running: boolean
+  paused: boolean
   showProblems: boolean
+  /** The properties are shown beside the diagram. */
+  properties: boolean
   message: string | null
   menu: Menu | null
   /** Picked from a toolbar, to be put down on the diagram. */
@@ -49,7 +52,7 @@ interface State {
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
   doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false,
-  probes: [], running: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  probes: [], running: false, paused: false, showProblems: false, properties: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state
@@ -68,7 +71,7 @@ function take(p: Partial<State>) {
 
 /** Changes the panel's window has sent, and those this one has taken in. */
 let sent = 0, taken = 0
-const shared = ['doc', 'selected', 'running', 'message'] as const
+const shared = ['doc', 'selected', 'running', 'paused', 'problems', 'message'] as const
 let news = new Set<(typeof shared)[number]>()
 /** Diagram: tells the panel's window, once for all that changes together. */
 function tell(p: Partial<State>) {
@@ -182,8 +185,18 @@ export async function run() {
   if (state.problems.length) return set({ showProblems: true })
   try {
     await call('run', { program: state.doc, watch: level() })
-    set({ running: true, showProblems: false, message: null })
+    set({ running: true, paused: false, showProblems: false, message: null })
     poll()
+  } catch (e) {
+    say(e)
+  }
+}
+export async function pause() {
+  if (!state.running) return
+  const on = !state.paused
+  try {
+    await call('pause', { on })
+    if (state.running) set({ paused: on })
   } catch (e) {
     say(e)
   }
@@ -225,10 +238,10 @@ async function poll() {
     if (l) setLive(l)
     if (l?.running) return next(poll)
     if (role === 'panel') return // the diagram's window says when it is over
-    set({ running: false, message: l?.failure?.message ?? state.message, selected: l?.failure?.node ? new Set([l.failure.node]) : state.selected })
+    set({ running: false, paused: false, message: l?.failure?.message ?? state.message, selected: l?.failure?.node ? new Set([l.failure.node]) : state.selected })
   } catch (e) {
     if (role === 'panel') return
-    set({ running: false })
+    set({ running: false, paused: false })
     say(e)
   }
 }

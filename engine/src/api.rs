@@ -37,6 +37,12 @@ impl App {
                 end(&mut self.current.lock().unwrap());
                 Ok(Value::Null)
             }
+            "pause" => {
+                if let Some((run, _)) = self.current.lock().unwrap().as_ref() {
+                    run.pause(args["on"] == true);
+                }
+                Ok(Value::Null)
+            }
             "watch" => {
                 if let Some((run, _)) = self.current.lock().unwrap().as_ref() {
                     run.watch.store(args["level"].as_u64().unwrap_or(0) as u8, Relaxed);
@@ -108,7 +114,7 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         .collect();
     let loops: Map<String, Value> =
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
-    let mut all = json!({ "running": running, "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
+    let mut all = json!({ "running": running, "paused": r.paused(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
     if r.watch.load(Relaxed) > 0 && args["watch"] != false {
         let (seen, lit) = r.watched();
         all["wires"] = seen.iter().map(|(k, v)| (k.clone(), v.to_json())).collect::<Map<_, _>>().into();

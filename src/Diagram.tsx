@@ -148,7 +148,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const box = { left: n.x, top: n.y, width: w, height: h }
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
-    openMenu(e, [...nodeMenu(n), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), { text: 'Properties', do: () => set({ properties: true }) }, null, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
@@ -203,7 +203,7 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
         { text: 'Add frame', do: () => edit((d) => E.addFrame(d, n.id)) },
         { text: 'Delete this frame', off: frames(n).length < 2, do: () => edit((d) => E.removeFrame(d, n.id, n.show ?? 0)) },
       ]),
-      null, { text: 'Delete with contents', do: () => edit((d) => E.remove(d, new Set([n.id]))) },
+      null, { text: 'Properties', do: () => set({ properties: true, selected: new Set([n.id]) }) }, { text: 'Delete with contents', do: () => edit((d) => E.remove(d, new Set([n.id]))) },
     ])
   }
   const edge = (style: React.CSSProperties, k: string) => <div key={k} className="edge" style={style} onPointerDown={(e) => grab(e, n.id)} onContextMenu={menu} />

@@ -38,6 +38,8 @@ pub struct Run {
     /// What shift registers that nobody initialises held last.
     kept: Vec<Mutex<Vec<Value>>>,
     halt: AtomicBool,
+    /// Paused: loops, waits and frames stand still until this is false.
+    hold: AtomicBool,
     over: AtomicBool,
     failure: Mutex<Option<Failure>>,
     devices: Mutex<Vec<DeviceSlot>>,
@@ -57,6 +59,7 @@ impl Run {
             kept: program.loops.iter().map(|l| Mutex::new(l.shifts.iter().map(|s| s.blank.clone()).collect())).collect(),
             program,
             halt: AtomicBool::new(false),
+            hold: AtomicBool::new(false),
             over: AtomicBool::new(false),
             failure: Mutex::new(None),
             devices: Mutex::new(vec![]),
@@ -79,6 +82,20 @@ impl Run {
 
     pub fn abort(&self) {
         self.halt.store(true, Relaxed)
+    }
+    pub fn pause(&self, on: bool) {
+        self.hold.store(on, Relaxed)
+    }
+    pub fn paused(&self) -> bool {
+        self.hold.load(Relaxed) && self.running()
+    }
+    /// Asked wherever a program can stand still or end.
+    #[inline]
+    fn may_go(&self) -> Result<(), Halt> {
+        while self.hold.load(Relaxed) && !self.halt.load(Relaxed) {
+            thread::sleep(Duration::from_millis(5));
+        }
+        if self.halt.load(Relaxed) { Err(Halt) } else { Ok(()) }
     }
     pub fn running(&self) -> bool {
         !self.over.load(Relaxed)
@@ -228,9 +245,7 @@ impl Run {
         let mut held: Vec<Value> = Vec::with_capacity(l.shifts.len());
         let mut i = 0u64;
         while !l.counted || i < count {
-            if self.halt.load(Relaxed) {
-                return Err(Halt);
-            }
+            self.may_go()?;
             t[l.i as usize] = Value::Int(i as i32);
             for e in l.enter.iter().filter(|e| e.index) {
                 t[e.to as usize] = s[e.from as usize].item(i as usize).unwrap_or_else(|| e.blank.clone());
@@ -285,7 +300,10 @@ impl Run {
             for (slot, first, blank) in &c.carry {
                 s[*slot as usize] = first.map_or_else(|| blank.clone(), |f| s[f as usize].clone());
             }
-            return c.frames.iter().try_for_each(|f| self.frame(f, s));
+            return c.frames.iter().try_for_each(|f| {
+                self.may_go()?;
+                self.frame(f, s)
+            });
         }
         let v = &s[c.pick as usize];
         let hit = |m: &Match| match (m, v) {
@@ -301,9 +319,7 @@ impl Run {
 
     fn sleep(&self, until: Instant) -> Result<(), Halt> {
         loop {
-            if self.halt.load(Relaxed) {
-                return Err(Halt);
-            }
+            self.may_go()?;
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Ok(());

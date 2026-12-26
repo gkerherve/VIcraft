@@ -1,6 +1,7 @@
 // The two windows, Front Panel and Block Diagram, and how they talk. The
 // diagram's window owns the program; the panel's shows it and sends changes.
 import type { Doc } from './model'
+import type { Problem } from './store'
 
 export const role: 'panel' | 'diagram' = new URLSearchParams(location.search).has('panel') ? 'panel' : 'diagram'
 export const inApp = '__TAURI_INTERNALS__' in window
@@ -8,7 +9,7 @@ export const inApp = '__TAURI_INTERNALS__' in window
 export type Message =
   | { t: 'hello' }
   /** `ack`: the last change of the panel's that this state includes. */
-  | { t: 'state'; ack: number; doc?: Doc; selected?: string[]; running?: boolean; message?: string | null }
+  | { t: 'state'; ack: number; doc?: Doc; selected?: string[]; running?: boolean; paused?: boolean; problems?: Problem[]; message?: string | null }
   | { t: 'doc'; n: number; doc: Doc; join: string }
   | { t: 'value'; n: number; id: string; value: number | boolean | string }
   | { t: 'select'; ids: string[] }

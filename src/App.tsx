@@ -4,8 +4,10 @@ import * as E from './edit'
 import { inApp, onMenu, role, send, title, windows } from './link'
 import { hasFrames, spec } from './model'
 import { PanelView } from './Panel'
+import { Icon } from './icons'
+import { RunBar, Tip } from './RunBar'
 import { LeftBar, RightBar } from './Toolbars'
-import { abort, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
+import { abort, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
@@ -13,24 +15,23 @@ const examples = Object.entries(import.meta.glob('../examples/*.klab', { eager: 
   .map(([, text]) => ({ name: E.read(text).name, text })).sort((a, b) => a.name.localeCompare(b.name))
 
 function Toolbar() {
-  const running = use((s) => s.running), broken = use((s) => s.problems.length), highlight = use((s) => s.highlight)
+  const highlight = use((s) => s.highlight)
   const name = use((s) => s.doc.name), changed = use(dirty), past = use((s) => s.past.length), future = use((s) => s.future.length)
   return (
     <header>
-      <button className={`run ${broken ? 'broken' : ''}`} disabled={running} onClick={run} title={broken ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}. Click to see.` : 'Run (Ctrl+R)'}>{broken ? '⇏' : '➔'}</button>
-      <button className="abort" disabled={!running} onClick={abort} title="Abort execution (Ctrl+.)">⬣</button>
-      <button className={highlight ? 'on' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} title="Highlight execution: run slowly and show the values on the wires">💡</button>
+      <RunBar act={act} />
+      <button className={highlight ? 'on' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} data-tip="Highlight execution|Runs slowly and shows the values on the wires." aria-label="Highlight execution"><Icon name="light" /></button>
       <hr />
-      <button onClick={undo} disabled={!past} title="Undo (Ctrl+Z)">↶</button>
-      <button onClick={redo} disabled={!future} title="Redo (Ctrl+Shift+Z)">↷</button>
+      <button onClick={undo} disabled={!past} data-tip="Undo|Ctrl+Z" aria-label="Undo"><Icon name="undo" /></button>
+      <button onClick={redo} disabled={!future} data-tip="Redo|Ctrl+Shift+Z" aria-label="Redo"><Icon name="redo" /></button>
       <hr />
-      <button className="wide" onClick={newProgram}>New</button>
-      <button className="wide" onClick={() => open()} title="Open (Ctrl+O)">Open</button>
-      <button className="wide" onClick={() => save()} title="Save (Ctrl+S)">Save</button>
+      <button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
+      <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button>
+      <button onClick={() => save()} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
       <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}</select>
       <span className="name">{name}{changed ? ' *' : ''}</span>
-      <button className="wide" onClick={() => windows('switch')} title="Show the Front Panel (Ctrl+E)">Front Panel</button>
-      <button className="wide" onClick={() => windows('tile')} title="Both windows side by side (Ctrl+T)">Tile</button>
+      <button onClick={() => windows('switch')} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
+      <button onClick={() => windows('tile')} data-tip="Both windows side by side|Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
   )
 }
@@ -45,7 +46,7 @@ function Problems() {
       <h4>This program cannot run yet</h4>
       <ul>{list.map((p, k) => {
         const n = nodes.find((q) => q.id === p.node)
-        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? ''])}) }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
+        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? ''])}); if (role === 'panel') windows('switch') }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
       })}</ul>
       <button onClick={() => set({ showProblems: false })}>Close</button>
     </div>
@@ -96,7 +97,7 @@ const acts: Record<string, () => void> = {
   undo, redo, duplicate: copySelected, delete: deleteSelected,
   'select-all': () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }),
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
-  run, abort, highlight: () => setHighlight(!get().highlight),
+  run, pause, abort, highlight: () => setHighlight(!get().highlight),
   switch: () => windows('switch'), tile: () => windows('tile'),
 }
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
@@ -106,10 +107,11 @@ function act(name: string) {
   if (name === last.name && performance.now() - last.at < 90) return
   last = { name, at: performance.now() }
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
+  if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
   if (role === 'panel' && !['switch', 'tile'].includes(name)) return void send({ t: 'do', name })
   acts[name]?.()
 }
-const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', d: 'duplicate', e: 'switch', t: 'tile', b: 'broken', a: 'select-all' }
+const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', d: 'duplicate', e: 'switch', t: 'tile', b: 'broken', a: 'select-all' }
 
 function keys(e: KeyboardEvent) {
   const k = e.key.toLowerCase()
@@ -142,7 +144,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><PanelView /><Problems /><MenuView /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /></header><PanelView /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
@@ -154,6 +156,7 @@ export function App() {
       <Probes />
       <Problems />
       <MenuView />
+      <Tip />
     </>
   )
 }

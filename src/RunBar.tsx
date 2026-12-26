@@ -1,0 +1,61 @@
+// Start, pause and stop, the same in both windows, and the help that shows
+// when the pointer rests on a button.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Icon } from './icons'
+import { use } from './store'
+
+export function RunBar({ act }: { act: (name: string) => void }) {
+  const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
+  const start = broken && !running ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}|Click to see what is wrong.` : paused ? 'Go on|Goes on from where it was paused.' : 'Start|Runs the program. Ctrl+R'
+  return (
+    <>
+      <button className={`run ${broken && !running ? 'broken' : ''} ${running && !paused ? 'on' : ''}`} disabled={running && !paused} onClick={() => act(paused ? 'pause' : 'run')} data-tip={start} aria-label={start.split('|')[0]}><Icon name={broken && !running ? 'broken' : 'run'} /></button>
+      <button className={`pause ${paused ? 'on' : ''}`} aria-pressed={paused} disabled={!running} onClick={() => act('pause')} data-tip="Pause|Holds the program where it is. Outputs stay as they are. Click again to go on." aria-label="Pause"><Icon name="pause" /></button>
+      <button className="abort" disabled={!running} onClick={() => act('abort')} data-tip="Stop|Ends the program at once. Ctrl+." aria-label="Stop"><Icon name="stop" /></button>
+      <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status">{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
+    </>
+  )
+}
+
+/** Shows the `data-tip` ("name|help") of what the pointer is on. */
+export function Tip() {
+  const [tip, setTip] = useState<{ text: string; r: DOMRect } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let timer = 0
+    let on: Element | null = null
+    const over = (e: Event) => {
+      const el = (e.target as Element).closest?.('[data-tip]') ?? null
+      if (el === on) return
+      on = el
+      clearTimeout(timer)
+      setTip(null)
+      if (el) timer = window.setTimeout(() => el.isConnected && setTip({ text: el.getAttribute('data-tip')!, r: el.getBoundingClientRect() }), 200)
+    }
+    const off = () => { on = null; clearTimeout(timer); setTip(null) }
+    document.addEventListener('pointerover', over)
+    document.addEventListener('focusin', over)
+    document.addEventListener('pointerdown', off)
+    document.documentElement.addEventListener('pointerleave', off)
+    return () => {
+      off()
+      document.removeEventListener('pointerover', over)
+      document.removeEventListener('focusin', over)
+      document.removeEventListener('pointerdown', off)
+      document.documentElement.removeEventListener('pointerleave', off)
+    }
+  }, [])
+  // Below a button of the top bar, beside one of the side bars; kept inside.
+  useLayoutEffect(() => {
+    const b = box.current
+    if (!b || !tip) return
+    const { r } = tip, w = b.offsetWidth, h = b.offsetHeight
+    const top = r.top < 40
+    const x = top ? r.left : r.right + 8 + w < innerWidth ? r.right + 8 : r.left - 8 - w
+    b.style.left = `${Math.max(4, Math.min(innerWidth - w - 4, x))}px`
+    b.style.top = `${Math.max(4, Math.min(innerHeight - h - 4, top ? r.bottom + 6 : r.top))}px`
+  }, [tip])
+  if (!tip) return null
+  const [name, ...help] = tip.text.split('|')
+  return <div className="tip" role="tooltip" ref={box}><b>{name}</b>{help.map((h, k) => <p key={k}>{h}</p>)}</div>
+}
