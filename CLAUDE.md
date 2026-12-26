@@ -25,6 +25,7 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - `src/link.ts`: the two windows. The diagram's owns the program; the panel's (`index.html?panel`) shows it and sends its changes.
 - `src/`: `store` (state, undo, running), `edit` (changes to a program), `model` (geometry, colours), `Diagram`, `Panel`, `Plot`, `Toolbars`, `Inspector`.
 
+- Sub-VIs: a `subvi` node names a program in the file's `subs`; its controls and indicators are its terminals (`wire_in`/`wire_out` for what no control can hold). `engine/src/expand.rs` turns each into a one-frame Sequence before checking, with ids `<node>/<id>`; `outside_view` puts messages and types back on the node. In the editor `src/subvi.ts`; `store.around` holds the programs around the one shown. A file taken in is copied, not linked.
 - A Sequence is a Case that runs all its frames; its registers (the same tunnels as a loop's shift registers) carry values from frame to frame.
 
 ## Rules

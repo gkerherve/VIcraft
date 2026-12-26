@@ -1,9 +1,10 @@
-import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
+import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
 import { add } from './edit'
 import { Icon } from './icons'
 import { Inspector } from './Inspector'
 import { type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
-import { edit, get, set, use } from './store'
+import { createSub, edit, get, insertSub, set, use } from './store'
+import { used } from './subvi'
 
 /** Things to put on the diagram. A numeric control has many faces. */
 export interface Entry { kind: string; title: string; group: string; symbol: string; props?: Props; panel: boolean; colour?: string }
@@ -22,7 +23,7 @@ function tint(s: Spec) {
   const t = (s.out[0]?.type ?? s.in[0]?.type ?? '').replace(/[[\]]/g, '')
   return colours[t === 'rep' || t === 'N' || t === 'D' || t === 'plot' || t === 'curve' || t === 'xy' ? 'dbl' : t === 'L' || t === 'B' ? 'bool' : t] ?? '#4a5160'
 }
-export const entries: Entry[] = catalogue.flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol })) : [entry(s)]))
+export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol })) : [entry(s)]))
   .concat([{ kind: 'num_const', title: 'Integer constant', group: 'Numeric', symbol: '12', props: { rep: 'i32' }, panel: false, colour: colours.i32 }])
 
 
@@ -43,6 +44,7 @@ function pick(e: Entry) {
 
 const extra: Record<string, string> = {
   while: 'Repeats what is inside until its stop terminal gets True.', for: 'Repeats what is inside N times.', case: 'Runs one of its frames, chosen by the value at “?”.', sequence: 'Runs its frames one after the other.',
+  wire_in: 'In a sub-VI: an input for arrays, connections and errors. Controls are inputs too.', wire_out: 'In a sub-VI: an output of any type. Indicators are outputs too.', subvi: 'A block with a program of its own. Double-click it on the diagram to open it.',
 }
 /** What a tool is for: its name, then its inputs and outputs. */
 function help(e: Entry) {
@@ -78,7 +80,7 @@ type Group = [name: string, sign: string, colour?: string]
 const left: Group[] = [
   ['Structures', '↻'], ['Numeric', '1+2', colours.dbl], ['Mathematics', 'ƒ(x)', colours.dbl], ['Boolean', '&|', colours.bool],
   ['Comparison', '≥', colours.bool], ['Array', '[ ]', colours.dbl], ['Cluster', '⊞', '#8a5a2b'], ['String', 'abc', colours.str],
-  ['Timing', '⏱', colours.i32], ['Signal Processing', '∿', colours.dbl],
+  ['Timing', '⏱', colours.i32], ['Signal Processing', '∿', colours.dbl], ['Sub-VIs', '▣', '#4a5160'],
 ]
 const right: Group[] = [
   ['Numeric controls', '◴', colours.dbl], ['Boolean controls', '◉', colours.bool], ['String controls', 'abc', colours.str], ['Array controls', '[ ]', colours.dbl], ['Graph controls', '∿', colours.dbl],
@@ -119,6 +121,29 @@ function useDrawer() {
   return [open, setOpen] as const
 }
 
+const subEntry = (key: string, name: string): Entry => ({ kind: 'subvi', title: name, group: 'Sub-VIs', symbol: name.slice(0, 4), props: { sub: key }, panel: false, colour: '#4a5160' })
+/** The program's own blocks, and the ways to make more. */
+function SubVIs({ close }: { close: () => void }) {
+  const doc = use((s) => s.doc), around = use((s) => s.around), some = use((s) => s.selected.size > 0)
+  const list = useMemo(() => {
+    const open = around.map((l) => l.key)
+    // Not those that would end up inside themselves.
+    return Object.entries(doc.subs ?? {}).filter(([k, p]) => !open.some((o) => o === k || used(doc, p.nodes).has(o))).map(([k, p]) => subEntry(k, p.name))
+  }, [doc.subs, around])
+  const file = async () => {
+    const key = await insertSub()
+    if (key) set({ wiring: null, drawing: null, placing: subEntry(key, get().doc.subs![key].name) })
+  }
+  return (
+    <aside className="drawer items" aria-label="Sub-VIs">
+      <button className="item" disabled={!some} onClick={() => { close(); createSub() }} aria-label="Create from the selection" data-tip="Create from the selection|Turns the selected blocks into one block."><i>▣+</i></button>
+      <button className="item" onClick={file} aria-label="From a file" data-tip="From a file|Puts a saved program in as a block. It is copied into this program."><i><Icon name="open" /></i></button>
+      {of('Sub-VIs').map((e) => <Item key={e.title} e={e} />)}
+      {list.map((e) => <Item key={e.props!.sub} e={e} />)}
+    </aside>
+  )
+}
+
 export function LeftBar() {
   const [open, setOpen] = useDrawer()
   const [q, setQ] = useState('')
@@ -140,7 +165,7 @@ export function LeftBar() {
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setOpen(null); if (e.key === 'Enter' && found[0]) { pick(found[0]); box.current?.blur() } }} />
           <div className="list">{found.map((e) => <Item key={e.title} e={e} named />)}</div>
         </aside>
-      ) : open && <aside className="drawer items" aria-label={open}>{of(open).map((e) => <Item key={e.title} e={e} />)}</aside>}
+      ) : open === 'Sub-VIs' ? <SubVIs close={() => setOpen(null)} /> : open && <aside className="drawer items" aria-label={open}>{of(open).map((e) => <Item key={e.title} e={e} />)}</aside>}
     </div>
   )
 }

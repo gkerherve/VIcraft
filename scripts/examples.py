@@ -3,7 +3,7 @@ import json, os
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples")
 
 class P:
-    def __init__(s, name, file): s.name, s.file, s.N, s.W = name, file, [], []
+    def __init__(s, name, file): s.name, s.file, s.N, s.W, s.subs = name, file, [], [], {}
     def n(s, id, kind, x, y, parent=None, label="", props=None, inputs=None, panel=None, tunnels=None, frame=0, **k):
         d = dict(id=id, kind=kind, x=x, y=y, parent=parent, frame=frame, label=label, props=props or {}, inputs=inputs or {}, **k)
         if panel: d["panel"] = dict(zip("xywh", panel))
@@ -15,7 +15,8 @@ class P:
             (f, fp), (t, tp) = a.strip().split(".", 1), b.strip().split(".", 1)
             s.W.append({"id": f"w{len(s.W)+1}", "parent": parent, "frame": frame, "from": dict(node=f, port=fp), "to": dict(node=t, port=tp)})
     def stop(s, loop, x, y, panel): s.n("stop", "bool_control", x, y, loop, "Stop", dict(style="stop", action="latch", value=False), panel=panel); s.w(loop, f"stop.value>{loop}.stop")
-    def save(s): json.dump(dict(format="klab", version=1, name=s.name, nodes=s.N, wires=s.W), open(os.path.join(HERE, s.file + ".klab"), "w"), indent=1, ensure_ascii=False)
+    def part(s): return dict(name=s.name, nodes=s.N, wires=s.W)
+    def save(s): json.dump(dict(format="klab", version=1, **s.part(), **(dict(subs=s.subs) if s.subs else {})), open(os.path.join(HERE, s.file + ".klab"), "w"), indent=1, ensure_ascii=False)
 
 num = lambda style="numeric", lo=0, hi=10, value=0, rep="dbl": dict(style=style, rep=rep, value=value, min=lo, max=hi)
 i32 = lambda v: dict(value=v, rep="i32")
@@ -184,3 +185,21 @@ for f, (on, ms) in enumerate(((True, 500), (False, 500))):
 p.n("txt", "str_const", 330, 240, "s", props=dict(value="The LED on pin 13 went on and off."), frame=2); p.w("s", "txt.value>s.m:a", frame=2)
 p.n("cl", "arduino_close", 640, 130); p.n("msg", "str_indicator", 640, 240, label="Report", panel=(20, 20, 300, 70))
 p.w(None, "o.board>s.b:init", "o.error out>s.e:init", "s.b:out>cl.board", "s.e:out>cl.error in", "s.m:b>msg.value"); p.save()
+
+# A block of one's own, used three times.
+t = P("Volts to °C", "")
+t.n("volts", "num_control", 40, 60, label="Volts", props=num(), panel=(20, 20, 130, 64)); t.n("off", "num_control", 40, 130, label="Offset (V)", props=num(value=0.5), panel=(20, 100, 130, 64)); t.n("per", "num_control", 40, 200, label="V per °C", props=num(value=0.05), panel=(20, 180, 130, 64))
+t.n("sub", "sub", 160, 80); t.n("div", "div", 260, 110); t.n("c", "num_indicator", 370, 114, label="°C", props=num(), panel=(190, 20, 130, 64))
+t.w(None, "volts.value>sub.x", "off.value>sub.y", "sub.x−y>div.x", "per.value>div.y", "div.x÷y>c.value")
+m = P("Mean and spread", "")
+m.n("in", "wire_in", 40, 80, label="Readings", props=dict(type="[dbl]")); m.n("st", "sig_stats", 160, 70)
+m.n("mean", "num_indicator", 290, 60, label="Mean", props=num(), panel=(20, 20, 130, 64)); m.n("sd", "num_indicator", 290, 120, label="Spread", props=num(), panel=(20, 100, 130, 64))
+m.w(None, "in.value>st.X", "st.mean>mean.value", "st.std dev>sd.value")
+p = P("Basics: sub-VIs, blocks of your own", "sub-vis")
+p.subs = dict(temp=t.part(), mean=m.part())
+for k, (v, name) in enumerate(((1.5, "Sensor A (V)"), (1.7, "Sensor B (V)"), (2.1, "Sensor C (V)"))):
+    p.n(f"v{k}", "num_control", 40, 60 + 90 * k, label=name, props=num("slider", 0, 5, v), panel=(20, 20 + 90 * k, 190, 80)); p.n(f"t{k}", "subvi", 190, 45 + 90 * k, props=dict(sub="temp"))
+    p.n(f"o{k}", "num_indicator", 470, 60 + 90 * k, label=f"{name[:8]} (°C)", props=num(), panel=(240, 20 + 90 * k, 150, 64)); p.w(None, f"v{k}.value>t{k}.volts", f"t{k}.c>o{k}.value", f"t{k}.c>a.element {k}")
+p.n("a", "array_build", 330, 320, props=dict(n=3)); p.n("s", "subvi", 430, 320, props=dict(sub="mean"))
+p.n("m", "num_indicator", 620, 315, label="Mean (°C)", props=num(), panel=(420, 20, 150, 64)); p.n("d", "num_indicator", 620, 365, label="Spread (°C)", props=num(), panel=(420, 110, 150, 64))
+p.w(None, "a.array>s.in", "s.mean>m.value", "s.sd>d.value"); p.save()

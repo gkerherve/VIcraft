@@ -1,6 +1,7 @@
 //! From graph to steps. Each diagram (the top one, the inside of a loop,
 //! each frame of a case) becomes a `Block` with numbered slots for the values
 //! on its wires. Its steps are put in an order that respects the wires.
+use crate::expand;
 use crate::model::*;
 use crate::ops::{self, Fun};
 use crate::panel::PanelSpec;
@@ -148,6 +149,8 @@ pub struct Compiled {
     pub labels: Vec<String>,
     pub ports: Vec<crate::serial::Settings>,
     pub panel: PanelSpec,
+    /// Nodes that are in a sub-VI, and its name.
+    pub inside: HashMap<String, String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -177,10 +180,44 @@ pub fn compile(p: &Program) -> Result<Compiled, Vec<Problem>> {
 pub fn check(p: &Program) -> (Option<Compiled>, Report) {
     let mut bad = vec![];
     let mut report = Report::default();
-    let done = build(p, &mut bad, &mut report);
+    let whole = p.nodes.iter().any(|n| n.kind == "subvi").then(|| expand::expand(p, &mut bad));
+    let mut done = build(whole.as_ref().unwrap_or(p), &mut bad, &mut report);
+    if let Some(whole) = whole {
+        outside_view(p, &whole, &mut bad, &mut report, done.as_mut());
+    }
     let done = if bad.is_empty() { done } else { None };
     report.problems = bad;
     (done, report)
+}
+
+/// Says everything about what is in a sub-VI of the sub-VI itself.
+fn outside_view(p: &Program, whole: &Program, bad: &mut [Problem], report: &mut Report, done: Option<&mut Compiled>) {
+    let subs: HashMap<&str, &str> = p.nodes.iter().filter(|n| n.kind == "subvi").map(|n| (n.id.as_str(), p.subs.get(n.text("sub")).map_or("", |s| s.name.as_str()))).collect();
+    // "node:port" of a sub-VI: its tunnels are its ports.
+    let port = |k: &str| {
+        let (node, port) = k.split_once(':')?;
+        if node.contains('/') {
+            return None;
+        }
+        Some(if subs.contains_key(node) { format!("{node}:{}", port.rsplit_once(':').map_or(port, |p| p.0)) } else { k.to_string() })
+    };
+    for b in bad.iter_mut() {
+        let Some(id) = b.node.as_ref().or(b.wire.as_ref()).filter(|id| id.contains('/')).cloned() else { continue };
+        let node = expand::seen_as(&id).to_string();
+        // Named after the control or the like, where that says more.
+        b.message = format!("In “{}”: {}", subs.get(node.as_str()).unwrap_or(&""), b.message);
+        *b = Problem { node: Some(node), wire: None, message: std::mem::take(&mut b.message) };
+    }
+    report.types = std::mem::take(&mut report.types).into_iter().filter_map(|(k, t)| Some((port(&k)?, t))).collect();
+    report.coerced = report.coerced.iter().filter_map(|k| port(k)).collect();
+    if let Some(done) = done {
+        for l in &mut done.labels {
+            *l = port(l).unwrap_or_default();
+        }
+        done.inside = whole.nodes.iter().filter(|n| n.id.contains('/')).filter_map(|n| {
+            Some((n.id.clone(), subs.get(expand::seen_as(&n.id))?.to_string()))
+        }).collect();
+    }
 }
 
 fn at(n: &Node, message: impl Into<String>) -> Problem {
@@ -397,7 +434,7 @@ impl Builder<'_> {
         let mut place = HashMap::new();
         for &k in &members {
             let n = &nodes[k];
-            let constant = n.kind.ends_with("_const");
+            let constant = n.kind.ends_with("_const") || n.kind == "wire_in";
             if !constant {
                 place.insert(k, b.steps.len());
                 b.steps.push(Step { op: Op::Tick, ins: [].into(), out: [].into(), blank: [].into(), node: k as u32, caught: false, heavy: false });
@@ -439,7 +476,7 @@ impl Builder<'_> {
                     b.slot(Value::from_json(&t, n.inputs.get(&port.name).unwrap_or(v)), u32::MAX, None)
                 }
                 // An indicator that nothing writes to is not a mistake.
-                (None, None) if n.kind.ends_with("_indicator") || matches!(n.kind.as_str(), "chart" | "graph" | "xy_graph") => {
+                (None, None) if expand::is_output(&n.kind) => {
                     self.show(n, k);
                     return Step { op: Op::ToDbl, ins: [b.slot(Value::Empty, u32::MAX, None)].into(), out: [b.slot(Value::Empty, u32::MAX, None)].into(), blank: [].into(), node: k as u32, caught: false, heavy: false };
                 }

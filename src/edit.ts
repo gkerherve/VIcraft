@@ -1,5 +1,6 @@
 // Changes to a program. Each takes a program and gives a new one.
-import { type Diagram, type Doc, type End, type Node, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms } from './model'
+import { portsOf, pruned, refresh } from './subvi'
+import { type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -200,13 +201,14 @@ export function settle(doc: Doc, ids: Set<string>): Doc {
 export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<Node> = {}): [Doc, Node] {
   const s = spec(kind)
   const n: Node = { id: newId('n'), kind, x: Math.round(x), y: Math.round(y), label: '', frame: 0, parent: null, inputs: {}, ...more, props: { ...structuredClone(s.props ?? {}), ...more.props } }
+  if (kind === 'subvi' && doc.subs?.[n.props.sub]) n.ports = portsOf(doc.subs[n.props.sub])
   Object.assign(n, placeAt(doc, n.x + size(n).w / 2, n.y + size(n).h / 2))
-  if (s.panel && !n.label) n.label = freshLabel(doc, n)
+  if ((s.panel || s.group === 'Sub-VIs') && !n.label) n.label = freshLabel(doc, n)
   if (s.panel && !n.panel) n.panel = panelSpot(doc, n)
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
 function freshLabel(d: Doc, n: Node) {
-  const base = ({ num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: 'XY Graph' } as Props)[n.kind]
+  const base = ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: 'XY Graph' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
   if (!used.has(base)) return base
   let k = 2
@@ -376,11 +378,13 @@ export const cleanWire = (d: Doc, id: string): Doc => ({ ...d, wires: d.wires.ma
 export const hasLoop = (d: Doc, at: Diagram) => path(d, at).some((q) => isLoop(find(d, q.parent)!))
 
 export function write(d: Doc): string {
-  return JSON.stringify({ format: 'klab', version: 1, ...d }, null, 1)
+  return JSON.stringify({ format: 'klab', version: 1, ...pruned(d) }, null, 1)
 }
 export function read(text: string): Doc {
   const v = JSON.parse(text)
   if (v?.format !== 'klab' || !Array.isArray(v.nodes) || !Array.isArray(v.wires)) throw new Error('This is not a kLab program.')
   if (v.version > 1) throw new Error('This program was made by a newer kLab.')
-  return { name: v.name ?? 'Untitled', wires: v.wires, nodes: v.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) }
+  const part = (p: any): Part => ({ name: p.name ?? 'Untitled', wires: p.wires, nodes: p.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) })
+  if (!v.subs) return part(v)
+  return refresh({ ...part(v), subs: Object.fromEntries(Object.entries(v.subs).map(([k, p]) => [k, part(p)])) })
 }

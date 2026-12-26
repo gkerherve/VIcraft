@@ -436,3 +436,69 @@ fn driver_talks_to_the_real_firmware() {
     child.wait().unwrap();
     assert!(a.analog_read(0).is_err());
 }
+
+/// A program with sub-VIs; each as (id, name, nodes, wires).
+fn with_subs(mut main: Value, subs: &[(&str, &str, Value)]) -> Value {
+    main["subs"] = subs.iter().map(|(id, name, p)| (id.to_string(), json!({"name": name, "nodes": p["nodes"], "wires": p["wires"]}))).collect::<serde_json::Map<_, _>>().into();
+    main
+}
+
+#[test]
+fn sub_vis() {
+    // (a + b) · 2, with b left unwired (10); used twice, once in another.
+    let twice = program(&[("a", "num_control", "", n(1.0)), ("b", "num_control", "", n(10.0)), ("two", "num_const", "", n(2.0)), ("add", "add", "", none()), ("mul", "mul", "", none()), ("r", "num_indicator", "", none()), ("spare", "chart", "", none())],
+        &["a.value>add.x", "b.value>add.y", "add.x+y>mul.x", "two.value>mul.y", "mul.x×y>r.value", "add.x+y>spare.value"]);
+    let outer = program(&[("q", "num_control", "", n(0.0)), ("s", "subvi", "", json!({"sub": "twice"})), ("inc", "inc", "", none()), ("o", "num_indicator", "", none())], &["q.value>s.a", "s.r>inc.x", "inc.x+1>o.value"]);
+    let main = |wires: &[&str]| with_subs(program(&[("x", "num_const", "", i(5)), ("s", "subvi", "", json!({"sub": "twice"})), ("t", "subvi", "", json!({"sub": "outer"})), ("v", "num_indicator", "", none()), ("w", "num_indicator", "", none())], wires),
+        &[("twice", "Twice", twice.clone()), ("outer", "Outer", outer.clone())]);
+    let p = main(&["x.value>s.a", "s.r>v.value", "s.r>t.q", "t.o>w.value"]);
+    let app = App::default();
+    let r = app.call("check", json!({ "program": p })).unwrap();
+    assert_eq!(r["problems"], json!([]));
+    assert_eq!(r["types"]["s:r"], "dbl");
+    assert!(r["types"].as_object().unwrap().keys().all(|k| !k.contains('/')));
+    let s = finish(p);
+    assert_eq!(s["values"], json!({"v": 30.0, "w": 81.0}));
+    assert_eq!(problems(main(&["s.r>v.value", "x.value>t.gone"])), ["This wire has a loose end."]);
+
+    // Controls used inside a loop and a case, and indicators in them.
+    let deep = program(&[
+        ("k", "num_control", "", i(3)), ("f", "for", "", none()), ("g", "num_control", "f", n(0.0)), ("c", "case", "f", json!({"frames": ["0", "Default"]})),
+        ("m", "mul", "c#1", none()), ("h", "num_control", "c#1", n(1.0)), ("o", "num_indicator", "c#1", none()), ("last", "num_indicator", "f", none()),
+    ], &["k.value>f.N", "f|f.i>c.?", "c#1|h.value>m.x", "c#1|h.value>m.y", "c#1|m.x×y>o.value", "f|g.value>last.value"]);
+    let p = with_subs(program(&[("x", "num_const", "", n(7.0)), ("s", "subvi", "", json!({"sub": "deep"})), ("a", "num_indicator", "", none()), ("b", "num_indicator", "", none())],
+        &["x.value>s.g", "x.value>s.h", "s.o>a.value", "s.last>b.value"]), &[("deep", "Deep", deep)]);
+    assert_eq!(problems(p.clone()), Vec::<String>::new());
+    assert_eq!(finish(p)["values"], json!({"a": 49.0, "b": 7.0}));
+
+    // Arrays and the like come in through a terminal, which must be wired.
+    let sum = program(&[("in", "wire_in", "", json!({"type": "[dbl]"})), ("s", "array_sum", "", none()), ("r", "num_indicator", "", none())], &["in.value>s.array", "s.sum>r.value"]);
+    let p = |wires: &[&str]| with_subs(program(&[("x", "num_const", "", n(4.0)), ("b", "array_build", "", none()), ("t", "str_const", "", json!({"value": "a"})), ("s", "subvi", "", json!({"sub": "sum"})), ("v", "num_indicator", "", none())], wires), &[("sum", "Sum", sum.clone())]);
+    let build = ["x.value>b.element 0", "x.value>b.element 1"];
+    assert_eq!(finish(p(&[&build[..], &["b.array>s.in", "s.r>v.value"]].concat()))["values"]["v"], 8.0);
+    assert!(problems(p(&[&build[..], &["s.r>v.value"]].concat()))[0].contains("is not wired"));
+    let wrong = problems(p(&[&build[..], &["t.value>s.in", "s.r>v.value"]].concat()));
+    assert!(wrong[0].starts_with("In “Sum”: "), "{wrong:?}");
+
+    // One that contains itself, and a failure inside.
+    let own = program(&[("s", "subvi", "", json!({"sub": "own"}))], &[]);
+    assert!(problems(with_subs(own.clone(), &[("own", "Own", own)]))[0].contains("contains itself"));
+    let file = program(&[("p", "str_const", "", json!({"value": "log.csv"})), ("r", "file_read", "", none())], &["p.value>r.path"]);
+    let s = finish(with_subs(program(&[("s", "subvi", "", json!({"sub": "f"}))], &[]), &[("f", "Reader", file)]));
+    assert_eq!(s["failure"]["node"], "s");
+    assert!(s["failure"]["message"].as_str().unwrap().starts_with("In “Reader”: "));
+}
+
+#[test]
+fn sub_vi_inputs_have_values_and_take_clusters() {
+    let v = finish(serde_json::from_str(include_str!("../../examples/sub-vis.klab")).unwrap())["values"].clone();
+    for (k, want) in [("o0", 20.0), ("o1", 24.0), ("o2", 32.0), ("m", 76.0 / 3.0)] {
+        assert!((v[k].as_f64().unwrap() - want).abs() < 1e-9, "{k}: {v}");
+    }
+    // A value typed in at the block goes before the control's own.
+    let one = program(&[("a", "num_control", "", n(1.0)), ("r", "num_indicator", "", none())], &["a.value>r.value"]);
+    let p = with_subs(program(&[("s", "subvi", "", json!({"sub": "one", "a": 9.0})), ("v", "num_indicator", "", none())], &["s.r>v.value"]), &[("one", "One", one)]);
+    assert_eq!(finish(p)["values"]["v"], 9.0);
+    let part = program(&[("c", "wire_in", "", json!({"type": "{dbl,[{str,i32}]}"})), ("u", "unbundle", "", none()), ("r", "num_indicator", "", none())], &["c.value>u.cluster", "u.element 0>r.value"]);
+    assert_eq!(problems(part), Vec::<String>::new());
+}

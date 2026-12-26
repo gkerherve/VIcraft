@@ -23,6 +23,7 @@ header button.on { background: #dcebfa; border-color: #a9cdf0; }
 header .run { font-size: 18px; line-height: 1; color: #138a3c; }
 header .run.broken { color: #8a919c; }
 header .abort:not(:disabled) { color: #cc2f2f; }
+header .name .way { display: inline; width: auto; height: auto; padding: 2px 5px; font: inherit; color: var(--accent); }
 header .name { flex: 1; text-align: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 main { flex: 1; display: flex; min-height: 0; }
@@ -154,6 +155,7 @@ output.text { background: #eef1f4; user-select: text; -webkit-user-select: text;
 .node.fn { font: 600 12px/1 system-ui; align-content: center; }
 .node.fn small { font: 700 7px/1 system-ui; letter-spacing: .04em; color: #fff; align-self: start; width: 100%; text-align: center; padding: 2px 0; }
 .node.fn:has(small) { align-content: stretch; grid-template-rows: auto 1fr; }
+.node.subvi { border: 3px double #4a5160; background: #eef1f5; }
 .node.arduino { border-color: #0a8790; background: #f0fbfb; } .node.arduino small { background: #0a8790; }
 .node.serial { border-color: #7b41b3; background: #f8f3fd; } .node.serial small { background: #7b41b3; }
 .node.fn b { font-size: 11px; }

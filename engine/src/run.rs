@@ -101,12 +101,17 @@ impl Run {
         !self.over.load(Relaxed)
     }
     pub fn failure(&self) -> Option<Failure> {
-        lock(&self.failure).clone()
+        let mut f = lock(&self.failure).clone()?;
+        if let Some((id, name)) = f.node.as_ref().and_then(|id| Some((id.clone(), self.program.inside.get(id)?))) {
+            f.message = format!("In “{name}”: {}", f.message);
+            f.node = Some(crate::expand::seen_as(&id).into());
+        }
+        Some(f)
     }
     /// The last value on each output, and the nodes that ran since last asked.
     pub fn watched(&self) -> (HashMap<String, Value>, Vec<String>) {
         let seen = lock(&self.seen).iter().map(|(k, v)| (self.program.labels[*k as usize].clone(), v.clone())).collect();
-        let lit = std::mem::take(&mut *lock(&self.lit)).iter().map(|k| self.program.ids[*k as usize].clone()).collect();
+        let lit = std::mem::take(&mut *lock(&self.lit)).iter().map(|k| crate::expand::seen_as(&self.program.ids[*k as usize]).into()).collect();
         (seen, lit)
     }
 

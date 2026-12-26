@@ -5,7 +5,8 @@ import { call, openFile, saveFile } from './api'
 import { read, tidy, write } from './edit'
 import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
-import type { Doc, Term } from './model'
+import type { Doc, Part, Term } from './model'
+import * as S from './subvi'
 import type { Entry } from './Toolbars'
 
 export interface Problem { node: string | null; wire: string | null; message: string }
@@ -22,7 +23,12 @@ export interface Live {
 export interface Menu { x: number; y: number; items: (MenuItem | null)[] }
 export interface MenuItem { text: string; do?: () => void; ticked?: boolean; off?: boolean }
 
+/** A program left behind to work on a sub-VI in it. */
+interface Level { doc: Doc; past: Doc[]; future: Doc[]; /** The sub-VI opened. */ key: string; /** What it was then, and when last saved. */ was: Doc; saved: Doc }
+
 interface State {
+  /** From the program itself to the one around the sub-VI shown. */
+  around: Level[]
   doc: Doc
   past: Doc[]
   future: Doc[]
@@ -52,7 +58,7 @@ interface State {
 
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false,
+  around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false,
   probes: [], running: false, paused: false, showProblems: false, properties: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -249,20 +255,82 @@ async function poll() {
   }
 }
 
-export const dirty = (s: State) => s.doc !== s.saved && (s.doc.nodes.length > 0 || s.path !== null)
+/** Level k's program as it is now. */
+const now = (s: State, k: number) => s.around[k]?.doc ?? s.doc
+export const dirty = (s: State) => (now(s, 0) !== s.saved && (now(s, 0).nodes.length > 0 || s.path !== null)) || s.around.some((l, k) => now(s, k + 1) !== l.saved)
+/** The program with the changes made in the sub-VIs now open put into it. */
+function put(l: Level, sub: Doc): Doc {
+  if (sub === l.was) return l.doc
+  const part: Part = { name: sub.name, nodes: sub.nodes, wires: sub.wires }
+  return S.refresh({ ...l.doc, subs: { ...l.doc.subs, ...sub.subs, [l.key]: part } })
+}
+const whole = (s: State) => s.around.reduceRight((sub, l) => put(l, sub), s.doc)
+
+const still = () => {
+  if (state.running) say('Stop the program first.')
+  return !state.running
+}
+const fresh = { selected: new Set<string>(), wiring: null, probes: [], problems: [], types: {}, coerced: new Set<string>(), showProblems: false, message: null }
+/** Shows what is in a sub-VI, to be changed or tried on its own. */
+export function openSub(key: string) {
+  const p = state.doc.subs?.[key]
+  if (!p || !still()) return
+  if (state.around.some((l) => l.key === key)) return say(`“${p.name}” is already open.`)
+  const doc = layWires({ ...p, subs: state.doc.subs })
+  joined = ''
+  set({ ...fresh, around: [...state.around, { doc: state.doc, past: state.past, future: state.future, key, was: doc, saved: doc }], doc, past: [], future: [] })
+  setLive(nothing)
+  check()
+}
+/** Back to the program at level `k`. */
+export function closeSub(k = state.around.length - 1) {
+  if (k < 0 || k >= state.around.length || !still()) return
+  while (state.around.length > k) {
+    const l = state.around.at(-1)!, clean = !dirty(state), doc = put(l, state.doc), around = state.around.slice(0, -1)
+    const changed = doc !== l.doc
+    // Saved with the change in it: then it is still as saved.
+    if (clean && around.length) around[around.length - 1] = { ...around[around.length - 1], saved: doc }
+    set({ ...fresh, around, doc, past: changed ? [...l.past, l.doc] : l.past, future: changed ? [] : l.future, ...(clean && !around.length ? { saved: doc } : {}) })
+  }
+  joined = ''
+  setLive(nothing)
+  check()
+}
+export function createSub() {
+  try {
+    let id = ''
+    edit((d) => { const [next, b] = S.create(d, state.selected, state.types); id = b; return next })
+    set({ selected: new Set([id]) })
+  } catch (e) {
+    say(e)
+  }
+}
+/** Takes a saved program in; gives its key. */
+export async function insertSub(): Promise<string | null> {
+  try {
+    const f = await openFile()
+    if (!f) return null
+    const [doc, key] = S.take(state.doc, { ...read(f.text), name: f.name })
+    set({ doc, past: [...state.past.slice(-199), state.doc], future: [] })
+    return key
+  } catch (e) {
+    say(e)
+    return null
+  }
+}
 export async function load(doc: Doc, path: string | null) {
   if (state.running) await abort()
   joined = ''
   doc = layWires(tidy(doc))
-  set({ doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
+  set({ around: [], doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
   setLive(nothing)
   check()
 }
 async function mayLeave() {
   if (!dirty(state)) return true
-  if (!inApp) return confirm(`Leave “${state.doc.name}” without saving it?`)
+  if (!inApp) return confirm(`Leave “${now(state, 0).name}” without saving it?`)
   const { ask } = await import('@tauri-apps/plugin-dialog')
-  return ask(`Leave “${state.doc.name}” without saving it?`, { title: 'kLab', kind: 'warning' })
+  return ask(`Leave “${now(state, 0).name}” without saving it?`, { title: 'kLab', kind: 'warning' })
 }
 export async function quit() {
   if (await mayLeave()) windows('quit')
@@ -283,10 +351,17 @@ export async function open(text?: string) {
 export async function save(as = false) {
   try {
     const doc = state.doc
-    const r = await saveFile(as ? null : state.path, doc.name, write(doc))
+    const { around } = state, all = whole(state)
+    const r = await saveFile(as ? null : state.path, all.name, write(all))
     if (!r) return
-    const named = { ...state.doc, name: r.name }
-    set({ path: r.path, doc: named, saved: state.doc === doc ? named : doc })
+    const same = state.doc === doc && state.around === around
+    if (!state.around.length) {
+      const named = { ...state.doc, name: r.name }
+      return set({ path: r.path, doc: named, ...(same ? { saved: named } : {}) })
+    }
+    const named = { ...state.around[0].doc, name: r.name }
+    const next = state.around.map((l, k) => ({ ...l, ...(k ? {} : { doc: named }), ...(same ? { saved: now(state, k + 1) } : {}) }))
+    set({ path: r.path, around: next, ...(same ? { saved: named } : {}) })
   } catch (e) {
     say(e)
   }

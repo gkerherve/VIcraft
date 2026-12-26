@@ -4,7 +4,7 @@ import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames,
 import { Icon } from './icons'
 import { layWires } from './tidy'
 import { put } from './Toolbars'
-import { type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
+import { createSub, openSub, type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
@@ -171,7 +171,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const box = { left: n.x, top: n.y, width: w, height: h }
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
-    openMenu(e, [...nodeMenu(n), { text: 'Properties', do: () => set({ properties: true }) }, null, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), { text: 'Properties', do: () => set({ properties: true }) }, null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
@@ -180,15 +180,17 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     const c = look(t).colour
     body = <div {...common} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, color: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? '∿' : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
+  else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}><b>{n.ports?.title ?? '?'}</b></div>
   else {
     const device = s.group === 'Arduino' || s.group === 'Serial'
     body = <div {...common} className={`node fn ${device ? s.group.toLowerCase() : ''} ${st.className}`}>{device && <small>{s.group === 'Arduino' ? 'ARDUINO' : 'SERIAL'}</small>}<b>{s.symbol}</b></div>
   }
-  const caption = s.panel ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
+  const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
   return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
 })
 
 function nodeMenu(n: Node): (MenuItem | null)[] {
+  if (n.kind === 'subvi') return [{ text: 'Open sub-VI', do: () => openSub(n.props.sub) }, null]
   const g = spec(n.kind).grow || n.kind === 'unbundle'
   const k = n.props.n ?? 2
   return g ? [
@@ -373,7 +375,8 @@ export function DiagramView() {
   }, [])
   // A program just opened: show all of it.
   const saved = use((s) => s.saved)
-  useEffect(fit, [saved.nodes.length && saved.nodes[0].id])
+  const depth = use((s) => s.around.length)
+  useEffect(fit, [saved.nodes.length && saved.nodes[0].id, depth])
 
   const grab = useRef((e: RPointer, id: string, how?: 'size') => {
     if (e.button !== 0 || get().drawing || get().placing) return

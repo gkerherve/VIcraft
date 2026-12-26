@@ -22,13 +22,17 @@ export interface Node {
   panel?: Rect
   /** Case: the frame shown. */
   show?: number
+  /** Sub-VIs: the terminals, from the program inside. */
+  ports?: { title: string; in: Port[]; out: Port[] }
 }
 export interface End { node: string; port: string }
 /** `bend`: where the user has put its parts; see `route`. */
 export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[]; /** kLab chose the bends, and may choose again. */ auto?: boolean }
-export interface Doc { name: string; nodes: Node[]; wires: Wire[] }
+/** What a sub-VI holds. */
+export interface Part { name: string; nodes: Node[]; wires: Wire[] }
+export interface Doc extends Part { subs?: Record<string, Part> }
 
-export interface Port { name: string; type: string; default?: any }
+export interface Port { name: string; /** If it is not the name. */ label?: string; type: string; default?: any }
 export interface Spec { kind: string; title: string; group: string; symbol?: string; in: Port[]; out: Port[]; props?: Props; panel?: 'control' | 'indicator'; grow?: string }
 
 export const catalogue = list as unknown as Spec[]
@@ -43,12 +47,15 @@ export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
 export const frames = (n: Node): string[] => (hasFrames(n) ? n.props.frames ?? [] : [''])
 
 export function inputs(n: Node): Port[] {
+  if (n.kind === 'subvi') return n.ports?.in ?? []
   const s = spec(n.kind)
   if (!s.grow) return s.in
   const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' ? 'any' : 'T'
   return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `${s.grow} ${k}`, type }))
 }
+export const wireType = (n: Node, port: string, dir: 'in' | 'out') => (dir === 'in' ? inputs(n) : outputs(n)).find((p) => p.name === port)
 export function outputs(n: Node): Port[] {
+  if (n.kind === 'subvi') return n.ports?.out ?? []
   if (n.kind === 'unbundle') return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `element ${k}`, type: `#${k}` }))
   return spec(n.kind).out
 }
@@ -61,6 +68,7 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'bool_const') return { w: 34, h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
+  if (n.kind === 'subvi') return { w: Math.round(Math.min(150, Math.max(50, (n.ports?.title.length ?? 0) * 6.6 + 24))), h: Math.max(36, rows * 16 + 4) }
   const s = spec(n.kind).symbol ?? ''
   return { w: ['Arduino', 'Serial'].includes(spec(n.kind).group) ? 58 : s.length > 3 ? 46 : 36, h: Math.max(32, rows * 14 + 4) }
 }
@@ -77,7 +85,7 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   const at = home(n)
   if (!isStructure(n)) {
     const side = (ports: Port[], dir: 'in' | 'out'): Term[] =>
-      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + (h * (k + 0.5)) / ports.length) }))
+      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + (h * (k + 0.5)) / ports.length) }))
     return [...side(inputs(n), 'in'), ...side(outputs(n), 'out')]
   }
   const inside: Diagram = { parent: n.id, frame: hasFrames(n) ? frame : 0 }

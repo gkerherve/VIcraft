@@ -142,5 +142,8 @@
  {"kind": "file_write", "title": "Write to Text File", "group": "File I/O", "symbol": "abc→", "in": [{"name": "path", "type": "str"}, {"name": "text", "type": "str"}, {"name": "append", "type": "bool", "default": false}, {"name": "error in", "type": "err", "default": null}], "out": [{"name": "error out", "type": "err"}]},
  {"kind": "file_read", "title": "Read from Text File", "group": "File I/O", "symbol": "→abc", "in": [{"name": "path", "type": "str"}, {"name": "error in", "type": "err", "default": null}], "out": [{"name": "text", "type": "str"}, {"name": "error out", "type": "err"}]},
  {"kind": "file_row", "title": "Append Row to CSV", "group": "File I/O", "symbol": "1,2→", "in": [{"name": "path", "type": "str"}, {"name": "row", "type": "[dbl]"}, {"name": "header", "type": "str", "default": ""}, {"name": "error in", "type": "err", "default": null}], "out": [{"name": "error out", "type": "err"}]},
- {"kind": "file_table", "title": "Read CSV", "group": "File I/O", "symbol": "→1,2", "in": [{"name": "path", "type": "str"}, {"name": "error in", "type": "err", "default": null}], "out": [{"name": "rows", "type": "[[dbl]]"}, {"name": "error out", "type": "err"}]}
+ {"kind": "file_table", "title": "Read CSV", "group": "File I/O", "symbol": "→1,2", "in": [{"name": "path", "type": "str"}, {"name": "error in", "type": "err", "default": null}], "out": [{"name": "rows", "type": "[[dbl]]"}, {"name": "error out", "type": "err"}]},
+  {"kind": "subvi", "title": "Sub-VI", "group": "", "in": [], "out": []},
+  {"kind": "wire_in", "title": "Input terminal", "group": "Sub-VIs", "symbol": "▸|", "in": [], "out": [{"name": "value", "type": "given"}], "props": {"type": "[dbl]"}},
+  {"kind": "wire_out", "title": "Output terminal", "group": "Sub-VIs", "symbol": "|▸", "in": [{"name": "value", "type": "any"}], "out": []}
 ]

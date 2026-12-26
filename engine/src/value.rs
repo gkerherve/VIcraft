@@ -41,6 +41,21 @@ impl Type {
             "err" => Type::Err,
             "serial" => Type::Serial,
             "board" => Type::Board,
+            _ if s.starts_with('{') => {
+                let (s, mut deep, mut from, mut parts) = (s.strip_prefix('{')?.strip_suffix('}')?, 0, 0, vec![]);
+                for (k, c) in s.char_indices().chain([(s.len(), ',')]) {
+                    match c {
+                        '{' | '[' => deep += 1,
+                        '}' | ']' => deep -= 1,
+                        ',' if deep == 0 => {
+                            parts.push(Type::parse(&s[from..k])?);
+                            from = k + 1;
+                        }
+                        _ => {}
+                    }
+                }
+                Type::Cluster(parts)
+            }
             _ => Type::parse(s.strip_prefix('[')?.strip_suffix(']')?)?.arr(),
         })
     }

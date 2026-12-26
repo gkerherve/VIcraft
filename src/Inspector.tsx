@@ -1,5 +1,6 @@
 import * as E from './edit'
 import { type Node, inputs, spec, typeName } from './model'
+import { rename } from './subvi'
 import { edit, findPorts, use } from './store'
 import { visibleText } from './Diagram'
 
@@ -27,6 +28,8 @@ function PortChoice({ n }: { n: Node }) {
   )
 }
 
+const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial']
+
 export function Inspector() {
   const n = use((s) => (s.selected.size === 1 ? s.doc.nodes.find((q) => s.selected.has(q.id)) : undefined))
   const wires = use((s) => s.doc.wires)
@@ -40,7 +43,9 @@ export function Inspector() {
     <section className="inspector" aria-label="Properties" onKeyDown={(e) => e.stopPropagation()}>
       <h3>{s.title}: properties</h3>
       {wrong && <p className="wrong">{wrong}</p>}
-      {s.panel && <Field label="Label"><input value={n.label} onChange={(e) => { const label = e.target.value; edit((d) => E.change(d, n.id, { label }), `label${n.id}`) }} /></Field>}
+      {n.kind === 'subvi' && <Field label="Name"><input value={n.ports?.title ?? ''} onChange={(e) => { const name = e.target.value; edit((d) => rename(d, n.props.sub, name), `sub${n.props.sub}`) }} /></Field>}
+      {n.kind === 'wire_in' && <Choice n={n} name="type" label="Carries" options={[...new Set([...carried, n.props.type as string])].map((t) => [t, t === 'err' || t === 'board' || t === 'serial' ? typeName(t) : t.startsWith('{') ? `cluster ${t}` : typeName(t)])} />}
+      {(s.panel || s.group === 'Sub-VIs') && <Field label="Label"><input value={n.label} onChange={(e) => { const label = e.target.value; edit((d) => E.change(d, n.id, { label }), `label${n.id}`) }} /></Field>}
       {(numeric || n.kind === 'num_const') && <Choice n={n} name="rep" label="Representation" options={[['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]} />}
       {n.kind === 'num_control' && <Choice n={n} name="style" label="Style" options={[['numeric', 'Numeric'], ['knob', 'Knob'], ['slider', 'Horizontal slider'], ['vslider', 'Vertical slider']]} />}
       {n.kind === 'num_indicator' && <Choice n={n} name="style" label="Style" options={[['numeric', 'Numeric'], ['gauge', 'Gauge'], ['tank', 'Tank'], ['thermometer', 'Thermometer']]} />}
@@ -68,7 +73,7 @@ export function Inspector() {
         const v = n.inputs[p.name] ?? p.default
         const give = (value: any) => edit((d) => E.change(d, n.id, (q) => ({ inputs: { ...q.inputs, [p.name]: value } })), `in${p.name}${n.id}`)
         return (
-          <Field key={p.name} label={p.name}>
+          <Field key={p.name} label={p.label ?? p.name}>
             {p.type === 'bool' ? <input type="checkbox" checked={v} onChange={(e) => give(e.target.checked)} />
               : p.type === 'str' ? <input value={visibleText(v)} title={typeName(p.type)} onChange={(e) => give(e.target.value.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t'))} />
               : <input type="number" step={p.type === 'i32' ? 1 : 'any'} value={v} onChange={(e) => { if (!Number.isNaN(e.target.valueAsNumber)) give(e.target.valueAsNumber) }} />}

@@ -12,11 +12,23 @@ use std::sync::OnceLock;
 pub struct Program {
     pub nodes: Vec<Node>,
     pub wires: Vec<Wire>,
+    /// The programs its sub-VIs hold, by the `sub` property of their nodes.
+    #[serde(default)]
+    pub subs: HashMap<String, Part>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Part {
+    pub name: String,
+    pub nodes: Vec<Node>,
+    pub wires: Vec<Wire>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct Node {
     pub id: String,
+    #[serde(default)]
+    pub label: String,
     pub kind: String,
     /// The structure it is in, and which frame of it (Case only).
     #[serde(default)]

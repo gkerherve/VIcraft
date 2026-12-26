@@ -5,6 +5,7 @@
 pub mod api;
 pub mod board;
 pub mod compile;
+pub mod expand;
 pub mod file;
 pub mod model;
 pub mod ops;

@@ -191,6 +191,7 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
     let out = |p: Port| {
         let ty = match p.ty.as_str() {
             "rep" => Some(rep(n)),
+            "given" => Type::parse(n.text("type")),
             "T" => elem.clone(),
             "[T]" => elem.clone().map(Type::arr),
             "N" | "L" => num.clone(),
