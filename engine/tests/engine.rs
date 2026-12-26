@@ -524,3 +524,37 @@ fn array_controls_and_constants() {
     let p = with_subs(program(&[("s", "subvi", "", json!({"sub": "p"})), ("v", "num_indicator", "", none())], &["s.r>v.value"]), &[("p", "P", part)]);
     assert_eq!(finish(p)["values"]["v"], 9.0);
 }
+
+#[test]
+fn breakpoints_and_single_steps() {
+    // A loop: i -> +1 -> squared -> shown. It pauses before the square.
+    let mut p = program(&[("k", "num_const", "", i(3)), ("f", "for", "", none()), ("a", "inc", "f", none()), ("b", "square", "f", none()), ("o", "num_indicator", "f", none())],
+        &["k.value>f.N", "f|f.i>a.x", "f|a.x+1>b.x", "f|b.x²>o.value"]);
+    p["nodes"][3]["stop"] = json!(true);
+    let app = App::default();
+    let go = |op: &str| { app.call(op, json!({"on": false})).unwrap(); };
+    app.call("run", json!({ "program": p, "watch": 1 })).unwrap();
+    let s = wait(&app, |s| s["at"] == "b");
+    assert_eq!((&s["paused"], &s["wires"]["a:x+1"], &s["values"]["o"]), (&json!(true), &json!(1), &json!(0.0)));
+    go("step");
+    let s = wait(&app, |s| s["at"] == "o");
+    assert_eq!((&s["wires"]["b:x²"], &s["values"]["o"]), (&json!(1), &json!(0.0)));
+    go("step");
+    assert_eq!(wait(&app, |s| s["at"] == "a")["values"]["o"], 1.0);
+    // On to the next time round, then without the breakpoint to the end.
+    go("pause");
+    wait(&app, |s| s["at"] == "b" && s["wires"]["a:x+1"] == 2);
+    app.call("break", json!({"id": "b", "on": false})).unwrap();
+    go("pause");
+    let s = wait(&app, |s| s["running"] == false);
+    assert_eq!((&s["values"]["o"], &s["at"]), (&json!(9.0), &Value::Null));
+
+    // One inside a sub-VI shows on its block; a paused program can be stopped.
+    let mut part = program(&[("x", "num_const", "", n(2.0)), ("q", "square", "", none()), ("r", "num_indicator", "", none())], &["x.value>q.x", "q.x²>r.value"]);
+    part["nodes"][1]["stop"] = json!(true);
+    let p = with_subs(program(&[("s", "subvi", "", json!({"sub": "p"})), ("v", "num_indicator", "", none())], &["s.r>v.value"]), &[("p", "P", part)]);
+    app.call("run", json!({ "program": p })).unwrap();
+    wait(&app, |s| s["at"] == "s");
+    go("abort");
+    wait(&app, |s| s["running"] == false && s["paused"] == false);
+}

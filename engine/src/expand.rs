@@ -24,7 +24,7 @@ pub fn expand(p: &Program, bad: &mut Vec<Problem>) -> Program {
 }
 
 fn plain(id: String, kind: &str, parent: Option<String>, props: &[(&str, Value)]) -> Node {
-    Node { id, label: String::new(), kind: kind.into(), parent, frame: 0, props: props.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), inputs: HashMap::new(), tunnels: vec![] }
+    Node { id, label: String::new(), kind: kind.into(), parent, frame: 0, props: props.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), inputs: HashMap::new(), tunnels: vec![], stop: false }
 }
 fn tunnel(id: &str, kind: TunnelKind, default: bool) -> Tunnel {
     Tunnel { id: id.into(), kind, index: false, default }
@@ -65,6 +65,7 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
         }
         let mut shell = plain(n.id.clone(), "sequence", n.parent.clone(), &[("frames", json!(["0"]))]);
         shell.frame = n.frame;
+        shell.stop = n.stop;
         // The structures from a diagram out to the sub-VI's own.
         let up = |own: &[Node], from: &Option<String>| {
             let mut path = vec![];

@@ -42,6 +42,9 @@ pub struct Node {
     pub inputs: HashMap<String, serde_json::Value>,
     #[serde(default)]
     pub tunnels: Vec<Tunnel>,
+    /// A breakpoint: the program pauses before it.
+    #[serde(default)]
+    pub stop: bool,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]

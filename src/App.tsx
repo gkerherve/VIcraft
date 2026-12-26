@@ -7,8 +7,9 @@ import { PanelView } from './Panel'
 import { Icon } from './icons'
 import { cleanUp } from './tidy'
 import { GridButton, RunBar, Tip } from './RunBar'
+import { clearTool, toolKey } from './Tools'
 import { LeftBar, RightBar } from './Toolbars'
-import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, toggleGrid, undo, use, useLive } from './store'
+import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
@@ -20,7 +21,7 @@ function Toolbar() {
   const name = use((s) => s.doc.name), changed = use(dirty), past = use((s) => s.past.length), future = use((s) => s.future.length)
   return (
     <header>
-      <RunBar act={act} />
+      <RunBar act={act} step />
       <button className={highlight ? 'on' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} data-tip="Highlight execution|Runs slowly and shows the values on the wires." aria-label="Highlight execution"><Icon name="light" /></button>
       <hr />
       <button onClick={undo} disabled={!past} data-tip="Undo|Ctrl+Z" aria-label="Undo"><Icon name="undo" /></button>
@@ -103,7 +104,7 @@ const acts: Record<string, () => void> = {
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
   subvi: createSub, back: () => closeSub(),
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
-  grid: toggleGrid, run, pause, abort, highlight: () => setHighlight(!get().highlight),
+  grid: toggleGrid, step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   switch: () => windows('switch'), tile: () => windows('tile'),
 }
@@ -133,6 +134,9 @@ function keys(e: KeyboardEvent) {
     return act(name)
   }
   if (typing()) return
+  if (k === 'f10') return e.preventDefault(), act('step')
+  if (role === 'diagram' && !e.altKey && toolKey(k)) return
+  if (k === 'escape' && role === 'diagram') clearTool()
   if (k === 'escape') set({ wiring: null, drawing: null, placing: null, menu: null, selected: new Set() })
   if ((k === 'delete' || k === 'backspace') && !(role === 'panel' && get().running)) {
     e.preventDefault()

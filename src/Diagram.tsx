@@ -5,7 +5,8 @@ import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames,
 import { Icon } from './icons'
 import { layWires } from './tidy'
 import { put } from './Toolbars'
-import { createSub, openSub, type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
+import { Asked, ToolBox, useTool } from './Tools'
+import { createSub, toggleBreak, openSub, type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
@@ -83,7 +84,7 @@ const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
     }
   }
   return (
-    <div className={`term ${t.dir} ${wanted ? 'wanted' : ''} ${coerced ? 'coerced' : ''}`} data-term={key(t)} style={{ left: t.x - 6, top: t.y - 6, '--c': look(type).colour } as React.CSSProperties}
+    <div className={`term ${t.dir} ${wanted ? 'wanted' : ''} ${coerced ? 'coerced' : ''}`} data-term={t.port} data-node={t.node} data-dir={t.dir} style={{ left: t.x - 6, top: t.y - 6, '--c': look(type).colour } as React.CSSProperties}
       title={`${t.name}: ${typeName(type ?? '')}${t.dir === 'in' && !wired && shown != null ? ` = ${JSON.stringify(shown)}` : ''}${coerced ? ' (converted)' : ''}`}
       onPointerDown={down} onPointerUp={up}
       onContextMenu={(e) => openMenu(e, [
@@ -112,7 +113,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   const chosen = use((s) => s.selected.has(w.id))
   const probe = use((s) => s.probes.indexOf(key(w.from)))
   const value = useLive((l) => l.wires?.[key(w.from)])
-  const lit = use((s) => s.highlight && s.running)
+  const lit = use((s) => (s.highlight || s.paused) && s.running)
   const pts = route(a, b, w.bend)
   const d = 'M' + pts.map((p) => p.join(' ')).join('L')
   const { colour, width } = look(type)
@@ -137,7 +138,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
     })
   }
   return (
-    <g className={`wire ${chosen ? 'chosen' : ''}`} onContextMenu={(e) => openMenu(e, [
+    <g data-wire={w.id} className={`wire ${chosen ? 'chosen' : ''}`} onContextMenu={(e) => openMenu(e, [
       { text: 'Probe', ticked: probe >= 0, do: () => setProbes(probe >= 0 ? get().probes.filter((p) => p !== key(w.from)) : [...get().probes, key(w.from)]) },
       { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => layWires(E.cleanWire(q, w.id))) },
       { text: 'Delete wire', do: () => edit((q) => E.remove(q, new Set([w.id]))) },
@@ -146,7 +147,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
       {pts.slice(1).map((p, k) => <path key={k} d={`M${pts[k].join(' ')}L${p.join(' ')}`} className={`hit ${k % 2 ? 'upright' : ''}`} onPointerDown={(e) => down(e, k)} />)}
       {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.startsWith('{') ? 'cluster' : ''} />}
       {probe >= 0 && <g transform={`translate(${at[0]} ${at[1]})`}><circle r="8" className="probe" /><text y="3.5" className="probe-n">{probe + 1}</text></g>}
-      {lit && value !== undefined && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
+      {lit && value !== undefined && type !== 'board' && type !== 'serial' && value !== 'no error' && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
     </g>
   )
 }, (p, q) => p.w === q.w && p.a.x === q.a.x && p.a.y === q.a.y && p.b.x === q.b.x && p.b.y === q.b.y)
@@ -161,7 +162,8 @@ function useNodeState(id: string) {
   const chosen = use((s) => s.selected.has(id))
   const wrong = use((s) => s.problems.find((p) => p.node === id)?.message)
   const lit = useLive((l) => !!l.lit?.includes(id) && l.running)
-  return { chosen, wrong, className: `${chosen ? 'chosen' : ''} ${wrong ? 'wrong' : ''} ${lit ? 'lit' : ''}` }
+  const at = useLive((l) => l.at === id && l.running && !!l.paused)
+  return { chosen, wrong, className: `${at ? 'at' : ''} ` + `${chosen ? 'chosen' : ''} ${wrong ? 'wrong' : ''} ${lit ? 'lit' : ''}` }
 }
 
 const tags: Record<string, string> = { dbl: 'DBL', i32: 'I32' }
@@ -174,9 +176,9 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const box = { left: n.x, top: n.y, width: w, height: h }
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
-    openMenu(e, [...nodeMenu(n), { text: 'Properties', do: () => set({ properties: true }) }, null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), { text: 'Properties', do: () => set({ properties: true }) }, null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
-  const common = { style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
+  const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
   if (s.panel) {
     const t = n.props.rep ? n.props.rep : n.props.type ?? type ?? { bool_control: 'bool', bool_indicator: 'bool', str_control: 'str', str_indicator: 'str' }[n.kind] ?? 'dbl'
@@ -189,8 +191,10 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     body = <div {...common} className={`node fn ${device ? s.group.toLowerCase() : ''} ${st.className}`}>{device && <small>{s.group === 'Arduino' ? 'ARDUINO' : 'SERIAL'}</small>}<b>{s.symbol}</b></div>
   }
   const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
-  return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
+  return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{n.stop && <Stop x={n.x} y={n.y} />}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
 })
+
+const Stop = ({ x, y }: { x: number; y: number }) => <div className="stop-mark" style={{ left: x - 6, top: y - 6 }} />
 
 function nodeMenu(n: Node): (MenuItem | null)[] {
   if (n.kind === 'subvi') return [{ text: 'Open sub-VI', do: () => openSub(n.props.sub) }, null]
@@ -232,10 +236,10 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
         { text: 'Add frame', do: () => edit((d) => E.addFrame(d, n.id)) },
         { text: 'Delete this frame', off: frames(n).length < 2, do: () => edit((d) => E.removeFrame(d, n.id, n.show ?? 0)) },
       ]),
-      null, { text: 'Properties', do: () => set({ properties: true, selected: new Set([n.id]) }) }, { text: 'Delete with contents', do: () => edit((d) => E.remove(d, new Set([n.id]))) },
+      { text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }, null, { text: 'Properties', do: () => set({ properties: true, selected: new Set([n.id]) }) }, { text: 'Delete with contents', do: () => edit((d) => E.remove(d, new Set([n.id]))) },
     ])
   }
-  const edge = (style: React.CSSProperties, k: string) => <div key={k} className="edge" style={style} onPointerDown={(e) => grab(e, n.id)} onContextMenu={menu} />
+  const edge = (style: React.CSSProperties, k: string) => <div key={k} data-node={n.id} className="edge" style={style} onPointerDown={(e) => grab(e, n.id)} onContextMenu={menu} />
   const list = frames(n), f = n.show ?? 0
   const show = (k: number) => quietly((d) => E.change(d, n.id, { show: (k + list.length) % list.length }))
   return (
@@ -259,6 +263,7 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
         </div>
       )}
       {children}
+      {n.stop && <Stop x={n.x} y={n.y} />}
       {(n.tunnels ?? []).map((t) => <TunnelView key={t.id} n={n} id={t.id} />)}
       {terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}
       <div className="corner" style={{ left: n.x + w - 6, top: n.y + h - 6 }} onPointerDown={(e) => grab(e, n.id, 'size')} />
@@ -331,7 +336,7 @@ export function DiagramView() {
   const doc = use((s) => s.doc)
   const wiring = use((s) => s.wiring)
   const drawing = use((s) => s.drawing)
-  const placing = use((s) => s.placing), grid = use((s) => s.grid)
+  const tool = use((s) => s.tool), placing = use((s) => s.placing), grid = use((s) => s.grid)
   const host = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ x: 20, y: 20, k: 1 })
   const [mouse, setMouse] = useState({ x: 0, y: 0 })
@@ -446,10 +451,15 @@ export function DiagramView() {
   }
   const line = wiring && (wiring.dir === 'out' ? route(wiring, mouse) : route(mouse, wiring))
   return (
-    <div ref={host} className={`diagram ${grid ? 'grid' : ''} ${drawing ? 'drawing' : ''} ${wiring || placing ? 'wiring' : ''}`} onPointerDown={down}
+    <div ref={host} className={`diagram tool-${tool} ${grid ? 'grid' : ''} ${drawing ? 'drawing' : ''} ${wiring || placing ? 'wiring' : ''}`} onPointerDown={down}
       onPointerMove={(e) => { if (wiring || placing) setMouse(toWorld(e.clientX, e.clientY)) }}
       onPointerUp={(e) => { if (get().placing && e.button === 0) put(get().placing!, toWorld(e.clientX, e.clientY)) }}
-      onPointerDownCapture={(e) => setMouse(toWorld(e.clientX, e.clientY))}
+      onPointerDownCapture={(e) => {
+        const p = toWorld(e.clientX, e.clientY)
+        setMouse(p)
+        if (tool === 'auto' || e.button !== 0 || placing || drawing || (e.target as Element).closest('.zoom, input, .frame-bar')) return
+        if (useTool(e, p, { grab: (id) => grab(e, id), touch: touchTerm, pan: () => { const v = view; follow((m) => setView({ ...v, x: v.x + m.clientX - e.clientX, y: v.y + m.clientY - e.clientY }), () => {}) } })) e.stopPropagation()
+      }}
       onContextMenu={(e) => { e.preventDefault(); set({ wiring: null, drawing: null, placing: null }) }}
       style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: Array(2).fill(`${E.gridStep * (view.k < 0.6 ? 2 : 1) * view.k}px`).join(' ') }}>
       <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
@@ -464,6 +474,8 @@ export function DiagramView() {
         <button onClick={() => zoom(1.25)} data-tip="Zoom in|Ctrl+=. Also: pinch, or Ctrl and the mouse wheel." aria-label="Zoom in">+</button>
         <button onClick={fit} data-tip="Show all of the program|Ctrl+0" aria-label="Show all"><Icon name="fit" /></button>
       </div>
+      <ToolBox />
+      {tool === 'ask' && <Asked />}
       {!doc.nodes.length && <p className="hint">Pick something from the toolbars at the sides, then click here to put it down.</p>}
       {drawing && <p className="hint">Drag a box for the {spec(drawing).title}. What is inside it goes into it.</p>}
     </div>

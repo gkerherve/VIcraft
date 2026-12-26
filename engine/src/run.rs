@@ -9,7 +9,7 @@ use crate::serial::Line;
 use crate::value::*;
 use serde::Serialize;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
@@ -41,6 +41,14 @@ pub struct Run {
     /// Paused: loops, waits and frames stand still until this is false.
     hold: AtomicBool,
     over: AtomicBool,
+    /// Breakpoints, by node.
+    stops: Mutex<HashSet<u32>>,
+    /// Pause before the next node, whichever it is.
+    single: AtomicBool,
+    /// There are breakpoints or `single` is set, so each step is looked at.
+    close: AtomicBool,
+    /// The node it is paused before.
+    at: Mutex<Option<u32>>,
     failure: Mutex<Option<Failure>>,
     devices: Mutex<Vec<DeviceSlot>>,
     start: Instant,
@@ -57,6 +65,10 @@ impl Run {
             panel: Panel::new(&program.panel),
             slots: program.blocks.iter().map(|b| Mutex::new(b.slots.clone())).collect(),
             kept: program.loops.iter().map(|l| Mutex::new(l.shifts.iter().map(|s| s.blank.clone()).collect())).collect(),
+            stops: Mutex::new(program.stops.iter().copied().collect()),
+            single: AtomicBool::new(false),
+            close: AtomicBool::new(!program.stops.is_empty()),
+            at: Mutex::new(None),
             program,
             halt: AtomicBool::new(false),
             hold: AtomicBool::new(false),
@@ -85,6 +97,43 @@ impl Run {
     }
     pub fn pause(&self, on: bool) {
         self.hold.store(on, Relaxed)
+    }
+    /// Lets the next node run, then pauses again.
+    pub fn step_on(&self) {
+        self.watch.fetch_max(1, Relaxed);
+        self.single.store(true, Relaxed);
+        self.close.store(true, Relaxed);
+        self.pause(false);
+    }
+    pub fn set_stop(&self, id: &str, on: bool) {
+        let Some(k) = self.program.ids.iter().position(|i| i == id) else { return };
+        let mut stops = lock(&self.stops);
+        if on { stops.insert(k as u32) } else { stops.remove(&(k as u32)) };
+        self.close.store(!stops.is_empty() || self.single.load(Relaxed), Relaxed);
+    }
+    /// The node the program is paused before, as the user sees it.
+    pub fn at(&self) -> Option<String> {
+        if !self.paused() {
+            return None;
+        }
+        lock(&self.at).map(|k| crate::expand::seen_as(&self.program.ids[k as usize]).into())
+    }
+    fn look(&self, node: u32) -> Result<(), Halt> {
+        if self.close.load(Relaxed) {
+            let stops = lock(&self.stops);
+            if self.single.swap(false, Relaxed) || stops.contains(&node) {
+                self.close.store(!stops.is_empty(), Relaxed);
+                *lock(&self.at) = Some(node);
+                self.hold.store(true, Relaxed);
+            }
+            drop(stops);
+            self.may_go()?;
+            let mut at = lock(&self.at);
+            if *at == Some(node) {
+                *at = None;
+            }
+        }
+        Ok(())
     }
     pub fn paused(&self) -> bool {
         self.hold.load(Relaxed) && self.running()
@@ -136,7 +185,7 @@ impl Run {
         }
         if b.parallel {
             self.parallel(b, s, &mut until)?;
-        } else if watch == 0 {
+        } else if watch == 0 && !self.close.load(Relaxed) {
             for step in &b.steps {
                 self.step(step, s, &mut until)?;
             }
@@ -161,6 +210,10 @@ impl Run {
     }
 
     fn watched_step(&self, b: &Block, st: &Step, s: &mut [Value], until: &mut Option<Instant>) -> Result<(), Halt> {
+        // A conversion on a wire is no step of its own.
+        if !matches!(st.op, Op::ToI32 | Op::ToDbl) {
+            self.look(st.node)?;
+        }
         if self.watch.load(Relaxed) == 2 {
             lock(&self.lit).push(st.node);
             self.sleep(Instant::now() + Duration::from_millis(250))?;

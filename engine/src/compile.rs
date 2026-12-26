@@ -149,6 +149,8 @@ pub struct Compiled {
     pub labels: Vec<String>,
     pub ports: Vec<crate::serial::Settings>,
     pub panel: PanelSpec,
+    /// Nodes with a breakpoint.
+    pub stops: Vec<u32>,
     /// Nodes that are in a sub-VI, and its name.
     pub inside: HashMap<String, String>,
 }
@@ -304,7 +306,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
 
     let mut c = Builder {
         g: &g, home: &home, types: &types, bad, report,
-        done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), ..Default::default() },
+        done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), stops: (0..nodes.len() as u32).filter(|&k| nodes[k as usize].stop).collect(), ..Default::default() },
         number: HashMap::new(),
         outside: HashMap::new(),
     };

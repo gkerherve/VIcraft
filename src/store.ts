@@ -13,6 +13,9 @@ export interface Problem { node: string | null; wire: string | null; message: st
 export interface Trace { first: number; count: number; step: number; lo: (number | null)[]; hi: (number | null)[] }
 export interface Live {
   running: boolean
+  paused?: boolean
+  /** The node it is paused before. */
+  at?: string | null
   failure: { node: string | null; message: string } | null
   values: Record<string, any>
   charts: Record<string, Trace[]>
@@ -26,7 +29,11 @@ export interface MenuItem { text: string; do?: () => void; ticked?: boolean; off
 /** A program left behind to work on a sub-VI in it. */
 interface Level { doc: Doc; past: Doc[]; future: Doc[]; /** The sub-VI opened. */ key: string; /** What it was then, and when last saved. */ was: Doc; saved: Doc }
 
+export type Tool = 'auto' | 'select' | 'wire' | 'hand' | 'ask' | 'probe' | 'break'
+
 interface State {
+  /** What the mouse does on the diagram. */
+  tool: Tool
   /** From the program itself to the one around the sub-VI shown. */
   around: Level[]
   doc: Doc
@@ -62,7 +69,7 @@ const gridKey = `klab-grid-${role}`
 const kept = localStorage.getItem(gridKey)
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  tool: 'auto', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, properties: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -196,7 +203,7 @@ async function checkNow() {
   }
 }
 
-const level = () => (state.highlight ? 2 : state.probes.length ? 1 : 0)
+const level = () => (state.highlight ? 2 : state.probes.length || state.tool === 'ask' || state.paused || state.doc.nodes.some((n) => n.stop) || Object.values(state.doc.subs ?? {}).some((p) => p.nodes.some((n) => n.stop)) ? 1 : 0)
 export async function run() {
   if (state.running) return
   await checkNow()
@@ -217,6 +224,22 @@ export async function pause() {
     if (state.running) set({ paused: on })
   } catch (e) {
     say(e)
+  }
+}
+export async function step() {
+  if (state.running && state.paused) await call('step').catch(say)
+}
+export function setTool(tool: Tool) {
+  set({ tool, wiring: null, placing: null, drawing: null })
+  if (state.running) call('watch', { level: level() }).catch(say)
+}
+/** A breakpoint on a node, or none. Kept with the program. */
+export function toggleBreak(id: string) {
+  const on = !state.doc.nodes.find((n) => n.id === id)?.stop
+  quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, stop: on || undefined } : n)) }))
+  if (state.running) {
+    call('break', { id, on }).catch(say)
+    call('watch', { level: level() }).catch(say)
   }
 }
 export async function abort() {
@@ -254,6 +277,8 @@ async function poll() {
   try {
     const l = await call<Live | null>('snapshot', role === 'panel' ? { widths, watch: false } : { charts: false })
     if (l) setLive(l)
+    // It pauses by itself at a breakpoint.
+    if (l?.running && role === 'diagram' && !!l.paused !== state.paused) set({ paused: !!l.paused })
     if (l?.running) return next(poll)
     if (role === 'panel') return // the diagram's window says when it is over
     set({ running: false, paused: false, message: l?.failure?.message ?? state.message, selected: l?.failure?.node ? new Set([l.failure.node]) : state.selected })

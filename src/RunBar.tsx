@@ -4,13 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { toggleGrid, use } from './store'
 
-export function RunBar({ act }: { act: (name: string) => void }) {
+export function RunBar({ act, step }: { act: (name: string) => void; step?: boolean }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
   const start = broken && !running ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}|Click to see what is wrong.` : paused ? 'Go on|Goes on from where it was paused.' : 'Start|Runs the program. Ctrl+R'
   return (
     <>
       <button className={`run ${broken && !running ? 'broken' : ''} ${running && !paused ? 'on' : ''}`} disabled={running && !paused} onClick={() => act(paused ? 'pause' : 'run')} data-tip={start} aria-label={start.split('|')[0]}><Icon name={broken && !running ? 'broken' : 'run'} /></button>
       <button className={`pause ${paused ? 'on' : ''}`} aria-pressed={paused} disabled={!running} onClick={() => act('pause')} data-tip="Pause|Holds the program where it is. Outputs stay as they are. Click again to go on." aria-label="Pause"><Icon name="pause" /></button>
+      {step && <button className="step" disabled={!paused} onClick={() => act('step')} data-tip="Step|While paused: runs one block, then pauses again. F10" aria-label="Step"><Icon name="step" /></button>}
       <button className="abort" disabled={!running} onClick={() => act('abort')} data-tip="Stop|Ends the program at once. Ctrl+." aria-label="Stop"><Icon name="stop" /></button>
       <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status">{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
     </>

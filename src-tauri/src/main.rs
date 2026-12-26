@@ -96,7 +96,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("subvi", "Create Sub-VI from Selection", "")?, &item("back", "Back out of the Sub-VI", "")?,
     ])?;
     let operate = Submenu::with_items(app, "Operate", true, &[
-        &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
+        &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("step", "Step", "F10")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
     ])?;
     let view = Submenu::with_items(app, "View", true, &[
         &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?, &line()?, &item("grid", "Snap to Grid", "CmdOrCtrl+G")?,

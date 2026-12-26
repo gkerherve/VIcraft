@@ -23,6 +23,8 @@ export interface Node {
   panel?: Rect
   /** Case: the frame shown. */
   show?: number
+  /** A breakpoint. */
+  stop?: boolean
   /** Sub-VIs: the terminals, from the program inside. */
   ports?: { title: string; in: Port[]; out: Port[] }
 }
