@@ -7,6 +7,8 @@ export const role: 'panel' | 'diagram' = (new URLSearchParams(location.search).h
 export const inApp = '__TAURI_INTERNALS__' in window
 /** This window is for a sub-VI: its key (see subLink.ts). "" in the program's own windows. */
 export const subKey = new URLSearchParams(location.search).get('sub') ?? ''
+/** An application built from a program: only its front panel, to be used and not changed. */
+export const playing = new URLSearchParams(location.search).has('player')
 /** For the names of windows. */
 export const safeKey = (key: string) => key.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}`)
 
@@ -33,6 +35,7 @@ const other = subKey ? `${role === 'panel' ? 'sub' : 'subpanel'}-${safeKey(subKe
 export const label = subKey ? `${role === 'panel' ? 'subpanel' : 'sub'}-${safeKey(subKey)}` : role === 'panel' ? 'panel' : 'main'
 
 export async function send(m: Message) {
+  if (playing) return
   if (channel) return channel.postMessage({ from: role, m })
   await (await import('@tauri-apps/api/event')).emitTo(other, 'link', m)
 }

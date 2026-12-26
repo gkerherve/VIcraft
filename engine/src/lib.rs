@@ -20,6 +20,7 @@ mod md5;
 pub mod model;
 pub mod ops;
 pub mod panel;
+pub mod project;
 pub mod run;
 pub mod serial;
 pub mod tdms;

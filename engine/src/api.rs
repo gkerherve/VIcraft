@@ -125,6 +125,7 @@ impl App {
                 self.door.answer(args["id"].as_u64().unwrap_or(0), args["error"].as_str().map_or_else(|| Ok(args["ok"].clone()), |e| Err(e.to_string())));
                 Ok(Value::Null)
             }
+            op if op.starts_with("project_") || op == "build_app" => crate::project::call(op, &args),
             _ => Err(format!("Unknown request: {op}")),
         }
     }

@@ -7,7 +7,7 @@ import { type Node, look, spec } from './model'
 import { addOnPanel, toGrid } from './edit'
 import { pickPath } from './api'
 import { fromLine, isList, many, one, toLine } from './lists'
-import { findOther, inApp } from './link'
+import { findOther, inApp, playing } from './link'
 import { format, parse } from './format'
 import { looksMenu, settings } from './settings'
 import { itemsOf, listed } from './faces'
@@ -347,6 +347,7 @@ function Widget({ n }: { n: Node }) {
   const drag = (e: RPointer, how: 'move' | 'size') => {
     if (e.button !== 0) return
     e.stopPropagation()
+    if (playing) return
     set({ selected: new Set(e.shiftKey ? [...get().selected, n.id] : get().selected.has(n.id) ? get().selected : [n.id]) })
     if (running) return
     const el = e.currentTarget as HTMLElement
@@ -368,6 +369,7 @@ function Widget({ n }: { n: Node }) {
   }
   // To where it is on the diagram. While it runs, a control is there to be used; the little arrows always are.
   const toBlock = (e: React.MouseEvent) => {
+    if (playing) return
     const el = e.target as Element
     if (n.kind === 'decor') return void (running || setTyping(true))
     if (e.defaultPrevented || el.closest('.number button, .array button, .stepper button') || (running && spec(n.kind).panel === 'control' && !el.closest('label'))) return
@@ -375,9 +377,9 @@ function Widget({ n }: { n: Node }) {
   }
   return (
     <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
-      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
+      onContextMenu={(e) => { if (playing) return e.preventDefault(); if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       {n.kind !== 'decor' && <label>{n.label}</label>}
-      <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
+      <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running && !playing) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
     </div>
   )
@@ -434,9 +436,9 @@ export function PanelView() {
   // Decorations lie behind what is used.
   const shown = nodes.filter((n) => n.panel).sort((a, b) => +(b.kind === 'decor') - +(a.kind === 'decor')), grid = use((s) => s.grid)
   return (
-    <div ref={box} className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
+    <div ref={box} className={`panel ${grid && !playing ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
       onContextMenu={(e) => {
-        if (get().running) return e.preventDefault()
+        if (get().running || playing) return e.preventDefault()
         const box = e.currentTarget, r = box.getBoundingClientRect(), x = e.clientX - r.left + box.scrollLeft, y = e.clientY - r.top + box.scrollTop
         const [px, py] = get().grid ? [x + toGrid(x, 0), y + toGrid(y, 0)] : [x, y].map(Math.round)
         openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, looksMenu(), { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
@@ -444,7 +446,7 @@ export function PanelView() {
       {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}
       {lit && <Beacon key={found.turn} {...lit} />}
       {placing && <Placing box={box} />}
-      {!shown.length && <p className="hint">Right-click to put a control or an indicator here.</p>}
+      {!shown.length && !playing && <p className="hint">Right-click to put a control or an indicator here.</p>}
     </div>
   )
 }

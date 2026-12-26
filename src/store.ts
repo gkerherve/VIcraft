@@ -1,11 +1,11 @@
 // What the window shows: the program with its undo steps, the selection, and
 // the running program's values.
 import { useSyncExternalStore } from 'react'
-import { type Opened, choose, readFile, call, openFile, saveFile, saveVI } from './api'
+import { type Opened, choose, pickProgram, readFile, call, openFile, saveFile, saveVI } from './api'
 import { ofExample, remember } from './startLink'
 import { read, tidy, write } from './edit'
 import { layWires } from './tidy'
-import { inApp, listen, role, send, subKey, windows } from './link'
+import { inApp, listen, playing, role, send, subKey, windows } from './link'
 import { closeWindow, hearSubs, openWindow, showWindow, tellSubs } from './subLink'
 import { chain, insideKey, keyNow, partAt, putAt } from './subPlace'
 import type { Doc, Part, Term } from './model'
@@ -13,6 +13,7 @@ import * as S from './subvi'
 import { bars, keepTheme, keptTheme, wear } from './theme'
 import { sizes } from './windowSize'
 import type { Entry } from './entries'
+import { isProject, openProject } from './projects'
 
 export interface Problem { node: string | null; wire: string | null; message: string }
 export interface Trace { first: number; count: number; step: number; lo: (number | null)[]; hi: (number | null)[] }
@@ -69,6 +70,8 @@ interface State {
   palette: boolean
   /** The help window: what the thing under the pointer is. */
   help: boolean
+  /** An application is being built from this program. */
+  building: boolean
   /** Its id. */
   theme: string
   /** What the mouse does on the diagram. */
@@ -112,7 +115,7 @@ const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -459,7 +462,7 @@ function film(flow: [string, any][]) {
 export const useShot = (at: string) => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => shots.get(at))
 async function poll() {
   try {
-    const l = await call<Live | null>('snapshot', role === 'panel' ? { widths, watch: false } : { charts: false })
+    const l = await call<Live | null>('snapshot', role === 'panel' || playing ? { widths, watch: false } : { charts: false })
     if (l) {
       if (role === 'diagram' && l.lit) l.lit = shine(l.lit)
       if (l.flow?.length) film(l.flow)
@@ -548,7 +551,7 @@ export async function openEmpty() {
 export async function load(doc: Doc, path: string | null) {
   begun = true
   await put(doc, path)
-  if (inApp) await fitWindows()
+  if (inApp && !playing) await fitWindows()
 }
 /** As in LabVIEW: closed, one is back at the start window. False if the user would rather stay. */
 export async function closeProgram() {
@@ -593,6 +596,7 @@ async function show(f: Opened) {
 }
 /** A file that Getting Started named; what goes wrong is told there. */
 export async function openPath(path: string) {
+  if (isProject(path)) return openProject(path)
   if (path.startsWith(ofExample)) {
     const x = (await import('./examples')).examples.find((e) => e.name === path.slice(ofExample.length))
     if (!x) throw new Error('There is no such example any more.')
@@ -610,7 +614,9 @@ export async function open(text?: string) {
       if (x) remember(ofExample + x.name, x.name)
       return
     }
-    const f = await openFile()
+    const path = inApp ? await pickProgram() : null
+    if (path && isProject(path)) return await openProject(path)
+    const f = inApp ? path && (await readFile(path)) : await openFile()
     if (f) await show(f)
   } catch (e) {
     say(e)

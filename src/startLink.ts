@@ -6,6 +6,7 @@ import { news } from './news'
 const query = new URLSearchParams(location.search)
 export const splash = query.has('splash')
 export const starting = query.has('start')
+const asks = splash || starting || query.has('project')
 
 export type Wish =
   /** The start-up image has been seen. */
@@ -24,10 +25,10 @@ export async function wish(m: Wish) {
 }
 export async function reply(m: Reply) {
   if (channel) channel.postMessage(m)
-  else await (await import('@tauri-apps/api/event')).emitTo('start', 'start', m)
+  else for (const to of ['start', 'project']) await (await import('@tauri-apps/api/event')).emitTo(to, 'start', m)
 }
 export async function hearStart<T extends Wish | Reply>(f: (m: T) => void) {
-  if (channel) channel.onmessage = (e) => (starting || splash) === 't' in e.data && f(e.data)
+  if (channel) channel.onmessage = (e) => asks === 't' in e.data && f(e.data)
   else await (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().listen<T>('start', (e) => f(e.payload))
 }
 export async function startWindow(what: 'splash' | 'start') {

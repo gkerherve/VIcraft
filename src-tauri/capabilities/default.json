@@ -1,1 +1,1 @@
-{ "$schema": "../gen/schemas/desktop-schema.json", "identifier": "default", "windows": ["main", "panel", "sub-*", "subpanel-*", "tools-*", "help", "probes", "splash", "start"], "permissions": ["core:default", "core:window:allow-set-title"] }
+{ "$schema": "../gen/schemas/desktop-schema.json", "identifier": "default", "windows": ["main", "panel", "sub-*", "subpanel-*", "tools-*", "help", "probes", "splash", "start", "project"], "permissions": ["core:default", "core:window:allow-set-title"] }

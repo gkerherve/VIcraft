@@ -1,7 +1,7 @@
 // Sub-VIs in windows of their own. The program's own diagram window (the root)
 // owns the whole program; a sub-VI's window shows one part, and sends each
 // change to the root, which puts it in and tells the others.
-import { closePanel, inApp, safeKey, subKey } from './link'
+import { closePanel, inApp, playing, safeKey, subKey } from './link'
 import type { Doc } from './model'
 
 export type SubMessage =
@@ -19,6 +19,7 @@ export type SubMessage =
 
 const channel = inApp ? null : new BroadcastChannel('vicraft-subs')
 export async function tellSubs(m: SubMessage) {
+  if (playing) return
   if (channel) return channel.postMessage(m)
   await (await import('@tauri-apps/api/event')).emit('subs', m)
 }

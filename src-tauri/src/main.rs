@@ -52,7 +52,7 @@ async fn picture(app: AppHandle, window: String) -> Result<Option<String>, Strin
 /// The question hangs on a window that can be seen: the diagram's may be put away.
 #[tauri::command]
 async fn choose(app: AppHandle, window: WebviewWindow, what: String, name: Option<String>, filters: Option<Vec<(String, Vec<String>)>>) -> Result<Option<String>, String> {
-    let on = std::iter::once(window.label()).chain(["panel", "main", "start"]).filter(|l| seen(&app, l)).find_map(|l| app.get_webview_window(l)).unwrap_or(window.clone());
+    let on = std::iter::once(window.label()).chain(["panel", "main", "project", "start"]).filter(|l| seen(&app, l)).find_map(|l| app.get_webview_window(l)).unwrap_or(window.clone());
     tauri::async_runtime::spawn_blocking(move || {
         if what == "leave" {
             let (save, drop) = ("Save", "Don’t Save");
@@ -166,7 +166,8 @@ async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<Ap
         }
         "start" => show_start(&app),
         // The program is closed: back to Getting Started, which then has the keyboard.
-        "close" => show_start(&app).map(|_| put_away(&app, &["main", "panel", "probes"])),
+        // With a project open, back to that.
+        "close" => match app.get_webview_window("project").filter(|_| seen(&app, "project")) { Some(w) => w.set_focus(), None => show_start(&app) }.map(|_| put_away(&app, &["main", "panel", "probes"])),
         // Its page asks for this once it is drawn.
         "splash" => window.show(),
         _ => {
@@ -250,6 +251,92 @@ async fn probe_window(app: AppHandle, window: WebviewWindow, show: bool, place: 
     })().map_err(|e| e.to_string())
 }
 
+/// The project's window, or the one that is there, with another project.
+#[tauri::command]
+async fn project_window(app: AppHandle, path: String) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("project") {
+        return w.emit_to("project", "project", path).and_then(|_| w.show()).and_then(|_| w.unminimize()).and_then(|_| w.set_focus()).map(|_| put_away(&app, &["start"])).map_err(|e| e.to_string());
+    }
+    let query: String = path.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    tauri::WebviewWindowBuilder::new(&app, "project", tauri::WebviewUrl::App(format!("index.html?project={query}").into()))
+        .title("Project").inner_size(560.0, 620.0).min_inner_size(420.0, 260.0).build().map(|_| put_away(&app, &["start"])).map_err(|e| e.to_string())
+}
+
+/// A question with a yes and a Cancel.
+#[tauri::command]
+async fn sure(app: AppHandle, window: WebviewWindow, title: String, text: String, yes: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || app.dialog().message(text).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(yes, "Cancel".into())).parent(&window).blocking_show()).await.map_err(|e| e.to_string())
+}
+
+/// What makes this an application built from a program; nothing in VIcraft itself.
+struct Card(Option<Value>);
+#[tauri::command]
+fn card(card: State<'_, Card>) -> Result<Value, String> {
+    card.0.clone().ok_or("This is VIcraft itself.".into())
+}
+/// Such an application's window, as large as what is in it.
+#[tauri::command]
+async fn fit(app: AppHandle, window: WebviewWindow, w: f64, h: f64, dark: bool) -> Result<(), String> {
+    (|| {
+        app.set_theme(Some(if dark { tauri::Theme::Dark } else { tauri::Theme::Light }));
+        let (mut w, mut h) = (w.max(240.0), h.max(120.0));
+        if let Some(m) = window.current_monitor()? {
+            let most: LogicalSize<f64> = m.work_area().size.to_logical(m.scale_factor());
+            (w, h) = (w.min(most.width * 0.9), h.min(most.height * 0.9 - 28.0));
+        }
+        // As in `arrange`: a size may have the title bar in it.
+        let bar = if window.outer_size()?.height > window.inner_size()?.height { 0.0 } else { 28.0 };
+        window.set_size(LogicalSize::new(w, h + bar))?;
+        window.center()?;
+        window.show()?;
+        window.set_focus()
+    })().map_err(|e: tauri::Error| e.to_string())
+}
+#[tauri::command]
+fn leave(app: AppHandle, engine: State<'_, Arc<App>>, card: State<'_, Card>) {
+    if card.0.is_some() { end(&app, &engine) }
+}
+/// Runs an application built from a program: one window, and no more menus than it needs.
+fn play(own: Value) {
+    let name = own["name"].as_str().unwrap_or("Application").to_string();
+    let mut context = tauri::generate_context!();
+    let config = context.config_mut();
+    config.product_name = Some(name.clone());
+    config.version = own["version"].as_str().map(str::to_string);
+    if let Some(id) = own["id"].as_str() { config.identifier = id.into() }
+    config.app.windows.retain(|w| w.label == "main");
+    for w in &mut config.app.windows {
+        w.title = name.clone();
+        w.url = tauri::WebviewUrl::App("index.html?player".into());
+        (w.min_width, w.min_height) = (Some(240.0), Some(120.0));
+    }
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Arc::new(App::default()))
+        .manage(Card(Some(own)))
+        .menu(move |app| {
+            let item = |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, Some(keys));
+            let first = Submenu::with_items(app, &name, true, &[&PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &PredefinedMenuItem::separator(app)?, &item("quit", &format!("Quit {name}"), "CmdOrCtrl+Q")?])?;
+            let edit = Submenu::with_items(app, "Edit", true, &[&PredefinedMenuItem::cut(app, None)?, &PredefinedMenuItem::copy(app, None)?, &PredefinedMenuItem::paste(app, None)?, &PredefinedMenuItem::select_all(app, None)?])?;
+            let operate = Submenu::with_items(app, "Operate", true, &[&item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("abort", "Stop", "CmdOrCtrl+.")?])?;
+            Menu::with_items(app, &[&first, &edit, &operate])
+        })
+        .on_menu_event(|app, e| if e.id() == "quit" { end(app, &app.state::<Arc<App>>()) } else { let _ = app.emit_to("main", "menu", e.id().as_ref()); })
+        .invoke_handler(tauri::generate_handler![engine, choose, card, fit, leave])
+        .setup(|app| {
+            // Should the page fail, the window still has to come.
+            let app = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(6));
+                if let Some(w) = app.get_webview_window("main").filter(|w| !w.is_visible().unwrap_or(true)) { let _ = w.show(); }
+            });
+            Ok(())
+        })
+        .on_window_event(|w, e| if let WindowEvent::CloseRequested { .. } = e { end(w.app_handle(), &w.state::<Arc<App>>()) })
+        .run(context)
+        .expect("The application could not start");
+}
+
 /// Puts the Arduino sketch in Documents/VIcraft and shows its folder.
 fn firmware(app: &AppHandle) -> Result<(), String> {
     let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("VIcraft").join("VIcraft_Arduino");
@@ -267,7 +354,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &line()?, &item("quit", "Quit VIcraft", "CmdOrCtrl+Q")?,
     ])?;
     let file = Submenu::with_items(app, "File", true, &[
-        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("close", "Close", "CmdOrCtrl+W")?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?, &item("save-vi", "Save a Copy as LabVIEW VI…", "")?,
+        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("project-new", "New Project…", "")?, &item("project-open", "Open Project…", "")?, &item("build", "Build Application…", "")?, &line()?, &item("close", "Close", "CmdOrCtrl+W")?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?, &item("save-vi", "Save a Copy as LabVIEW VI…", "")?,
     ])?;
     let edit = Submenu::with_items(app, "Edit", true, &[
         &item("undo", "Undo", "CmdOrCtrl+Z")?, &item("redo", "Redo", "CmdOrCtrl+Shift+Z")?, &line()?,
@@ -289,6 +376,9 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 fn main() {
+    if let Some(card) = std::env::current_exe().ok().and_then(|p| vicraft_engine::project::inside(&p)) {
+        return play(card);
+    }
     // Started by an AI's program, to talk to the VIcraft that is open.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
         return vicraft_engine::mcp::relay();
@@ -300,6 +390,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(app)
+        .manage(Card(None))
         .manage(tools::Tools::default())
         .menu(menu)
         // The window in front knows whether a text is being typed there.
@@ -326,7 +417,7 @@ fn main() {
             };
             let _ = app.emit_to(front.as_str(), "menu", e.id().as_ref());
         })
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, probe_window, choose, picture, tools::palette])
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, probe_window, project_window, sure, card, leave, choose, picture, tools::palette])
         .setup(|app| {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.
@@ -335,7 +426,7 @@ fn main() {
             tools::watch_pointer(app.clone());
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(6));
-                if !seen(&app, "main") && !seen(&app, "panel") && !seen(&app, "start") {
+                if !seen(&app, "main") && !seen(&app, "panel") && !seen(&app, "start") && !seen(&app, "project") {
                     let _ = show_start(&app);
                 }
             });
@@ -356,8 +447,10 @@ fn main() {
                         "main" if seen(app, "panel") => hide("panel"),
                         "main" | "panel" => w.emit_to("main", "menu", "close"),
                         // Nothing else is open: that was all.
-                        "start" if !seen(app, "main") && !seen(app, "panel") => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
+                        "start" if !["main", "panel", "project"].iter().any(|l| seen(app, l)) => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
                         "start" => w.hide(),
+                        // Its changes are saved already.
+                        "project" => { let r = if seen(app, "main") || seen(app, "panel") { Ok(()) } else { show_start(app) }; r.and_then(|_| app.get_webview_window("project").map_or(Ok(()), |w| w.destroy())) }
                         "splash" => Ok(()),
                         // As in LabVIEW: closed, there are no probes any more.
                         "probes" => w.emit("probe-ask", serde_json::json!({ "do": "clear" })).and_then(|_| w.hide()),

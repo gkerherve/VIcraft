@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { DiagramView, copySelected, deleteSelected } from './Diagram'
 import { Ask } from './Ask'
+import { BuildForm, plain } from './BuildForm'
+import { newProject, pickProject } from './projects'
 import * as E from './edit'
 import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
@@ -22,7 +24,7 @@ import { news } from './news'
 import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
+import { abort, say, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
 
 function Toolbar() {
   const highlight = use((s) => s.highlight), of = use((s) => s.of)
@@ -93,6 +95,7 @@ const acts: Record<string, () => void> = {
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
   grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
+  build: () => set({ building: true }), 'project-new': () => void newProject().catch(say), 'project-open': () => void pickProject().catch(say),
   start: () => void showStart(), news: () => void showStart(true),
   switch: () => showOther(), tile: () => fitWindows(), 'mcp': copyCommand,
 }
@@ -111,7 +114,8 @@ async function wished(m: Wish) {
       await copyCommand()
       await reply({ t: 'error', text: get().message ?? '' })
       set({ message: null })
-    } else if (m.do === 'act') act(m.name)
+    } else if (m.do === 'act' && m.name.startsWith('project-')) await (m.name === 'project-new' ? newProject() : pickProject())
+    else if (m.do === 'act') act(m.name)
     else if (m.do === 'file') await openPath(m.path)
     else if (m.do === 'lesson') await teach(lessons.find((l) => l.name === m.name)!)
     else await open(examples.find((x) => x.name === m.name)!.text)
@@ -120,7 +124,7 @@ async function wished(m: Wish) {
   }
 }
 /** In a sub-VI's window these are for the program it is in. */
-const ofProgram = ['new', 'open', 'save', 'save-as', 'save-vi', 'quit', 'close', 'start', 'news', 'mcp']
+const ofProgram = ['build', 'project-new', 'project-open', 'new', 'open', 'save', 'save-as', 'save-vi', 'quit', 'close', 'start', 'news', 'mcp']
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
 let last = { name: '', at: 0 }
 function act(name: string) {
@@ -129,7 +133,7 @@ function act(name: string) {
   last = { name, at: performance.now() }
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
   if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
-  if (role === 'panel' && !['switch', 'tile', 'grid', 'palette', 'help'].includes(name)) return void send({ t: 'do', name })
+  if (role === 'panel' && !['switch', 'tile', 'grid', 'palette', 'help', ...(subKey ? [] : ['build'])].includes(name)) return void send({ t: 'do', name })
   if (subKey && ofProgram.includes(name)) return void tellSubs({ t: 'act', name })
   acts[name]?.()
 }
@@ -167,6 +171,12 @@ function keys(e: KeyboardEvent) {
   }
 }
 
+/** An application from the program as it is now. */
+function Building() {
+  if (!use((s) => s.building)) return null
+  return <BuildForm start={plain(get().doc.name, get().theme)} program={async () => E.write(get().doc)} close={() => set({ building: false })} />
+}
+
 export function App() {
   const palette = use((s) => s.palette), help = use((s) => s.help || (role === 'diagram' && s.tool === 'ask'))
   const of = use((s) => s.of), name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
@@ -181,7 +191,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView /><Ask />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView /><Ask /><Building />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
@@ -195,6 +205,7 @@ export function App() {
       <Problems />
       <MenuView />
       <IconEditor />
+      <Building />
       <Tip />
     </>
   )

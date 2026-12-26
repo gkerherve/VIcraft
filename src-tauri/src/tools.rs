@@ -163,7 +163,7 @@ pub fn focused(app: &AppHandle, label: &str, on: bool) {
     if on {
         now(app, |n| {
             // No palette lies over Getting Started.
-            n.away = matches!(label, "start" | "splash");
+            n.away = matches!(label, "start" | "splash" | "project");
             if let Some(k) = kind_of(label) {
                 n.active = k;
                 n.front[k] = Some(label.into());
