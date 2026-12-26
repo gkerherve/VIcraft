@@ -1,6 +1,7 @@
 import { type PointerEvent as RPointer, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
+import { windows } from './link'
 import { Plot, ticks } from './Plot'
 import { edit, get, set, setValue, use, useLive } from './store'
 
@@ -152,7 +153,7 @@ function Widget({ n }: { n: Node }) {
   }
   return (
     <div className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')}
-      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [{ text: 'Find terminal', do: () => set({ view: 'both', selected: new Set([n.id]) }) }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
+      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [{ text: 'Find terminal', do: () => { set({ selected: new Set([n.id]) }); windows('switch') } }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       <label>{n.label}</label>
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}><Face n={n} /></div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
@@ -163,12 +164,11 @@ function Widget({ n }: { n: Node }) {
 export function PanelView() {
   const nodes = use((s) => s.doc.nodes)
   const shown = nodes.filter((n) => n.panel)
-  const host = useRef<HTMLDivElement>(null)
   return (
-    <div ref={host} className="panel" onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
-      onContextMenu={(e) => { e.preventDefault(); const r = host.current!.getBoundingClientRect(); set({ picker: { x: e.clientX, y: e.clientY, on: 'panel', wx: e.clientX - r.left + host.current!.scrollLeft, wy: e.clientY - r.top + host.current!.scrollTop } }) }}>
+    <div className="panel" onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
+      onContextMenu={(e) => e.preventDefault()}>
       {shown.map((n) => <Widget key={n.id} n={n} />)}
-      {!shown.length && <p className="hint">Right-click for the Controls palette.</p>}
+      {!shown.length && <p className="hint">Controls and indicators from the Block Diagram window show here.</p>}
     </div>
   )
 }

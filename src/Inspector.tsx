@@ -34,8 +34,8 @@ export function Inspector() {
   const numeric = n.kind === 'num_control' || n.kind === 'num_indicator'
   const open = inputs(n).filter((p) => p.default != null && !wires.some((w) => w.to.node === n.id && w.to.port === p.name))
   return (
-    <aside className="inspector" onKeyDown={(e) => e.stopPropagation()}>
-      <h3>{s.title}</h3>
+    <section className="inspector" aria-label="Properties" onKeyDown={(e) => e.stopPropagation()}>
+      <h3>{s.title}: properties</h3>
       {wrong && <p className="wrong">{wrong}</p>}
       {s.panel && <Field label="Label"><input value={n.label} onChange={(e) => { const label = e.target.value; edit((d) => E.change(d, n.id, { label }), `label${n.id}`) }} /></Field>}
       {(numeric || n.kind === 'num_const') && <Choice n={n} name="rep" label="Representation" options={[['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]} />}
@@ -66,6 +66,6 @@ export function Inspector() {
           </Field>
         )
       })}
-    </aside>
+    </section>
   )
 }

@@ -59,7 +59,7 @@ impl App {
             }
             "snapshot" => {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
-                Ok(run.map_or(Value::Null, |r| snapshot(&r, &args["widths"])))
+                Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))
             }
             _ => Err(format!("Unknown request: {op}")),
         }
@@ -84,7 +84,7 @@ fn end(now: &mut Option<(Arc<Run>, Option<JoinHandle<()>>)>) {
     }
 }
 
-fn snapshot(r: &Run, widths: &Value) -> Value {
+fn snapshot(r: &Run, args: &Value) -> Value {
     // Read first: a program that ends while we look is reported next time,
     // with its last values.
     let running = r.running();
@@ -96,18 +96,20 @@ fn snapshot(r: &Run, widths: &Value) -> Value {
     for (k, n) in s.flags.iter().enumerate() {
         values.insert(n.0.clone(), json!(r.panel.flag(k as u32)));
     }
-    let width = |id: &str| widths[id].as_u64().unwrap_or(400) as usize;
+    let width = |id: &str| args["widths"][id].as_u64().unwrap_or(400) as usize;
     for (k, n) in s.vals.iter().enumerate() {
         let v = r.panel.val(k as u32);
         values.insert(n.0.clone(), if n.2 { panel::curves(&v, width(&n.0)) } else { v.to_json() });
     }
-    let charts: Map<String, Value> = s.charts.iter().enumerate()
+    // The diagram's window draws no charts, and only it shows the wires.
+    let drawn = if args["charts"] == false { &[][..] } else { &s.charts[..] };
+    let charts: Map<String, Value> = drawn.iter().enumerate()
         .map(|(k, c)| (c.0.clone(), json!(r.panel.traces(k as u32, width(&c.0)))))
         .collect();
     let loops: Map<String, Value> =
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
     let mut all = json!({ "running": running, "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
-    if r.watch.load(Relaxed) > 0 {
+    if r.watch.load(Relaxed) > 0 && args["watch"] != false {
         let (seen, lit) = r.watched();
         all["wires"] = seen.iter().map(|(k, v)| (k.clone(), v.to_json())).collect::<Map<_, _>>().into();
         all["lit"] = json!(lit);

@@ -4,7 +4,8 @@
 use klab_engine::api::App;
 use serde_json::Value;
 use std::sync::Arc;
-use tauri::{Manager, State};
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindow, WindowEvent, Wry};
 
 /// Off the window's thread: ending a program waits for its last step.
 #[tauri::command]
@@ -31,15 +32,89 @@ async fn write_program(path: String, text: String) -> Result<(), String> {
     std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, p)).map_err(|e| format!("Could not save {path}: {e}"))
 }
 
+/// Front panel at the left, block diagram at the right, filling the screen.
+fn tile(app: &AppHandle) -> tauri::Result<()> {
+    let (Some(panel), Some(main)) = (app.get_webview_window("panel"), app.get_webview_window("main")) else { return Ok(()) };
+    let Some(m) = main.current_monitor()?.or(app.primary_monitor()?) else { return Ok(()) };
+    let area = m.work_area();
+    let (at, size): (LogicalPosition<f64>, LogicalSize<f64>) = (area.position.to_logical(m.scale_factor()), area.size.to_logical(m.scale_factor()));
+    let left = (size.width * 0.42).round();
+    // Sizes are without the title bar.
+    let bar = main.outer_size()?.height.saturating_sub(main.inner_size()?.height) as f64 / m.scale_factor();
+    let bar = if bar > 0.0 { bar } else { 28.0 };
+    let place = |w: &WebviewWindow, x: f64, width: f64| {
+        w.unmaximize()?;
+        w.set_position(LogicalPosition::new(x, at.y))?;
+        w.set_size(LogicalSize::new(width, size.height - bar))?;
+        w.show()
+    };
+    place(&panel, at.x, left)?;
+    place(&main, at.x + left, size.width - left)
+}
+
+#[tauri::command]
+async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<App>>, what: String) -> Result<(), String> {
+    match what.as_str() {
+        "tile" => tile(&app),
+        "quit" => {
+            // Lets go of the serial ports in good order.
+            let _ = engine.call("abort", Value::Null);
+            app.exit(0);
+            Ok(())
+        }
+        _ => {
+            let other = if window.label() == "main" { "panel" } else { "main" };
+            app.get_webview_window(other).map_or(Ok(()), |w| w.show().and_then(|_| w.unminimize()).and_then(|_| w.set_focus()))
+        }
+    }.map_err(|e| e.to_string())
+}
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let item = |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, if keys.is_empty() { None } else { Some(keys) });
+    let line = || PredefinedMenuItem::separator(app);
+    let own = Submenu::with_items(app, "kLab", true, &[
+        &PredefinedMenuItem::about(app, None, Some(AboutMetadata::default()))?, &line()?,
+        &PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &line()?, &item("quit", "Quit kLab", "CmdOrCtrl+Q")?,
+    ])?;
+    let file = Submenu::with_items(app, "File", true, &[
+        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?,
+    ])?;
+    let edit = Submenu::with_items(app, "Edit", true, &[
+        &item("undo", "Undo", "CmdOrCtrl+Z")?, &item("redo", "Redo", "CmdOrCtrl+Shift+Z")?, &line()?,
+        &PredefinedMenuItem::cut(app, None)?, &PredefinedMenuItem::copy(app, None)?, &PredefinedMenuItem::paste(app, None)?, &line()?,
+        &item("select-all", "Select All", "CmdOrCtrl+A")?, &item("duplicate", "Duplicate", "CmdOrCtrl+D")?, &item("broken", "Remove Broken Wires", "CmdOrCtrl+B")?,
+    ])?;
+    let operate = Submenu::with_items(app, "Operate", true, &[
+        &item("run", "Run", "CmdOrCtrl+R")?, &item("abort", "Abort Execution", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?,
+    ])?;
+    let window = Submenu::with_items(app, "Window", true, &[
+        &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Tile Left and Right", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
+    ])?;
+    Menu::with_items(app, &[&own, &file, &edit, &operate, &window])
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(App::default()))
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program])
+        .menu(menu)
+        // The window in front knows whether a text is being typed there.
+        .on_menu_event(|app, e| {
+            let front = if app.get_webview_window("panel").is_some_and(|w| w.is_focused().unwrap_or(false)) { "panel" } else { "main" };
+            let _ = app.emit_to(front, "menu", e.id().as_ref());
+        })
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows])
+        .setup(|app| {
+            tile(app.handle())?;
+            app.get_webview_window("main").unwrap().set_focus()?;
+            Ok(())
+        })
         .on_window_event(|w, e| {
-            // Lets go of the serial ports in good order.
-            if let tauri::WindowEvent::Destroyed = e {
-                let _ = w.state::<Arc<App>>().call("abort", Value::Null);
+            // The panel only hides. Closing the diagram ends kLab, once the
+            // page has asked about a program that is not saved.
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = if w.label() == "panel" { w.hide() } else { w.emit_to("main", "menu", "quit") };
             }
         })
         .run(tauri::generate_context!())

@@ -1,21 +1,20 @@
 import { useEffect } from 'react'
 import { DiagramView, brief, copySelected, deleteSelected } from './Diagram'
 import * as E from './edit'
-import { Inspector } from './Inspector'
+import { inApp, onMenu, role, send, title, windows } from './link'
 import { spec } from './model'
-import { Palette, Picker, spot } from './Palette'
 import { PanelView } from './Panel'
-import { abort, dirty, edit, findPorts, get, load, newProgram, open, quietly, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
+import { LeftBar, RightBar } from './Toolbars'
+import { abort, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
 
 const examples = Object.entries(import.meta.glob('../examples/*.klab', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
   .map(([, text]) => ({ name: E.read(text).name, text })).sort((a, b) => a.name.localeCompare(b.name))
 
 function Toolbar() {
-  const running = use((s) => s.running), broken = use((s) => s.problems.length), view = use((s) => s.view), highlight = use((s) => s.highlight)
+  const running = use((s) => s.running), broken = use((s) => s.problems.length), highlight = use((s) => s.highlight)
   const name = use((s) => s.doc.name), changed = use(dirty), past = use((s) => s.past.length), future = use((s) => s.future.length)
   return (
     <header>
-      <b className="brand">kLab</b>
       <button className={`run ${broken ? 'broken' : ''}`} disabled={running} onClick={run} title={broken ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}. Click to see.` : 'Run (Ctrl+R)'}>{broken ? '⇏' : '➔'}</button>
       <button className="abort" disabled={!running} onClick={abort} title="Abort execution (Ctrl+.)">⬣</button>
       <button className={highlight ? 'on' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} title="Highlight execution: run slowly and show the values on the wires">💡</button>
@@ -28,9 +27,8 @@ function Toolbar() {
       <button className="wide" onClick={() => save()} title="Save (Ctrl+S)">Save</button>
       <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{examples.map((x) => <option key={x.name}>{x.name}</option>)}</select>
       <span className="name">{name}{changed ? ' *' : ''}</span>
-      <div className="tabs" role="tablist">
-        {([['panel', 'Front Panel'], ['both', 'Both'], ['diagram', 'Block Diagram']] as const).map(([v, t]) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => set({ view: v })}>{t}</button>)}
-      </div>
+      <button className="wide" onClick={() => windows('switch')} title="Show the Front Panel (Ctrl+E)">Front Panel</button>
+      <button className="wide" onClick={() => windows('tile')} title="Both windows side by side (Ctrl+T)">Tile</button>
     </header>
   )
 }
@@ -45,7 +43,7 @@ function Problems() {
       <h4>This program cannot run yet</h4>
       <ul>{list.map((p, k) => {
         const n = nodes.find((q) => q.id === p.node)
-        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? '']), view: get().view === 'panel' ? 'both' : get().view }) }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
+        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? ''])}) }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
       })}</ul>
       <button onClick={() => set({ showProblems: false })}>Close</button>
     </div>
@@ -90,50 +88,78 @@ function MenuView() {
   )
 }
 
-const mouse = { x: 200, y: 200 }
+/** Everything the menu bar and the keys can ask for. */
+const acts: Record<string, () => void> = {
+  new: newProgram, open: () => open(), save: () => save(), 'save-as': () => save(true), quit,
+  undo, redo, duplicate: copySelected, delete: deleteSelected,
+  'select-all': () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }),
+  broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
+  run, abort, highlight: () => setHighlight(!get().highlight),
+  switch: () => windows('switch'), tile: () => windows('tile'),
+}
+const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
+let last = { name: '', at: 0 }
+function act(name: string) {
+  // A shortcut may come both from the menu bar and from the page.
+  if (name === last.name && performance.now() - last.at < 90) return
+  last = { name, at: performance.now() }
+  if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
+  if (role === 'panel' && !['switch', 'tile'].includes(name)) return void send({ t: 'do', name })
+  acts[name]?.()
+}
+const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', d: 'duplicate', e: 'switch', t: 'tile', b: 'broken', a: 'select-all' }
+
 function keys(e: KeyboardEvent) {
-  const cmd = e.ctrlKey || e.metaKey, k = e.key.toLowerCase()
-  const typing = (e.target as HTMLElement).matches?.('input, textarea, select')
-  const act: (() => void) | undefined = cmd
-    ? { z: typing ? undefined : e.shiftKey ? redo : undo, y: typing ? undefined : redo, s: () => save(e.shiftKey), o: () => open(), n: newProgram, r: run, '.': abort, d: copySelected,
-        e: () => set({ view: get().view === 'panel' ? 'diagram' : 'panel' }), t: () => set({ view: 'both' }),
-        b: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
-        a: typing ? undefined : () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }),
-        ' ': () => set({ picker: { ...mouse, on: get().view === 'panel' ? 'panel' : 'diagram', wx: spot.x, wy: spot.y } }) }[k]
-    : typing ? undefined
-    : { delete: deleteSelected, backspace: deleteSelected, escape: () => set({ wiring: null, drawing: null, menu: null, picker: null, selected: new Set() }) }[k]
-  if (!act) return
-  e.preventDefault()
-  act()
+  const k = e.key.toLowerCase()
+  if (e.ctrlKey || e.metaKey) {
+    if (k === ' ' && role === 'diagram') {
+      e.preventDefault()
+      return void dispatchEvent(new Event('klab-find'))
+    }
+    const name = e.shiftKey ? ({ z: 'redo', s: 'save-as' } as Record<string, string>)[k] : shortcuts[k]
+    if (!name || (typing() && ['z', 'y', 'a'].includes(k))) return
+    e.preventDefault()
+    return act(name)
+  }
+  if (typing()) return
+  if (k === 'escape') set({ wiring: null, drawing: null, placing: null, menu: null, selected: new Set() })
+  if ((k === 'delete' || k === 'backspace') && !(role === 'panel' && get().running)) {
+    e.preventDefault()
+    act('delete')
+  }
 }
 
 export function App() {
-  const view = use((s) => s.view)
+  const name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
   useEffect(() => {
-    const at = (e: PointerEvent) => Object.assign(mouse, { x: e.clientX, y: e.clientY })
-    const leave = (e: BeforeUnloadEvent) => { if (dirty(get())) e.preventDefault() }
+    title(`${changed ? '• ' : ''}${name} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
+  }, [name, changed])
+  useEffect(() => {
+    const leave = (e: BeforeUnloadEvent) => { if (role === 'diagram' && dirty(get())) e.preventDefault() }
     addEventListener('keydown', keys)
-    addEventListener('pointermove', at)
-    if (!('__TAURI_INTERNALS__' in window)) addEventListener('beforeunload', leave)
-    findPorts()
-    if (!get().doc.nodes.length) load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)
-    return () => { removeEventListener('keydown', keys); removeEventListener('pointermove', at); removeEventListener('beforeunload', leave) }
+    if (!inApp) addEventListener('beforeunload', leave)
+    return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
+  if (role === 'panel') return <><PanelView /><Problems /><MenuView /></>
   return (
     <>
       <Toolbar />
       <main>
-        <Palette />
-        <div className={`views ${view}`}>
-          {view !== 'diagram' && <PanelView />}
-          {view !== 'panel' && <DiagramView />}
-        </div>
-        <Inspector />
+        <LeftBar />
+        <DiagramView />
+        <RightBar />
       </main>
       <Probes />
       <Problems />
-      <Picker />
       <MenuView />
     </>
   )
+}
+
+// Once for the window, however often React draws it.
+onMenu(act)
+connectWindows(act)
+if (role === 'diagram') {
+  findPorts()
+  load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)
 }

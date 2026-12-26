@@ -1,7 +1,7 @@
 import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as E from './edit'
 import { type Diagram as At, type Node, type Term, type Wire, frames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
-import { spot } from './Palette'
+import { put } from './Toolbars'
 import { type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
@@ -301,6 +301,7 @@ export function DiagramView() {
   const doc = use((s) => s.doc)
   const wiring = use((s) => s.wiring)
   const drawing = use((s) => s.drawing)
+  const placing = use((s) => s.placing)
   const host = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ x: 20, y: 20, k: 1 })
   const [mouse, setMouse] = useState({ x: 0, y: 0 })
@@ -350,7 +351,7 @@ export function DiagramView() {
   }
 
   const grab = useRef((e: RPointer, id: string, how?: 'size') => {
-    if (e.button !== 0 || get().drawing) return
+    if (e.button !== 0 || get().drawing || get().placing) return
     e.stopPropagation()
     let ids = get().selected
     if (e.shiftKey) {
@@ -377,13 +378,13 @@ export function DiagramView() {
 
   const down = (e: RPointer) => {
     const p = toWorld(e.clientX, e.clientY)
-    Object.assign(spot, { x: Math.round(p.x), y: Math.round(p.y) })
     if (e.button === 1) {
       const v = view
       return follow((m) => setView({ ...v, x: v.x + m.clientX - e.clientX, y: v.y + m.clientY - e.clientY }), () => {})
     }
     if (e.button !== 0) return
     ;(document.activeElement as HTMLElement | null)?.blur()
+    if (placing) return put(placing, p)
     if (wiring) return set({ wiring: null })
     const kind = drawing
     let box: Rubber = { x: p.x, y: p.y, w: 0, h: 0, draws: !!kind }
@@ -406,17 +407,19 @@ export function DiagramView() {
   }
   const line = wiring && (wiring.dir === 'out' ? route(wiring, mouse) : route(mouse, wiring))
   return (
-    <div ref={host} className={`diagram ${drawing ? 'drawing' : ''} ${wiring ? 'wiring' : ''}`} onPointerDown={down}
-      onPointerMove={(e) => { if (wiring) setMouse(toWorld(e.clientX, e.clientY)) }}
+    <div ref={host} className={`diagram ${drawing ? 'drawing' : ''} ${wiring || placing ? 'wiring' : ''}`} onPointerDown={down}
+      onPointerMove={(e) => { if (wiring || placing) setMouse(toWorld(e.clientX, e.clientY)) }}
+      onPointerUp={(e) => { if (get().placing && e.button === 0) put(get().placing!, toWorld(e.clientX, e.clientY)) }}
       onPointerDownCapture={(e) => setMouse(toWorld(e.clientX, e.clientY))}
-      onContextMenu={(e) => { e.preventDefault(); if (wiring || drawing) return set({ wiring: null, drawing: null }); const p = toWorld(e.clientX, e.clientY); set({ picker: { x: e.clientX, y: e.clientY, on: 'diagram', wx: p.x, wy: p.y } }) }}
+      onContextMenu={(e) => { e.preventDefault(); set({ wiring: null, drawing: null, placing: null }) }}
       style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${20 * view.k}px ${20 * view.k}px` }}>
       <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <Layer at={{ parent: null, frame: 0 }} nodes={doc.nodes} wires={doc.wires} grab={grab} />
         {line && <svg className="wires rubber"><path d={'M' + line.map((p) => p.join(' ')).join('L')} /></svg>}
+        {placing && <div className="ghost" style={{ left: mouse.x - 18, top: mouse.y - 14, color: placing.colour, borderColor: placing.colour }}>{placing.symbol}</div>}
         {rubber && <div className={`box ${rubber.draws ? 'draws' : ''}`} style={{ left: rubber.x, top: rubber.y, width: rubber.w, height: rubber.h }} />}
       </div>
-      {!doc.nodes.length && <p className="hint">Right-click for the Functions palette, or press Ctrl+Space and type a name.</p>}
+      {!doc.nodes.length && <p className="hint">Pick something from the toolbars at the sides, then click here to put it down.</p>}
       {drawing && <p className="hint">Drag a box for the {spec(drawing).title}. What is inside it goes into it.</p>}
     </div>
   )

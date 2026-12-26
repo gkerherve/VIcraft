@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from 'react'
 import { call, openFile, saveFile } from './api'
 import { read, tidy, write } from './edit'
+import { inApp, listen, role, send, windows } from './link'
 import type { Doc, Term } from './model'
+import type { Entry } from './Toolbars'
 
 export interface Problem { node: string | null; wire: string | null; message: string }
 export interface Trace { first: number; count: number; step: number; lo: (number | null)[]; hi: (number | null)[] }
@@ -29,7 +31,6 @@ interface State {
   problems: Problem[]
   types: Record<string, string>
   coerced: Set<string>
-  view: 'both' | 'panel' | 'diagram'
   highlight: boolean
   /** Outputs ("node:port") whose values are shown. */
   probes: string[]
@@ -37,8 +38,8 @@ interface State {
   showProblems: boolean
   message: string | null
   menu: Menu | null
-  /** The palette opened at a point, and what it puts things into. */
-  picker: { x: number; y: number; on: 'panel' | 'diagram'; wx: number; wy: number } | null
+  /** Picked from a toolbar, to be put down on the diagram. */
+  placing: Entry | null
   /** A structure to be drawn. */
   drawing: string | null
   wiring: Term | null
@@ -47,19 +48,67 @@ interface State {
 
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), view: 'both', highlight: false,
-  probes: [], running: false, showProblems: false, message: null, menu: null, picker: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false,
+  probes: [], running: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state
 export function set(p: Partial<State>) {
+  take(p)
+  if (role === 'diagram') tell(p)
+  else {
+    if (p.selected) send({ t: 'select', ids: [...p.selected] })
+    if (p.message !== undefined) send({ t: 'message', text: p.message })
+  }
+}
+function take(p: Partial<State>) {
   state = { ...state, ...p }
   listeners.forEach((f) => f())
+}
+
+/** Changes the panel's window has sent, and those this one has taken in. */
+let sent = 0, taken = 0
+const shared = ['doc', 'selected', 'running', 'message'] as const
+let news = new Set<(typeof shared)[number]>()
+/** Diagram: tells the panel's window, once for all that changes together. */
+function tell(p: Partial<State>) {
+  const first = !news.size
+  for (const k of shared) if (k in p) news.add(k)
+  if (first && news.size) queueMicrotask(() => {
+    const m: Record<string, unknown> = {}
+    for (const k of news) m[k] = k === 'selected' ? [...state.selected] : state[k]
+    news = new Set()
+    send({ t: 'state', ack: taken, ...m })
+  })
+}
+export async function connectWindows(act: (name: string) => void) {
+  await listen((m) => {
+    switch (m.t) {
+      case 'hello': return tell(state)
+      case 'state': {
+        const { t: _, ack, doc, selected, ...rest } = m
+        const was = state.running
+        // Older than what has been done here since: wait for the next.
+        take({ ...rest, ...(doc && ack >= sent ? { doc } : {}), ...(selected ? { selected: new Set(selected) } : {}) })
+        if (doc && ack >= sent && !doc.nodes.some((n) => n.id in live.values || n.id in live.charts)) setLive(nothing)
+        if (state.running && !was) poll()
+        return
+      }
+      case 'doc': taken = m.n; return m.join === 'quiet' ? quietly(() => m.doc) : edit(() => m.doc, m.join)
+      case 'value': taken = m.n; return keep(m.id, m.value)
+      case 'select': return set({ selected: new Set(m.ids) })
+      case 'message': return set({ message: m.text })
+      case 'do': return act(m.name)
+    }
+  })
+  if (role === 'panel') send({ t: 'hello' })
+  else tell(state)
 }
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))
 export const use = <T>(f: (s: State) => T): T => useSyncExternalStore(subscribe, () => f(state))
 
-let live: Live = { running: false, failure: null, values: {}, charts: {}, loops: {} }
+const nothing: Live = { running: false, failure: null, values: {}, charts: {}, loops: {} }
+let live = nothing
 const liveListeners = new Set<() => void>()
 const subscribeLive = (f: () => void) => (liveListeners.add(f), () => void liveListeners.delete(f))
 export const useLive = <T>(f: (s: Live) => T): T => useSyncExternalStore(subscribeLive, () => f(live))
@@ -75,6 +124,10 @@ let joined = ''
 export function edit(f: (d: Doc) => Doc, join = '') {
   const doc = f(state.doc)
   if (doc === state.doc) return
+  if (role === 'panel') {
+    take({ doc })
+    return void send({ t: 'doc', n: ++sent, doc, join })
+  }
   const go = join && join === joined
   joined = join
   set({ doc, past: go ? state.past : [...state.past.slice(-199), state.doc], future: [] })
@@ -82,8 +135,15 @@ export function edit(f: (d: Doc) => Doc, join = '') {
 }
 /** A change that undo leaves alone: a control's value, the frame shown. */
 export function quietly(f: (d: Doc) => Doc) {
-  set({ doc: f(state.doc) })
+  const doc = f(state.doc)
+  if (role === 'panel') {
+    take({ doc })
+    return void send({ t: 'doc', n: ++sent, doc, join: 'quiet' })
+  }
+  set({ doc })
 }
+const keep = (id: string, value: number | boolean | string) =>
+  quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) }))
 export function undo() {
   const doc = state.past.at(-1)
   if (!doc) return
@@ -145,7 +205,11 @@ export function setValue(id: string, value: number | boolean | string, latch = f
     setLive({ ...live, values: { ...live.values, [id]: value } })
     call('set', { id, value }).catch(say)
   }
-  if (!latch) quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) }))
+  if (latch) return
+  if (role === 'panel') {
+    take({ doc: { ...state.doc, nodes: state.doc.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) } })
+    send({ t: 'value', n: ++sent, id, value })
+  } else keep(id, value)
 }
 
 /** At the next picture; a covered window gets none, so then a little later. */
@@ -157,11 +221,13 @@ function next(f: () => void) {
 }
 async function poll() {
   try {
-    const l = await call<Live | null>('snapshot', { widths })
+    const l = await call<Live | null>('snapshot', role === 'panel' ? { widths, watch: false } : { charts: false })
     if (l) setLive(l)
     if (l?.running) return next(poll)
+    if (role === 'panel') return // the diagram's window says when it is over
     set({ running: false, message: l?.failure?.message ?? state.message, selected: l?.failure?.node ? new Set([l.failure.node]) : state.selected })
   } catch (e) {
+    if (role === 'panel') return
     set({ running: false })
     say(e)
   }
@@ -173,14 +239,17 @@ export async function load(doc: Doc, path: string | null) {
   joined = ''
   doc = tidy(doc)
   set({ doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
-  setLive({ running: false, failure: null, values: {}, charts: {}, loops: {} })
+  setLive(nothing)
   check()
 }
 async function mayLeave() {
   if (!dirty(state)) return true
-  if (!('__TAURI_INTERNALS__' in window)) return confirm(`Leave “${state.doc.name}” without saving it?`)
+  if (!inApp) return confirm(`Leave “${state.doc.name}” without saving it?`)
   const { ask } = await import('@tauri-apps/plugin-dialog')
   return ask(`Leave “${state.doc.name}” without saving it?`, { title: 'kLab', kind: 'warning' })
+}
+export async function quit() {
+  if (await mayLeave()) windows('quit')
 }
 export async function newProgram() {
   if (await mayLeave()) load({ ...empty }, null)
