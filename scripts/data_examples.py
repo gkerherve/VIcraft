@@ -182,4 +182,51 @@ with p.loop("for", n) as l:
 p.show(last, "last", "Last value", (20, 110, 170, 64), num(rep="i32")); p.show(final, "final", "Last value, conditional: odd turns", (20, 190, 230, 64), num(rep="i32"))
 for k, (v, id, title) in enumerate(((each, "each", "Indexing: every turn"), (some, "some", "Conditional: odd turns only"), (joined, "joined", "Concatenating: turn, square, turn…"))): p.o("array_indicator", v, id=id, label=title, panel=(270 + 230 * k, 20, 220, 330))
 p.save()
+# --- galleries: every shape at work. (style, label, w, h, range...) in rows as wide as the panel.
+def rows(items, y=20, wide=980, gap=14):
+    x, high = 20, 0
+    for q in items:
+        w, h = q[2], q[3]
+        if x + w > wide: x, y, high = 20, y + high + gap, 0
+        yield q, (x, y, w, h); x += w + gap; high = max(high, h)
+STOPS = [("stop", "Stop button", 120, 64), ("stop_round", "Round", 90, 110), ("stop_sign", "Stop sign", 90, 110), ("stop_emergency", "Emergency", 120, 140), ("stop_mushroom", "Mushroom", 110, 120), ("stop_lighted", "Lighted", 110, 104), ("stop_key", "Key", 80, 90),
+         ("stop_pill", "Rounded", 130, 70), ("stop_line", "Outlined", 130, 74), ("stop_hazard", "Striped", 150, 96), ("stop_cross", "Cancel", 80, 100), ("stop_hand", "Hand", 90, 110), ("stop_start", "Start/Stop", 140, 80)]
+p = A("Gallery: stop buttons (any of them stops it)", "gallery-stops")
+with p.loop("while") as l:
+    b = [p.ask(s, t, at, dict(style=s, action="latch", value=False), "bool_control") for (s, t, *_), at in rows(STOPS, wide=760)]
+    p.o("wait", 50); p.wire(p.o("any", p.many(*b)), f"{l.id}.stop", l.id); p.show(l.i, "turns", "Turns so far", (20, 400, 190, 90), num("seven", rep="i32"))
+p.save()
+SW = [("switch", "Switch", 120, 64), ("vswitch", "Vertical", 80, 100), ("slide", "Slide", 120, 64), ("rocker", "Rocker", 80, 110), ("toggle", "Toggle", 80, 110), ("check", "Checkbox", 120, 64), ("lamp", "Lighted", 120, 74), ("power", "Power", 90, 110), ("touch", "Touch key", 100, 104), ("segment", "Selector", 140, 74),
+      ("key", "Key", 100, 124), ("rotary", "Rotary", 100, 124), ("breaker", "Breaker", 80, 130), ("dip", "DIP", 110, 90), ("wall", "Wall", 90, 130), ("lever", "Lever", 100, 130), ("start", "Start", 90, 110)]
+LED = [("led", "Round", 90, 80), ("square", "Square", 90, 80), ("diamond", "Diamond", 80, 90), ("bar_led", "Long", 130, 64), ("arrow_led", "Arrow", 90, 90), ("plate", "On/Off", 110, 64), ("jewel", "Panel lamp", 80, 96), ("bulb", "Bulb", 90, 124), ("beacon", "Beacon", 100, 114),
+       ("tick", "Tick or cross", 100, 96), ("verdict", "Pass/Fail", 120, 74), ("warning", "Warning", 100, 106), ("traffic", "Traffic", 80, 140), ("valve", "Valve", 110, 110), ("pump", "Pump", 100, 116), ("fan", "Fan", 100, 116), ("heater", "Heater", 110, 110)]
+p = A("Gallery: each switch and its lamp", "gallery-switches")
+with p.loop("while") as l:
+    top = list(rows(SW)); low = list(rows(LED, y=440))
+    for k, (((s, t, *_), at), ((d, u, *_), to)) in enumerate(zip(top, low)):
+        p.show(p.ask(f"c{k}", t, at, dict(style=s, action="switch", value=k % 2 == 0), "bool_control"), f"d{k}", t, to, dict(style=d), "bool_indicator")
+    p.stop(l, (870, 755, 110, 64))
+p.save()
+GA = [("digital", "Digital", 160, 74), ("seven", "Seven segments", 190, 90), ("gauge", "Gauge", 130, 150), ("meter", "Meter", 160, 140), ("zones", "Zones", 160, 150), ("ringgauge", "Ring", 130, 140), ("pie", "Pie", 120, 140), ("compass", "Compass", 130, 170), ("battery", "Battery", 140, 100), ("signal", "Signal", 120, 130),
+      ("hprogress", "Progress", 190, 80), ("hgrad", "Graduated", 190, 94), ("hleds", "LED bar", 210, 110), ("vleds", "LED bar, upright", 110, 220), ("vprogress", "Upright", 90, 190), ("vgrad", "Upright steps", 100, 190), ("tank", "Tank", 90, 190), ("silo", "Silo", 110, 190), ("flask", "Flask", 110, 190), ("thermometer", "Thermometer", 100, 190)]
+p = A("Gallery: one knob moves every gauge", "gallery-gauges", skin="silver")
+with p.loop("while") as l:
+    v = p.ask("knob", "Turn me", (20, 20, 170, 190), num("bigdial", 0, 100, 60)); p.stop(l, (20, 230, 110, 64))
+    for k, ((s, t, *_), (x, y, w, h)) in enumerate(rows(GA, wide=900)): p.show(v, f"g{k}", t, (x + 190, y, w, h), num(s, 0, 360 if s == "compass" else 100, format="fixed", digits=1))
+p.save()
+KN = [("knob", "Knob", 130, 150), ("dial", "Dial", 130, 150), ("pot", "Pointer knob", 130, 150), ("ringknob", "Ring of lights", 130, 150), ("bigdial", "Ring slider", 130, 150), ("wheel", "Thumbwheel", 100, 180), ("fader", "Fader", 90, 210), ("vslider", "Slider", 90, 190), ("vpointer", "Pointer", 90, 190), ("vround", "Round", 90, 190),
+      ("slider", "Slider", 170, 84), ("hpointer", "Pointer", 170, 84), ("hround", "Round", 170, 84), ("hscroll", "Scrollbar", 190, 74), ("wedge", "Volume", 180, 120), ("blocks", "Blocks", 200, 100), ("stars", "Stars", 180, 90), ("stepper", "Stepper", 150, 70), ("numeric", "Number", 120, 64)]
+p = A("Gallery: mixing desk, every knob and slider in one chart", "gallery-knobs")
+with p.loop("while") as l:
+    refs = [p.ask(f"k{k}", t, at, num(s, 0, 5 if s == "stars" else 10, (k * 3) % 10 if s != "stars" else 3, "i32" if s == "stars" else "dbl"), "num_control") for k, ((s, t, *_), at) in enumerate(rows(KN))]
+    p.o("graph", p.many(*refs), id="all", label="All of them, from left to right", props=dict(auto=False, min=0, max=10, look="stairs"), panel=(20, 640, 800, 180)); p.stop(l, (840, 640, 120, 64))
+p.save()
+p = A("Gallery: choices and texts", "gallery-choices"); it = "Slow, Normal, Fast"
+with p.loop("while") as l:
+    c = [p.ask(f"c{k}", t, at, num(s, 0, 2, 1, "i32", items=it), "num_control") for k, ((s, t, *_), at) in enumerate(rows([("ring", "Text ring", 140, 64), ("tabs", "Tabs", 220, 64), ("radio", "Radio buttons", 130, 110), ("listbox", "List box", 150, 120), ("selector", "Rotary selector", 170, 150)]))]
+    p.show(p.many(*c), "nr", "The numbers they give", (20, 180, 190, 160), {}, "array_indicator")
+    a = [p.ask(f"t{k}", t, (x, y, w, h), dict(style=s, value=v), "str_control") for k, ((s, t, w, h, v), (x, y, w, h)) in enumerate(rows([("line", "Single line", 200, 58, "12.4 mV"), ("search", "Search", 200, 58, "peak"), ("note", "Note", 170, 140, "Change the filter on Monday"), ("code", "Code", 260, 130, "x = 1\ny = x + 2")], y=360))]
+    for k, ((s, t, w, h, src), at) in enumerate(rows([("lcd", "LCD", 200, 84, 0), ("badge", "Badge", 120, 58, 1), ("bubble", "Bubble", 220, 100, 2), ("paper", "Paper", 220, 150, 3), ("banner", "Banner", 280, 66, 0), ("terminal", "Terminal", 280, 120, 3), ("headline", "Headline", 240, 70, 0)], y=530)): p.words(a[src], f"s{k}", t, at, s)
+    p.stop(l, (850, 20, 110, 64))
+p.save()
 subprocess.run(["node", os.path.join(HERE, "neat.mjs"), *made], cwd=os.path.join(HERE, ".."), check=True)

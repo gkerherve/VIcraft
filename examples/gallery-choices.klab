@@ -1,0 +1,616 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Gallery: choices and texts",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 527.4,
+   "h": 798,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Text ring",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "items": "Slow, Normal, Fast"
+   },
+   "inputs": {},
+   "id": "c0",
+   "kind": "num_control",
+   "x": 90,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 140,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Tabs",
+   "props": {
+    "style": "tabs",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "items": "Slow, Normal, Fast"
+   },
+   "inputs": {},
+   "id": "c1",
+   "kind": "num_control",
+   "x": 90,
+   "y": 150,
+   "panel": {
+    "x": 174,
+    "y": 20,
+    "w": 220,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Radio buttons",
+   "props": {
+    "style": "radio",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "items": "Slow, Normal, Fast"
+   },
+   "inputs": {},
+   "id": "c2",
+   "kind": "num_control",
+   "x": 90,
+   "y": 213,
+   "panel": {
+    "x": 408,
+    "y": 20,
+    "w": 130,
+    "h": 110
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "List box",
+   "props": {
+    "style": "listbox",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "items": "Slow, Normal, Fast"
+   },
+   "inputs": {},
+   "id": "c3",
+   "kind": "num_control",
+   "x": 90,
+   "y": 276,
+   "panel": {
+    "x": 552,
+    "y": 20,
+    "w": 150,
+    "h": 120
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Rotary selector",
+   "props": {
+    "style": "selector",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 2,
+    "items": "Slow, Normal, Fast"
+   },
+   "inputs": {},
+   "id": "c4",
+   "kind": "num_control",
+   "x": 90,
+   "y": 339,
+   "panel": {
+    "x": 716,
+    "y": 20,
+    "w": 170,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 5
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "array_build",
+   "x": 286,
+   "y": 201
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "The numbers they give",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "nr",
+   "kind": "array_indicator",
+   "x": 383,
+   "y": 213,
+   "panel": {
+    "x": 20,
+    "y": 180,
+    "w": 190,
+    "h": 160
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Single line",
+   "props": {
+    "style": "line",
+    "value": "12.4 mV"
+   },
+   "inputs": {},
+   "id": "t0",
+   "kind": "str_control",
+   "x": 90,
+   "y": 402,
+   "panel": {
+    "x": 20,
+    "y": 360,
+    "w": 200,
+    "h": 58
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Search",
+   "props": {
+    "style": "search",
+    "value": "peak"
+   },
+   "inputs": {},
+   "id": "t1",
+   "kind": "str_control",
+   "x": 90,
+   "y": 513,
+   "panel": {
+    "x": 234,
+    "y": 360,
+    "w": 200,
+    "h": 58
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Note",
+   "props": {
+    "style": "note",
+    "value": "Change the filter on Monday"
+   },
+   "inputs": {},
+   "id": "t2",
+   "kind": "str_control",
+   "x": 90,
+   "y": 576,
+   "panel": {
+    "x": 448,
+    "y": 360,
+    "w": 170,
+    "h": 140
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Code",
+   "props": {
+    "style": "code",
+    "value": "x = 1\ny = x + 2"
+   },
+   "inputs": {},
+   "id": "t3",
+   "kind": "str_control",
+   "x": 90,
+   "y": 639,
+   "panel": {
+    "x": 632,
+    "y": 360,
+    "w": 260,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "LCD",
+   "props": {
+    "style": "lcd"
+   },
+   "inputs": {},
+   "id": "s0",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 321,
+   "panel": {
+    "x": 20,
+    "y": 530,
+    "w": 200,
+    "h": 84
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Badge",
+   "props": {
+    "style": "badge"
+   },
+   "inputs": {},
+   "id": "s1",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 510,
+   "panel": {
+    "x": 234,
+    "y": 530,
+    "w": 120,
+    "h": 58
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Bubble",
+   "props": {
+    "style": "bubble"
+   },
+   "inputs": {},
+   "id": "s2",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 573,
+   "panel": {
+    "x": 368,
+    "y": 530,
+    "w": 220,
+    "h": 100
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Paper",
+   "props": {
+    "style": "paper"
+   },
+   "inputs": {},
+   "id": "s3",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 636,
+   "panel": {
+    "x": 602,
+    "y": 530,
+    "w": 220,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Banner",
+   "props": {
+    "style": "banner"
+   },
+   "inputs": {},
+   "id": "s4",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 384,
+   "panel": {
+    "x": 20,
+    "y": 694,
+    "w": 280,
+    "h": 66
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Terminal",
+   "props": {
+    "style": "terminal"
+   },
+   "inputs": {},
+   "id": "s5",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 699,
+   "panel": {
+    "x": 314,
+    "y": 694,
+    "w": 280,
+    "h": 120
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Headline",
+   "props": {
+    "style": "headline"
+   },
+   "inputs": {},
+   "id": "s6",
+   "kind": "str_indicator",
+   "x": 282,
+   "y": 447,
+   "panel": {
+    "x": 608,
+    "y": 694,
+    "w": 240,
+    "h": 70
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n20",
+   "kind": "wait",
+   "x": 90,
+   "y": 762
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 409.4,
+   "y": 762,
+   "panel": {
+    "x": 850,
+    "y": 20,
+    "w": 110,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "c0",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "element 0"
+   },
+   "bend": [
+    226
+   ],
+   "auto": true
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "c1",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "c2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "element 2"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "c3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "element 3"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "c4",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "element 4"
+   },
+   "bend": [
+    190
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "array"
+   },
+   "to": {
+    "node": "nr",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t0",
+    "port": "value"
+   },
+   "to": {
+    "node": "s0",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t1",
+    "port": "value"
+   },
+   "to": {
+    "node": "s1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t2",
+    "port": "value"
+   },
+   "to": {
+    "node": "s2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t3",
+    "port": "value"
+   },
+   "to": {
+    "node": "s3",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t0",
+    "port": "value"
+   },
+   "to": {
+    "node": "s4",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t3",
+    "port": "value"
+   },
+   "to": {
+    "node": "s5",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t0",
+    "port": "value"
+   },
+   "to": {
+    "node": "s6",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

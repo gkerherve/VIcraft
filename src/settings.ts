@@ -2,6 +2,7 @@
 import * as E from './edit'
 import { convert, listTypes } from './lists'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
+import { worded } from './art'
 import { formats } from './format'
 import { type Node, inputs, spec, typeName } from './model'
 import { type MenuItem, edit, findPorts, get } from './store'
@@ -43,13 +44,17 @@ export function settings(n: Node): MenuItem[] {
     })
     const item = (q: Shape): MenuItem => ({ text: q.title, ticked: (now().props.style ?? 'shown') === q.style, do: () => wear(q) })
     const [a, b] = [own.filter((q) => q.as === s.panel), own.filter((q) => q.as !== s.panel)]
-    out.push({ text: 'Style', note: shapes.find((q) => q.style === style)?.title, sub: () => [...a.map(item), ...(b.length ? [null, ...b.map(item)] : [])] })
+    out.push({ text: 'Style', note: shapes.find((q) => q.style === style)?.title, sub: () => {
+      const groups = [...new Set([...a, ...b].map((q) => q.group))]
+      if (groups.length < 2) return [...a.map(item), ...(b.length ? [null, ...b.map(item)] : [])]
+      return groups.map((g) => ({ text: g, note: own.find((q) => q.group === g && q.style === (now().props.style ?? 'shown'))?.title, sub: () => own.filter((q) => q.group === g).map(item) }))
+    } })
   }
   if (n.kind === 'bool_control') out.push(choice('action', 'Mechanical action', [['switch', 'Switch when pressed'], ['latch', 'Latch when pressed']]))
   if (listed.has(style)) out.push({ text: 'Choices', sign: '☰', field: { value: itemsOf(n.props).join(', '), give: (v) => give({ items: v }, 'items') } })
   if (shapes && !isGraph(n.kind)) out.push({ text: 'Colour', sign: '🎨', note: n.props.tone || 'Automatic', sub: () => [{ text: 'Automatic', ticked: !now().props.tone, stay: true, do: () => give({ tone: '' }) }, { text: '', colours: { list: tones, value: now().props.tone, give: (v: string) => give({ tone: v }, 'tone') } }] })
   if (s.panel) out.push({ text: 'Look', sign: '◩', note: skins.find((q) => q[0] === (n.props.skin ?? ''))?.[1], sub: () => [...skins.map(([v, t]) => ({ text: t, ticked: (now().props.skin ?? '') === v, stay: true, do: () => give({ skin: v }) })), null, { text: 'Use this look for all', do: () => dress(now().props.skin ?? '') }] })
-  if (['button', 'lamp', 'round', 'check'].includes(style)) out.push(words('text', 'Text on it'))
+  if (worded.has(style)) out.push(words('text', 'Text on it'))
   if (numeric || n.kind === 'num_const') out.push(choice('rep', 'Representation', [['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]))
   if (numeric) {
     const whole = n.props.rep === 'i32', how = n.props.format ?? 'auto'

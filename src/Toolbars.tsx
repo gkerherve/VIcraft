@@ -7,7 +7,7 @@ import { Picture } from './pictures'
 import { type Doc, type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
 import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
 import { used } from './subvi'
-import { booleans, numbers, texts } from './faces'
+import { allShapes, booleans, numbers, texts } from './faces'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
 
 /** Things to put on the diagram. A numeric control has many faces. */
@@ -32,7 +32,7 @@ function tint(s: Spec) {
   const t = (s.out[0]?.type ?? s.in[0]?.type ?? '').replace(/[[\]]/g, '')
   return colours[t === 'rep' || t === 'N' || t === 'D' || t === 'plot' || t === 'curve' || t === 'xy' || t === 'grid' || t === 'groups' ? 'dbl' : t === 'L' || t === 'B' ? 'bool' : t] ?? '#4a5160'
 }
-export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol, ...(props.type ? { colour: colours[props.type.slice(1, -1)] } : {}) })) : [entry(s)]))
+export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol, group: allShapes.find((q) => q.title === title)?.group ?? s.group, ...(props.type ? { colour: colours[props.type.slice(1, -1)] } : {}) })) : [entry(s)]))
   .concat([{ kind: 'num_const', title: 'Integer constant', group: 'Numeric', symbol: '12', props: { rep: 'i32' }, panel: false, colour: colours.i32 }])
 
 
@@ -78,7 +78,7 @@ const left: Group[] = [
   ['Timing', '⏱', colours.i32], ['Signal Processing', '∿', colours.dbl], ['Sub-VIs', '▣', '#4a5160'],
 ]
 const right: Group[] = [
-  ['Numeric controls', '◴', colours.dbl], ['Boolean controls', '◉', colours.bool], ['String controls', 'abc', colours.str], ['Array controls', '[ ]', colours.dbl], ['Graph controls', '∿', colours.dbl],
+  ['Numeric controls', '1.2', colours.dbl], ['Knobs and sliders', '◴', colours.dbl], ['Choices', '☰', colours.i32], ['Gauges and bars', '◔', colours.dbl], ['Stop buttons', '■', '#cf2e2e'], ['Boolean controls', '◉', colours.bool], ['Lamps and signs', '●', colours.bool], ['String controls', 'abc', colours.str], ['Array controls', '[ ]', colours.dbl], ['Graph controls', '∿', colours.dbl],
   ['Arduino', '∞', colours.board], ['Serial', '⇄', colours.serial], ['File I/O', '🗎', '#5a6472'], ['Dialog & Error', '!', colours.err],
 ]
 
@@ -87,7 +87,7 @@ const sections: [string, string[]][] = [
   ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'File I/O', 'Dialog & Error', 'Sub-VIs']],
   ['Mathematics and signals', ['Mathematics', 'Signal Processing']],
   ['Instruments', ['Arduino', 'Serial']],
-  ['Controls and indicators', ['Numeric controls', 'Boolean controls', 'String controls', 'Array controls', 'Graph controls']],
+  ['Controls and indicators', ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Array controls', 'Graph controls']],
 ]
 const of = (group: string) => entries.filter((e) => e.group === group)
 /** A picture; a sub-VI of one's own shows its name. */

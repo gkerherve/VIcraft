@@ -8,6 +8,7 @@ import { findOther, inApp } from './link'
 import { format, parse } from './format'
 import { looksMenu, settings } from './settings'
 import { itemsOf, listed } from './faces'
+import { flags, pulled, scales } from './art'
 import { type Carry, type Entry, palette } from './Toolbars'
 import { Picture } from './pictures'
 import { ticks } from './draw'
@@ -116,6 +117,7 @@ function Bar({ n, value }: { n: Node; value: number }) {
 function Choices({ n, value }: { n: Node; value: number }) {
   const items = itemsOf(n.props), at = Math.round(value), control = n.kind === 'num_control'
   if (n.props.style === 'radio') return <div className="radio" role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}><i />{t}</button>)}</div>
+  if (n.props.style === 'tabs' || n.props.style === 'listbox') return <div className={n.props.style} role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}>{t}</button>)}</div>
   if (!control) return <output className="number">{items[at] ?? at}</output>
   return <select className="ring" value={at} aria-label={n.label} onChange={(e) => setValue(n.id, +e.target.value)}>{items.map((t, k) => <option key={k} value={k}>{t}</option>)}{!(at in items) && <option value={at}>{at}</option>}</select>
 }
@@ -125,16 +127,35 @@ function Stepper({ n, value }: { n: Node; value: number }) {
   return <div className="stepper"><button disabled={off} aria-label="Less" onClick={() => go(-step)}>−</button><Number_ n={n} value={value} /><button disabled={off} aria-label="More" onClick={() => go(step)}>+</button></div>
 }
 
+/** A number drawn by art.ts, dragged there if it is a control. */
+function Drawn({ n, value }: { n: Node; value: number }) {
+  const { min = 0, max = 10, style } = n.props, [w, h, draw, pull] = scales[style], items = listed.has(style) ? itemsOf(n.props) : [], control = n.kind === 'num_control' && (!!pull || !!items.length)
+  const f = clamp((value - min) / (max - min) || 0, 0, 1), box = useRef<SVGSVGElement>(null)
+  const move = (e: RPointer) => {
+    if (!control || !(e.buttons & 1)) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (!pull) { if (e.type === 'pointerdown') setValue(n.id, (Math.round(value) + 1) % items.length); return }
+    const m = box.current!.getScreenCTM()!.inverse()
+    setValue(n.id, fit(n, min + pulled(pull, m.a * e.clientX + m.e, m.d * e.clientY + m.f, f) * (max - min)))
+  }
+  const inside = draw({ f, min, max, items, at: clamp(Math.round(value), 0, Math.max(0, items.length - 1)), shown: format(value, n.props.format, n.props.digits) })
+  return <svg ref={box} className={`art ${control ? 'control' : ''}`} viewBox={`0 0 ${w} ${h}`} role={control ? 'slider' : 'meter'} aria-label={n.label} aria-valuemin={items.length ? 0 : min} aria-valuemax={items.length ? items.length - 1 : max} aria-valuenow={value} aria-valuetext={items[Math.round(value)]} onPointerDown={move} onPointerMove={move} dangerouslySetInnerHTML={{ __html: inside }} />
+}
+
 function Bool({ n, value }: { n: Node; value: boolean }) {
   const { style, action, text } = n.props
   const name = `${n.label}: ${value ? 'on' : 'off'}`, on = value ? 'on' : ''
   if (style === 'led' || style === 'square') return n.kind === 'bool_indicator' ? <div className={`led ${style} ${on}`} role="status" aria-label={name} /> : <button className={`led ${style} ${on}`} aria-pressed={!!value} aria-label={n.label} onClick={() => setValue(n.id, action === 'latch' || !value, action === 'latch')} />
   const latch = action === 'latch', off = n.kind === 'bool_indicator'
   const press = { disabled: off, onClick: () => setValue(n.id, latch || !value, latch) }
+  if (flags[style]) {
+    const [w, h, draw] = flags[style]
+    return <button className="drawn" aria-pressed={!!value} aria-label={off ? name : n.label} {...press}><svg className="art" viewBox={`0 0 ${w} ${h}`} dangerouslySetInnerHTML={{ __html: draw(!!value, text ?? '') }} /></button>
+  }
   if (['switch', 'vswitch', 'slide', 'rocker', 'toggle'].includes(style)) return <button role="switch" aria-checked={!!value} aria-label={n.label} className={`switch ${style} ${on}`} {...press}><i /></button>
   if (style === 'check') return <button role="checkbox" aria-checked={!!value} className={`check ${on}`} {...press}><i>{value ? '✓' : ''}</i>{text || (value ? 'On' : 'Off')}</button>
   if (style === 'plate') return <button className={`plate ${on}`} aria-label={name} {...press}>{value ? 'ON' : 'OFF'}</button>
-  return <button className={`push ${style} ${on}`} aria-pressed={!!value} {...press}>{style === 'stop' ? 'STOP' : <>{style === 'lamp' && <i />}{text || (style === 'round' ? '' : 'OK')}</>}</button>
+  return <button className={`push ${style} ${on}`} aria-pressed={!!value} {...press}>{style === 'stop' ? text || 'STOP' : <>{style === 'lamp' && <i />}{text || (style === 'round' ? '' : 'OK')}</>}</button>
 }
 
 function Table({ value }: { value: any }) {
@@ -202,16 +223,17 @@ function Face({ n }: { n: Node }) {
       if (n.props.style === 'numeric') return <Number_ n={n} value={v} />
       if (n.props.style === 'stepper') return <Stepper n={n} value={num} />
       if (n.props.style === 'digital') return <div className="digital"><Number_ n={n} value={v} /></div>
+      if (n.props.style === 'seven' || n.props.style === 'selector') return <Drawn n={n} value={num} />
       if (listed.has(n.props.style)) return <Choices n={n} value={num} />
-      return <>{['knob', 'dial', 'gauge', 'meter'].includes(n.props.style) ? <Dial n={n} value={num} /> : <Bar n={n} value={num} />}<Number_ n={n} value={v} /></>
+      return <>{['knob', 'dial', 'gauge', 'meter'].includes(n.props.style) ? <Dial n={n} value={num} /> : scales[n.props.style] ? <Drawn n={n} value={num} /> : <Bar n={n} value={num} />}<Number_ n={n} value={v} /></>
     case 'bool_control':
     case 'bool_indicator':
       return <Bool n={n} value={!!v} />
     case 'str_control':
       if (n.props.style === 'path') return <div className="path"><input className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />{inApp && <button onClick={async () => { const p = await pickPath(); if (p) setValue(n.id, p) }}>Browse…</button>}</div>
       if (n.props.style === 'combo') return <><input className="text one" list={`list${n.id}`} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} /><datalist id={`list${n.id}`}>{itemsOf(n.props).map((t) => <option key={t} value={t} />)}</datalist></>
-      if (n.props.style === 'line' || n.props.style === 'password') return <input className="text one" type={n.props.style === 'password' ? 'password' : 'text'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
-      return <textarea className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
+      if (n.props.style === 'line' || n.props.style === 'password' || n.props.style === 'search') return <input className={`text one ${n.props.style}`} type={n.props.style === 'password' ? 'password' : 'text'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
+      return <textarea className={`text ${n.props.style ?? ''}`} spellCheck={n.props.style !== 'code'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
     case 'str_indicator':
       return <output className={`text ${n.props.style ?? ''}`}>{v ?? ''}</output>
     case 'array_control':
