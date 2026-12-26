@@ -10,6 +10,8 @@
  {"kind": "chart", "title": "Waveform chart", "group": "Graph controls", "in": [{"name": "value", "type": "plot"}], "out": [], "props": {"history": 1024, "auto": true, "min": 0, "max": 10}, "panel": "indicator"},
  {"kind": "graph", "title": "Waveform graph", "group": "Graph controls", "in": [{"name": "value", "type": "curve"}], "out": [], "props": {"auto": true, "min": 0, "max": 10}, "panel": "indicator"},
  {"kind": "xy_graph", "title": "XY graph", "group": "Graph controls", "in": [{"name": "value", "type": "xy"}], "out": [], "props": {"auto": true, "min": 0, "max": 10}, "panel": "indicator"},
+ {"kind": "intensity_graph", "title": "Intensity graph", "group": "Graph controls", "in": [{"name": "value", "type": "grid"}], "out": [], "props": {"view": "heat", "auto": true, "min": 0, "max": 10}, "panel": "indicator"},
+ {"kind": "stat_graph", "title": "Statistics graph", "group": "Graph controls", "in": [{"name": "value", "type": "groups"}], "out": [], "props": {"view": "histogram", "auto": true, "min": 0, "max": 10}, "panel": "indicator"},
  {"kind": "while", "title": "While Loop", "group": "Structures", "in": [], "out": []},
  {"kind": "for", "title": "For Loop", "group": "Structures", "in": [], "out": []},
  {"kind": "case", "title": "Case Structure", "group": "Structures", "in": [], "out": [], "props": {"frames": ["False", "True"]}},

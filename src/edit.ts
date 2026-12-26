@@ -212,7 +212,7 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
 function freshLabel(d: Doc, n: Node) {
-  const base = ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: 'XY Graph' } as Props)[n.kind]
+  const base = ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
   if (!used.has(base)) return base
   let k = 2
@@ -220,7 +220,7 @@ function freshLabel(d: Doc, n: Node) {
   return `${base} ${k}`
 }
 export function panelSize(n: Node): { w: number; h: number } {
-  if (['chart', 'graph', 'xy_graph'].includes(n.kind)) return { w: 420, h: 240 }
+  if (n.kind === 'chart' || n.kind.endsWith('graph')) return { w: 420, h: 240 }
   if (n.kind.startsWith('array_')) return { w: 130, h: 170 }
   if (n.props.style === 'path') return { w: 340, h: 58 }
   if (n.kind.startsWith('str')) return { w: 200, h: 64 }

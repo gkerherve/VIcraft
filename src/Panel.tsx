@@ -1,14 +1,15 @@
-import { type PointerEvent as RPointer, useRef, useState } from 'react'
+import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
 import { addOnPanel, toGrid } from './edit'
 import { pickPath } from './api'
 import { many, one } from './lists'
-import { inApp, windows } from './link'
+import { findOther, inApp } from './link'
 import { format, parse } from './format'
 import { settings } from './settings'
 import { palette } from './Toolbars'
-import { Plot, ticks } from './Plot'
+import { ticks } from './draw'
+import { Plot } from './Plot'
 import { edit, get, set, setValue, toggleGrid, use, useLive } from './store'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -192,7 +193,7 @@ function Face({ n }: { n: Node }) {
   }
 }
 
-function Widget({ n }: { n: Node }) {
+function Widget({ n, found }: { n: Node; found: boolean }) {
   const chosen = use((s) => s.selected.has(n.id))
   const running = use((s) => s.running)
   const r = n.panel!
@@ -219,9 +220,9 @@ function Widget({ n }: { n: Node }) {
     el.onpointerup = () => { el.onpointermove = null }
   }
   return (
-    <div className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')}
-      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, { text: 'Find terminal', do: () => { set({ selected: new Set([n.id]) }); windows('switch') } }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
-      <label>{n.label}</label>
+    <div data-widget={n.id} className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')}
+      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, { text: 'Find on the Block Diagram', do: () => findOther(n.id) }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
+      <label onDoubleClick={() => findOther(n.id)}>{n.label}</label>
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}><Face n={n} /></div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
     </div>
@@ -231,6 +232,19 @@ function Widget({ n }: { n: Node }) {
 export function PanelView() {
   const nodes = use((s) => s.doc.nodes)
   const name = use((s) => s.doc.name)
+  const [found, setFound] = useState('')
+  useEffect(() => {
+    let t = 0
+    const go = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      setFound('')
+      requestAnimationFrame(() => { setFound(id); document.querySelector(`[data-widget="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) })
+      clearTimeout(t)
+      t = window.setTimeout(() => setFound(''), 1600)
+    }
+    addEventListener('klab-found', go)
+    return () => removeEventListener('klab-found', go)
+  }, [])
   const shown = nodes.filter((n) => n.panel), grid = use((s) => s.grid)
   return (
     <div className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
@@ -240,7 +254,7 @@ export function PanelView() {
         const [px, py] = get().grid ? [x + toGrid(x, 0), y + toGrid(y, 0)] : [x, y].map(Math.round)
         openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
       }}>
-      {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}
+      {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} found={found === n.id} />)}
       {!shown.length && <p className="hint">Right-click to put a control or an indicator here.</p>}
     </div>
   )

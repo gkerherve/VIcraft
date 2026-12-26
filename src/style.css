@@ -56,7 +56,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .menu span { width: 20px; text-align: center; flex: none; }
 .menu em { margin-left: auto; padding-left: 18px; font-style: normal; color: #6b7584; } .menu b { margin-left: 8px; color: #6b7584; font-weight: 400; } .menu em + b { margin-left: 6px; } .menu button > b:nth-child(2) { margin-left: auto; }
 .menu .entry { display: flex; align-items: center; padding: 2px 8px 2px 2px; white-space: nowrap; }
-.menu .entry input { margin-left: auto; width: 130px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; } .menu .entry input.short { width: 76px; text-align: right; }
+.menu .entry { gap: 0 12px; } .menu .entry > span { margin-right: -12px; } .menu .entry input { margin-left: auto; width: 130px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; } .menu .entry input.short { width: 76px; text-align: right; }
 .menu.icons { overflow: visible; min-width: 0; padding: 3px; } .menu .item { width: auto; padding: 2px; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px; }
 
@@ -245,3 +245,7 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0; padding: 0 5px; border: 0; min-width: 0; max-height: min(420px, calc(100vh - 160px)); overflow: auto; } .tiles > p { grid-column: 1 / -1; margin: 6px; color: #5b6573; }
 .tile { display: grid; justify-items: center; align-content: start; gap: 3px; border: 1px solid transparent; border-radius: 6px; background: none; padding: 5px 1px 4px; font-size: 10.5px; line-height: 1.15; text-align: center; touch-action: none; min-width: 0; overflow-wrap: anywhere; } .tile:hover:not(:disabled) { background: #e6eff9; } .tile.on { background: #dcebfa; border-color: #a9cdf0; } .tile:disabled { opacity: .45; }
 .tile i { width: 40px; height: 27px; display: grid; place-items: center; font: 600 11px/1 system-ui; border: 1.3px solid #c5cdd6; border-radius: 4px; background: #fffdf4; white-space: nowrap; overflow: hidden; } .tile.group i { font-size: 13px; background: #fff; }
+.swatches { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; padding: 6px 8px; } .menu .swatches button { width: 22px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid #0003; } .menu .swatches button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.swatches label { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; } .swatches input { width: 34px; height: 24px; padding: 0; border: 0; background: none; }
+.menu u { width: 13px; height: 13px; border-radius: 4px; margin-left: auto; } .menu u + b { margin-left: 8px !important; }
+@keyframes found { 0%, 60% { box-shadow: 0 0 0 4px #f2a600; } 100% { box-shadow: 0 0 0 4px #f2a60000; } } .widget.found { animation: found 1.5s ease-out; border-radius: 8px; }

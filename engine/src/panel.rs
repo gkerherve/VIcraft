@@ -6,12 +6,23 @@ use serde_json::json;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard};
 
+/// How the front panel shows a value.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Draw {
+    /// As it is.
+    Plain,
+    Curves,
+    /// A 2D array, as a map or a surface.
+    Grid,
+    /// An array or several, by what they add up to.
+    Groups,
+}
+
 #[derive(Debug, Default)]
 pub struct PanelSpec {
     pub nums: Vec<(String, f64)>,
     pub flags: Vec<(String, bool)>,
-    /// The last says that it is a graph, to be drawn rather than listed.
-    pub vals: Vec<(String, Value, bool)>,
+    pub vals: Vec<(String, Value, Draw)>,
     /// The types of the array controls.
     pub lists: Vec<(String, crate::value::Type)>,
     pub charts: Vec<(String, usize)>,
@@ -27,8 +38,8 @@ impl PanelSpec {
         self.flags.push((id.into(), v));
         self.flags.len() as u32 - 1
     }
-    pub fn val(&mut self, id: &str, v: Value, graph: bool) -> u32 {
-        self.vals.push((id.into(), v, graph));
+    pub fn val(&mut self, id: &str, v: Value, draw: Draw) -> u32 {
+        self.vals.push((id.into(), v, draw));
         self.vals.len() as u32 - 1
     }
     pub fn chart(&mut self, id: &str, history: f64) -> u32 {
@@ -162,21 +173,86 @@ impl Trace {
 pub fn curves(v: &Value, width: usize) -> serde_json::Value {
     let pair = |g: &[Value]| {
         let (x, y) = (g[0].floats(), g[1].floats());
+        // A third array says how far each may be off.
+        let err = g.get(2).map(|e| e.floats());
         let n = x.len().min(y.len());
         let step = n.div_ceil(20_000).max(1);
-        let pick = |v: &[f64]| (0..n).step_by(step).map(|k| v[k]).collect::<Vec<_>>();
-        [pick(&x), pick(&y)]
+        let pick = |v: &[f64]| (0..n).step_by(step).map(|k| v.get(k).copied().unwrap_or(f64::NAN)).collect::<Vec<_>>();
+        let mut all = vec![pick(&x), pick(&y)];
+        all.extend(err.map(|e| pick(&e)));
+        all
     };
     if let Value::List(l) = v && matches!(l.first(), Some(Value::Group(_))) {
         return json!({ "xy": l.iter().filter_map(|v| if let Value::Group(g) = v { Some(pair(g)) } else { None }).collect::<Vec<_>>() });
     }
     let (mut x0, mut dx, mut y) = (0.0, 1.0, v.clone());
     if let Value::Group(g) = v {
-        if g.len() == 2 {
+        if g.len() == 2 || g.first().is_some_and(|v| v.is_array()) {
             return json!({ "xy": [pair(g)] });
         }
         (x0, dx, y) = (g[0].num(), g[1].num(), g[2].clone());
     }
     let plots = if let Value::List(l) = &y { l.to_vec() } else { vec![y] };
     json!({ "x0": x0, "dx": dx, "plots": plots.iter().map(|p| Trace::new(0, &p.floats(), width)).collect::<Vec<_>>() })
+}
+
+fn range<'a>(v: impl Iterator<Item = &'a f64>) -> (f64, f64) {
+    v.filter(|v| v.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &v| (a.min(v), b.max(v)))
+}
+
+/// A 2D array, one row for each of its arrays; blocks of a big one become
+/// their mean, as no screen shows more.
+pub fn grid(v: &Value) -> serde_json::Value {
+    const MOST: usize = 240;
+    let rows: Vec<_> = v.items().into_iter().map(|r| r.floats().into_owned()).collect();
+    let (ny, nx) = (rows.len(), rows.iter().map(Vec::len).max().unwrap_or(0));
+    let (lo, hi) = range(rows.iter().flatten());
+    let (sy, sx) = (ny.div_ceil(MOST).max(1), nx.div_ceil(MOST).max(1));
+    let z: Vec<Vec<f32>> = rows.chunks(sy).map(|b| {
+        (0..nx).step_by(sx).map(|k| {
+            let (mut sum, mut n) = (0.0, 0);
+            for v in b.iter().flat_map(|r| r.iter().skip(k).take(sx)).filter(|v| v.is_finite()) {
+                sum += v;
+                n += 1;
+            }
+            (sum / n as f64) as f32
+        }).collect()
+    }).collect();
+    json!({ "z": z, "nx": nx, "ny": ny, "lo": lo, "hi": hi })
+}
+
+/// What histograms, boxes, violins and pies show: of one array or of each
+/// row, its numbers in short and how they spread between the ends of all.
+pub fn groups(v: &Value, bins: usize) -> serde_json::Value {
+    let rows: Vec<Vec<f64>> = if let Value::List(l) = v { l.iter().map(|r| r.floats().into_owned()).collect() } else { vec![v.floats().into_owned()] };
+    let (lo, hi) = range(rows.iter().flatten());
+    let w = if hi > lo { hi - lo } else { 1.0 };
+    let all: Vec<_> = rows.iter().take(64).map(|r| {
+        let spread = |bins: usize| {
+            let mut n = vec![0u32; bins];
+            for v in r.iter().filter(|v| v.is_finite()) {
+                n[(((v - lo) / w * bins as f64) as usize).min(bins - 1)] += 1;
+            }
+            n
+        };
+        let mut s: Vec<f64> = r.iter().copied().filter(|v| v.is_finite()).collect();
+        s.sort_by(f64::total_cmp);
+        let (mean, sd, _) = crate::signal::stats(&s);
+        let at = |f: f64| {
+            let k = f * s.len().saturating_sub(1) as f64;
+            let (a, b) = (k.floor() as usize, k.ceil() as usize);
+            s.get(a).zip(s.get(b)).map_or(f64::NAN, |(x, y)| x + (y - x) * k.fract())
+        };
+        let q = [0.0, 0.25, 0.5, 0.75, 1.0].map(at);
+        // Tukey: as far as one and a half boxes beyond the box.
+        let far = 1.5 * (q[3] - q[1]);
+        let inside = |v: &&f64| **v >= q[1] - far && **v <= q[3] + far;
+        let out: Vec<f64> = s.iter().copied().filter(|v| !inside(&v)).collect();
+        let step = out.len().div_ceil(200).max(1);
+        json!({
+            "n": s.len(), "mean": mean, "sd": sd, "q": q, "reach": [s.iter().find(inside), s.iter().rev().find(inside)],
+            "out": out.into_iter().step_by(step).collect::<Vec<_>>(), "bins": spread(bins.clamp(1, 1000)), "fine": spread(48), "data": &r[..r.len().min(200)],
+        })
+    }).collect();
+    json!({ "groups": all, "lo": lo, "hi": hi })
 }

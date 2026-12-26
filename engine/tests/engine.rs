@@ -614,3 +614,26 @@ fn event_structures_say_what_is_wrong() {
     p["nodes"][3]["props"]["frames"] = json!(["change:x", "change:gain", "change:ok"]);
     assert!(problems(p).join(" ").contains("no frame for it"));
 }
+
+#[test]
+fn graphs_get_what_they_draw() {
+    use klab_engine::panel::{curves, grid, groups};
+    use klab_engine::value::Value;
+    let list = |v: Vec<Value>| Value::List(v.into());
+    // Error bars, with fewer errors than points.
+    let c = curves(&Value::Group(vec![Value::nums(vec![1.0, 2.0]), Value::nums(vec![3.0, 4.0]), Value::nums(vec![0.5])].into()), 100);
+    assert_eq!(c["xy"][0], json!([[1.0, 2.0], [3.0, 4.0], [0.5, null]]));
+    // A big map comes in blocks; a short row leaves a gap.
+    let g = grid(&list(vec![Value::nums(vec![1.0, 2.0, 3.0]), Value::nums(vec![4.0])]));
+    assert_eq!((&g["z"][0], &g["z"][1]), (&json!([1.0, 2.0, 3.0]), &json!([4.0, null, null])));
+    let g = grid(&list((0..10).map(|k| Value::nums(vec![k as f64; 480])).collect()));
+    assert_eq!((g["z"][0].as_array().unwrap().len(), g["nx"].as_u64(), g["hi"].as_f64()), (240, Some(480), Some(9.0)));
+    // Quartiles, whiskers and what lies outside.
+    let g = groups(&Value::nums(vec![1.0, 2.0, 3.0, 4.0, 5.0, 100.0]), 10);
+    let one = &g["groups"][0];
+    assert_eq!((&one["q"], &one["reach"], &one["out"]), (&json!([1.0, 2.25, 3.5, 4.75, 100.0]), &json!([1.0, 5.0]), &json!([100.0])));
+    assert_eq!(one["bins"], json!([5, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+    // Nothing at all must not fall over.
+    assert_eq!(groups(&Value::nums(vec![]), 5)["groups"][0]["n"], 0);
+    assert_eq!(grid(&list(vec![]))["z"], json!([]));
+}

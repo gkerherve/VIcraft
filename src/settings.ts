@@ -4,6 +4,7 @@ import { convert, listTypes } from './lists'
 import { formats } from './format'
 import { type Node, inputs, spec, typeName } from './model'
 import { type MenuItem, edit, findPorts, get } from './store'
+import { isGraph, plotSettings } from './plotSettings'
 import { rename } from './subvi'
 
 const show = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
@@ -19,7 +20,7 @@ export function settings(n: Node): MenuItem[] {
   const choice = (name: string, text: string, options: [string | number, string][], put = (v: any) => give({ [name]: v })): MenuItem =>
     ({ text, note: options.find((o) => o[0] === n.props[name])?.[1], sub: () => options.map(([v, t]) => ({ text: t, ticked: now().props[name] === v, do: () => put(v) })) })
   const group = (text: string, list: MenuItem[]): MenuItem => ({ text, sub: () => list })
-  const plot = ['chart', 'graph', 'xy_graph'].includes(n.kind), numeric = n.kind === 'num_control' || n.kind === 'num_indicator'
+  const numeric = n.kind === 'num_control' || n.kind === 'num_indicator'
   const out: MenuItem[] = []
 
   if (n.kind === 'subvi') out.push({ text: 'Name', field: { value: n.ports?.title, give: (v) => edit((d) => rename(d, n.props.sub, v), `sub${n.props.sub}`) } })
@@ -40,12 +41,7 @@ export function settings(n: Node): MenuItem[] {
       { text: 'Digits', field: { value: n.props.digits ?? 3, number: true, whole: true, give: (v: number) => give({ digits: Math.max(0, Math.min(15, v)), ...(now().props.format && now().props.format !== 'auto' ? {} : { format: 'fixed' }) }, 'digits') } }] })
   }
   if (numeric && n.props.style !== 'numeric') out.push(group('Range', [num('min', 'Minimum'), num('max', 'Maximum')]))
-  if (n.kind === 'chart') out.push(num('history', 'History (samples)', true))
-  if (plot) out.push(
-    { text: 'Autoscale Y', ticked: !!n.props.auto, do: () => give({ auto: !n.props.auto }) },
-    { ...group('Y range', [num('min', 'Minimum'), num('max', 'Maximum')]), off: !!n.props.auto },
-    group('Axes', [words('xlabel', 'X axis'), words('ylabel', 'Y axis')]),
-    group('Curves', [words('names', 'Names, comma between'), words('looks', 'line, points, both or bars')]))
+  if (isGraph(n.kind)) out.push(...plotSettings(n))
   if (s.grow || n.kind === 'unbundle') out.push({ text: n.kind === 'unbundle' ? 'Outputs' : 'Inputs', field: { value: n.props.n, number: true, whole: true, give: (k) => { if (k >= 1 && k <= 64) edit((d) => E.tidy(E.setProps(d, n.id, { n: k })), `n${n.id}`) } } })
   if (n.kind.endsWith('_open')) {
     findPorts()

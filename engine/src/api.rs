@@ -109,7 +109,13 @@ fn snapshot(r: &Run, args: &Value) -> Value {
     let width = |id: &str| args["widths"][id].as_u64().unwrap_or(400) as usize;
     for (k, n) in s.vals.iter().enumerate() {
         let v = r.panel.val(k as u32);
-        values.insert(n.0.clone(), if n.2 { panel::curves(&v, width(&n.0)) } else { v.to_json() });
+        values.insert(n.0.clone(), match n.2 {
+            panel::Draw::Plain => v.to_json(),
+            panel::Draw::Curves => panel::curves(&v, width(&n.0)),
+            panel::Draw::Grid => panel::grid(&v),
+            // Here the panel says how many bins.
+            panel::Draw::Groups => panel::groups(&v, args["widths"][&n.0].as_u64().unwrap_or(20) as usize),
+        });
     }
     // The diagram's window draws no charts, and only it shows the wires.
     let drawn = if args["charts"] == false { &[][..] } else { &s.charts[..] };

@@ -3,7 +3,7 @@
 //! Port types in the catalogue: a plain type, or
 //! N number or array of them · L Boolean or array of them · E anything that
 //! can be compared · T any one type, [T] an array of it · rep as the node's
-//! `rep` property says · plot, curve, xy what the charts take. Outputs also:
+//! `rep` property says · plot, curve, xy, grid, groups what the charts take. Outputs also:
 //! D, I, B as N but DBL, I32, Boolean · bundle · #k the k-th of a cluster.
 use crate::compile::{Graph, Problem, Sink, Source};
 use crate::model::*;
@@ -163,10 +163,12 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     Type::Cluster(c) if c.len() == 3 && c.iter().all(Type::is_num) && depth(&c[0]) == 0 && depth(&c[1]) == 0 && (1..=2).contains(&depth(&c[2])) => Ok(None),
                     _ => Err("an array of numbers, or a cluster of x0, dx and that array".into()),
                 },
+                "grid" => if h.is_num() && depth(h) == 2 { Ok(None) } else { Err("a 2D array of numbers".into()) },
+                "groups" => if h.is_num() && (1..=2).contains(&depth(h)) { Ok(None) } else { Err("an array of numbers, or a 2D array with a row for each group".into()) },
                 "xy" => match h {
-                    Type::Cluster(c) if c.len() == 2 && c.iter().all(|t| t.is_num() && depth(t) == 1) => Ok(None),
-                    Type::Arr(c) if matches!(&**c, Type::Cluster(c) if c.len() == 2 && c.iter().all(|t| t.is_num() && depth(t) == 1)) => Ok(None),
-                    _ => Err("a cluster of two arrays, X and Y, or an array of such clusters (one curve each)".into()),
+                    Type::Cluster(c) if (2..=3).contains(&c.len()) && c.iter().all(|t| t.is_num() && depth(t) == 1) => Ok(None),
+                    Type::Arr(c) if matches!(&**c, Type::Cluster(c) if (2..=3).contains(&c.len()) && c.iter().all(|t| t.is_num() && depth(t) == 1)) => Ok(None),
+                    _ => Err("a cluster of two arrays, X and Y (a third is for error bars), or an array of such clusters (one curve each)".into()),
                 },
                 w => fixed(Type::parse(w).unwrap())(h),
             });

@@ -2,7 +2,7 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
 import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
-import { windows } from './link'
+import { findOther } from './link'
 import { Icon } from './icons'
 import { layWires } from './tidy'
 import { put } from './Toolbars'
@@ -181,14 +181,14 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
     const own = settings(n)
-    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => { set({ selected: new Set([n.id]) }); windows('switch') } }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
   if (s.panel) {
     const t = n.props.rep ? n.props.rep : n.props.type ?? type ?? { bool_control: 'bool', bool_indicator: 'bool', str_control: 'str', str_indicator: 'str' }[n.kind] ?? 'dbl'
     const c = look(t).colour
-    body = <div {...common} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, color: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? '∿' : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
+    body = <div {...common} onDoubleClick={() => get().tool === 'auto' || get().tool === 'select' ? findOther(n.id) : undefined} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, color: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? '∿' : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}><b>{n.ports?.title ?? '?'}</b></div>
   else {
@@ -384,8 +384,19 @@ export function DiagramView() {
   }
   useEffect(() => {
     const f = (e: Event) => zoom((e as CustomEvent<number>).detail)
+    // Found from the front panel: into view, if it is not already.
+    const go = (e: Event) => {
+      const n = get().doc.nodes.find((q) => q.id === (e as CustomEvent<string>).detail)
+      if (!n) return
+      const r = host.current!.getBoundingClientRect(), s = size(n)
+      setView((v) => {
+        const x = v.x + (n.x + s.w / 2) * v.k, y = v.y + (n.y + s.h / 2) * v.k
+        return x > 60 && x < r.width - 60 && y > 60 && y < r.height - 60 ? v : { ...v, x: v.x + r.width / 2 - x, y: v.y + r.height / 2 - y }
+      })
+    }
     addEventListener('klab-zoom', f)
-    return () => removeEventListener('klab-zoom', f)
+    addEventListener('klab-found', go)
+    return () => { removeEventListener('klab-zoom', f); removeEventListener('klab-found', go) }
   }, [])
   // A program just opened: show all of it.
   const saved = use((s) => s.saved)

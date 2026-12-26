@@ -70,6 +70,8 @@ function reveal(id: string | null) {
   }
 }
 
+addEventListener('klab-found', (e) => { if (role === 'diagram') reveal((e as CustomEvent<string>).detail) })
+
 function Probes() {
   const probes = use((s) => s.probes), nodes = use((s) => s.doc.nodes)
   const wires = useLive((l) => l.wires)

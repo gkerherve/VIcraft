@@ -15,6 +15,8 @@ export type Message =
   | { t: 'select'; ids: string[] }
   | { t: 'message'; text: string | null }
   | { t: 'do'; name: string }
+  /** Shows where this is in the other window. */
+  | { t: 'find'; id: string }
 
 const channel = inApp ? null : new BroadcastChannel('klab')
 const other = role === 'panel' ? 'main' : 'panel'
@@ -40,6 +42,11 @@ export async function windows(what: 'switch' | 'tile' | 'quit') {
   if (role === 'panel') return void window.opener?.focus()
   if (!opened || opened.closed) opened = window.open(`${location.pathname}?panel`, 'klab-panel', 'width=820,height=640')
   opened?.focus()
+}
+/** Goes to the other window, to the same thing there. */
+export async function findOther(id: string) {
+  await windows('switch')
+  await send({ t: 'find', id })
 }
 declare const __VERSION__: string
 /** kLab and its version, for the titles. */

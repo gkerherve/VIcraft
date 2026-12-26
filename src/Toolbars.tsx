@@ -15,6 +15,10 @@ const faces: Record<string, [string, Props, string][]> = {
   str_control: [['String Control', { style: 'text' }, 'abc'], ['File Path Control', { style: 'path' }, '…/']],
   bool_control: [['Switch', { style: 'switch' }, '◐—'], ['Push Button', { style: 'button', action: 'latch' }, '▣'], ['Stop Button', { style: 'stop', action: 'latch' }, 'STOP']],
   array_control: [['Numeric Array Control', { type: '[dbl]' }, '[1.2]'], ['Integer Array Control', { type: '[i32]' }, '[12]'], ['Boolean Array Control', { type: '[bool]' }, '[TF]'], ['String Array Control', { type: '[str]' }, '[abc]']],
+  graph: [['Waveform Graph', {}, '∿'], ['Area Graph', { look: 'area' }, '◢'], ['Stairs Graph', { look: 'stairs' }, '▟'], ['Stem Graph', { look: 'stem' }, '⫯⫯']],
+  xy_graph: [['XY Graph', {}, 'xy'], ['Scatter Graph', { look: 'points' }, '∴'], ['Bar Graph', { look: 'bars' }, '▂▅▃'], ['Polar Graph', { view: 'polar' }, '◎']],
+  intensity_graph: [['Intensity Graph', { view: 'heat' }, '▦'], ['Contour Graph', { view: 'contour' }, '◍'], ['3D Surface Graph', { view: 'surface' }, '3D'], ['Waterfall Graph', { view: 'waterfall' }, '≋']],
+  stat_graph: [['Histogram Graph', { view: 'histogram', normal: true }, '▁▆▂'], ['Box Plot', { view: 'box' }, '⊟'], ['Violin Plot', { view: 'violin' }, '⧫'], ['Column Chart', { view: 'columns' }, '▃▇'], ['Horizontal Bar Chart', { view: 'rows' }, '☰'], ['Radar Chart', { view: 'radar' }, '⬠'], ['Pie Chart', { view: 'pie' }, '◔'], ['Ring Chart', { view: 'donut' }, '◯']],
   bool_indicator: [['Round LED', { style: 'led' }, '●']],
 }
 const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', event: '⚡', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
@@ -22,7 +26,7 @@ const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'ab
 const entry = (s: Spec): Entry => ({ kind: s.kind, title: s.title, group: s.group, symbol: s.symbol ?? symbols[s.kind] ?? '', panel: !!s.panel, colour: tint(s) })
 function tint(s: Spec) {
   const t = (s.out[0]?.type ?? s.in[0]?.type ?? '').replace(/[[\]]/g, '')
-  return colours[t === 'rep' || t === 'N' || t === 'D' || t === 'plot' || t === 'curve' || t === 'xy' ? 'dbl' : t === 'L' || t === 'B' ? 'bool' : t] ?? '#4a5160'
+  return colours[t === 'rep' || t === 'N' || t === 'D' || t === 'plot' || t === 'curve' || t === 'xy' || t === 'grid' || t === 'groups' ? 'dbl' : t === 'L' || t === 'B' ? 'bool' : t] ?? '#4a5160'
 }
 export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol, ...(props.type ? { colour: colours[props.type.slice(1, -1)] } : {}) })) : [entry(s)]))
   .concat([{ kind: 'num_const', title: 'Integer constant', group: 'Numeric', symbol: '12', props: { rep: 'i32' }, panel: false, colour: colours.i32 }])

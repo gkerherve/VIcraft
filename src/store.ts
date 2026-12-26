@@ -39,6 +39,11 @@ export interface MenuItem {
   field?: { value: any; number?: boolean; whole?: boolean; give: (v: any) => void }
   /** Things to put down, as a bar of icons. */
   icons?: Entry[]
+  /** The menu stays open after it. */
+  stay?: boolean
+  /** A colour to choose, and one shown. */
+  colours?: { list: string[]; value?: string; give: (v: string) => void }
+  dot?: string
   pick?: (e: Entry) => void
 }
 
@@ -137,6 +142,7 @@ export async function connectWindows(act: (name: string) => void) {
       case 'select': return set({ selected: new Set(m.ids) })
       case 'message': return set({ message: m.text })
       case 'do': return act(m.name)
+      case 'find': set({ selected: new Set([m.id]) }); return void dispatchEvent(new CustomEvent('klab-found', { detail: m.id }))
     }
   })
   if (role === 'panel') send({ t: 'hello' })

@@ -4,7 +4,7 @@
 use crate::expand;
 use crate::model::*;
 use crate::ops::{self, Fun};
-use crate::panel::PanelSpec;
+use crate::panel::{Draw, PanelSpec};
 use crate::types::{self, Types};
 use crate::value::*;
 use serde::Serialize;
@@ -540,7 +540,15 @@ impl Builder<'_> {
             "num_indicator" => Op::ShowNum(p.num(&n.id, 0.0)),
             "bool_indicator" => Op::ShowBool(p.flag(&n.id, false)),
             "chart" => Op::Chart(p.chart(&n.id, n.num("history", 1024.0))),
-            kind => Op::ShowVal(p.val(&n.id, ty.map_or(Value::Empty, |t| t.blank()), matches!(kind, "graph" | "xy_graph"))),
+            kind => {
+                let draw = match kind {
+                    "graph" | "xy_graph" => Draw::Curves,
+                    "intensity_graph" => Draw::Grid,
+                    "stat_graph" => Draw::Groups,
+                    _ => Draw::Plain,
+                };
+                Op::ShowVal(p.val(&n.id, ty.map_or(Value::Empty, |t| t.blank()), draw))
+            }
         }
     }
 
@@ -562,12 +570,12 @@ impl Builder<'_> {
             "num_control" => Op::ReadNum(p.num(&n.id, n.num("value", 0.0))),
             "bool_control" if n.text("action") == "latch" => Op::Latch(p.flag(&n.id, false)),
             "bool_control" => Op::ReadBool(p.flag(&n.id, n.flag("value"))),
-            "str_control" => Op::ReadVal(p.val(&n.id, Value::text(n.text("value")), false)),
+            "str_control" => Op::ReadVal(p.val(&n.id, Value::text(n.text("value")), Draw::Plain)),
             "array_control" => {
                 let t = Type::parse(n.text("type")).unwrap_or(Type::Dbl.arr());
                 let v = Value::from_json(&t, n.props.get("value").unwrap_or(&serde_json::Value::Null));
                 p.lists.push((n.id.clone(), t));
-                Op::ReadVal(p.val(&n.id, v, false))
+                Op::ReadVal(p.val(&n.id, v, Draw::Plain))
             }
             "serial_open" => Op::Dev(Dev::SerialOpen(port(&mut self.done))),
             "serial_write" => Op::Dev(Dev::SerialWrite),

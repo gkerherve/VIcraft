@@ -24,10 +24,20 @@ function Field({ i }: { i: MenuItem }) {
   )
 }
 
+function Colours({ c }: { c: NonNullable<MenuItem['colours']> }) {
+  return (
+    <div className="swatches">
+      {c.list.map((v) => <button key={v} aria-label={v} aria-pressed={c.value === v} style={{ background: v }} onClick={() => c.give(v)} />)}
+      <label title="Any other colour"><input type="color" value={/^#[0-9a-f]{6}$/i.test(c.value ?? '') ? c.value : '#888888'} onChange={(e) => c.give(e.target.value)} />Other…</label>
+    </div>
+  )
+}
+
 function List({ items, at }: { items: (MenuItem | null)[]; at: Spot }) {
   const box = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState<{ k: number; at: Spot } | null>(null)
   use((s) => s.ports) // they may turn up while the menu is open
+  use((s) => s.doc) // ticks change while it stays open
   useLayoutEffect(() => {
     const b = box.current!, w = b.offsetWidth, h = b.offsetHeight
     b.style.left = `${Math.max(4, at.x + w + 4 < innerWidth ? at.x : at.left !== undefined ? at.left - w : innerWidth - w - 4)}px`
@@ -44,13 +54,14 @@ function List({ items, at }: { items: (MenuItem | null)[]; at: Spot }) {
         {items.map((i, k) => {
           if (!i) return <hr key={k} />
           if (i.icons) return <Icons key={k} list={i.icons} pick={(e) => { close(); i.pick!(e) }} />
-          if (i.field) return <Field key={k} i={i} />
+          if (i.field) return <Field key={`${k}${i.text}`} i={i} />
+          if (i.colours) return <Colours key={k} c={i.colours} />
           const more = !!i.sub
           return (
             <button key={k} role="menuitem" disabled={i.off} aria-haspopup={more} aria-expanded={more ? open?.k === k : undefined} className={open?.k === k ? 'on' : ''}
               onPointerEnter={(e) => (more ? show(k, e.currentTarget) : setOpen(null))}
-              onClick={(e) => { if (more) return show(k, e.currentTarget); close(); i.do?.() }}>
-              <span>{i.ticked ? '✓' : ''}</span>{i.text}{i.note && <em>{i.note}</em>}{more && <b>▸</b>}
+              onClick={(e) => { if (more) return show(k, e.currentTarget); if (!i.stay) close(); i.do?.() }}>
+              <span>{i.ticked ? '✓' : ''}</span>{i.text}{i.dot && <u style={{ background: i.dot }} />}{i.note && <em>{i.note}</em>}{more && <b>▸</b>}
             </button>
           )
         })}

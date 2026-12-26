@@ -229,3 +229,43 @@ p.w("e", "e.c:b>e.n:a", "e.time>time.value", frame=2)
 p.n("stop", "bool_control", 480, 330, "e", "Stop", dict(style="stop", action="latch", value=False), panel=(530, 20, 110, 70), frame=3); p.w("e", "e.c:b>e.n:a", "stop.value>e.q:a", frame=3)
 p.n("count", "num_indicator", 790, 200, "l", "Events", num(), panel=(530, 110, 110, 64))
 p.w(None, "zero.value>l.s:init"); p.w("l", "l.s:get>e.c:a", "e.n:b>l.s:put", "e.n:b>count.value", "e.q:b>l.stop"); p.save()
+
+nums = lambda *v: dict(type="[dbl]", value=list(v))
+def pair(p, id, x, y, *of):
+    """Arrays bundled for an XY graph."""
+    p.n(id, "bundle", x, y, props=dict(n=len(of))); p.w(None, *(f"{a}>{id}.element {k}" for k, a in enumerate(of)))
+p = P("Plots: lines, areas, bars, error bars, polar", "plots-curves")
+p.n("sin", "sig_sine", 40, 60, inputs={"samples": 80, "frequency Hz": 30}); p.n("sin2", "sig_sine", 40, 190, inputs={"samples": 80, "frequency Hz": 30, "amplitude": 0.5, "phase °": 60})
+p.n("two", "array_build", 230, 100, props=dict(n=2)); p.w(None, "sin.signal>two.element 0", "sin2.signal>two.element 1")
+for k, (look, name) in enumerate((("area", "Area"), ("stairs", "Stairs"), ("stem", "Stems"))):
+    p.n(f"g{k}", "graph", 340, 60 + 60 * k, label=name, props=dict(auto=True, look=look, names="First, Second"), panel=(20 + 340 * k, 20, 330, 220))
+    p.w(None, ("two.array" if k < 2 else "sin.signal") + f">g{k}.value")
+p.n("x", "array_const", 40, 330, props=nums(1, 2, 3, 4, 5, 6)); p.n("y", "array_const", 40, 385, props=nums(2.1, 3.9, 6.2, 7.8, 9.7, 12.4)); p.n("e", "array_const", 40, 440, props=nums(0.4, 0.6, 0.5, 0.9, 0.7, 1.1)); p.n("y2", "array_const", 40, 495, props=nums(3, 3.4, 5.1, 6, 8.2, 9))
+pair(p, "err", 330, 340, "x.value", "y.value", "e.value"); pair(p, "b1", 330, 430, "x.value", "y.value"); pair(p, "b2", 330, 510, "x.value", "y2.value")
+p.n("both", "array_build", 440, 460, props=dict(n=2)); p.w(None, "b1.cluster>both.element 0", "b2.cluster>both.element 1")
+p.n("ge", "xy_graph", 560, 350, label="Error bars", props=dict(auto=True, look="both", xlabel="Dose", ylabel="Response"), panel=(20, 250, 330, 240)); p.w(None, "err.cluster>ge.value")
+p.n("gb", "xy_graph", 560, 465, label="Bars", props=dict(auto=True, look="bars", names="Before, After", xlabel="Sample"), panel=(360, 250, 330, 240)); p.w(None, "both.array>gb.value")
+p.n("deg", "sig_ramp", 40, 590, inputs={"samples": 361, "start": 0, "end": 360}); p.n("r", "sig_sine", 40, 690, inputs={"samples": 361, "frequency Hz": 2, "rate Hz": 360}); p.n("ab", "abs", 180, 720); p.w(None, "r.signal>ab.x")
+pair(p, "pol", 330, 620, "deg.ramp", "ab.|x|"); p.n("gp", "xy_graph", 560, 620, label="Polar", props=dict(auto=True, view="polar", look="area"), panel=(700, 250, 330, 240)); p.w(None, "pol.cluster>gp.value"); p.save()
+
+p = P("Plots: intensity map, contours, 3D surface", "plots-maps")
+p.n("n", "num_const", 40, 60, props=i32(60)); p.n("wave", "num_control", 40, 330, label="Waves", props=num("slider", 0.02, 0.3, 0.12), panel=(20, 20, 210, 80))
+p.n("o", "for", 170, 40, w=560, h=360, tunnels=[("w", "in", 290), ("z", "out", 120, 1)]); p.n("f", "for", 250, 80, "o", w=400, h=280, tunnels=[("r", "in", 60), ("w", "in", 225), ("z", "out", 80, 1)])
+p.n("a", "mul", 320, 280, "f"); p.n("b", "mul", 320, 200, "f"); p.n("s", "sin", 400, 280, "f"); p.n("c", "cos", 400, 200, "f"); p.n("m", "mul", 500, 220, "f")
+p.w(None, "n.value>o.N", "wave.value>o.w:a"); p.w("o", "o.i>f.r:a", "o.w:b>f.w:a", "f.z:b>o.z:a"); p.n("n2", "num_const", 195, 90, "o", props=i32(80)); p.w("o", "n2.value>f.N")
+p.w("f", "f.w:b>a.x", "f.i>a.y", "f.r:b>b.x", "f.w:b>b.y", "a.x×y>s.x", "b.x×y>c.x", "s.sin x>m.x", "c.cos x>m.y", "m.x×y>f.z:a")
+for k, (v, name, extra) in enumerate((("heat", "Intensity map", {}), ("contour", "Contour lines", {}), ("surface", "3D surface: drag to turn it", {}), ("waterfall", "Waterfall", dict(map="blue")))):
+    p.n(f"g{k}", "intensity_graph", 800, 80 + 70 * k, label=name, props=dict(auto=True, view=v, xlabel="X", ylabel="Y", **extra), panel=(20 + 430 * (k % 2), 110 + 300 * (k // 2), 420, 290)); p.w(None, f"o.z:b>g{k}.value")
+p.save()
+
+p = P("Plots: histogram, box, violin, pie, radar", "plots-statistics")
+p.n("n", "num_const", 40, 60, props=i32(4)); p.n("f", "for", 130, 40, w=470, h=330, tunnels=[("o", "out", 140, 1)])
+for k in range(3): p.n(f"r{k}", "sig_noise", 170, 80 + 90 * k, "f", inputs=dict(samples=400))
+p.n("a", "add", 310, 110, "f"); p.n("b", "add", 380, 160, "f"); p.n("c", "add", 500, 190, "f"); p.n("i", "mul", 400, 260, "f"); p.n("ki", "num_const", 330, 320, "f", props=dbl(0.7))
+p.w(None, "n.value>f.N"); p.w("f", "r0.noise>a.x", "r1.noise>a.y", "a.x+y>b.x", "r2.noise>b.y", "b.x+y>c.x", "f.i>i.x", "ki.value>i.y", "i.x×y>c.y", "c.x+y>f.o:a")
+for k, (v, name) in enumerate((("box", "Box plot"), ("violin", "Violin plot"))):
+    p.n(f"g{k}", "stat_graph", 700, 120 + 70 * k, label=name, props=dict(auto=True, view=v, names="Mon, Tue, Wed, Thu", ylabel="mV"), panel=(20 + 340 * k, 20, 330, 240)); p.w(None, f"f.o:b>g{k}.value")
+p.n("i0", "array_index", 700, 260, inputs=dict(index=0)); p.n("h", "stat_graph", 800, 270, label="Histogram and normal curve", props=dict(auto=True, view="histogram", bins=24, normal=True, xlabel="mV", ylabel="Readings"), panel=(700, 20, 380, 240)); p.w(None, "f.o:b>i0.array", "i0.element>h.value")
+p.n("v", "array_const", 40, 430, props=nums(42, 27, 18, 13)); p.n("t0", "array_const", 40, 520, props=nums(4, 3, 5, 2, 4)); p.n("t1", "array_const", 40, 570, props=nums(2, 5, 3, 4, 3)); p.n("tb", "array_build", 220, 530, props=dict(n=2)); p.w(None, "t0.value>tb.element 0", "t1.value>tb.element 1")
+p.n("pie", "stat_graph", 340, 420, label="Pie", props=dict(auto=True, view="pie", cats="C 1s, O 1s, Si 2p, N 1s"), panel=(20, 270, 330, 240)); p.n("ring", "stat_graph", 340, 470, label="Columns", props=dict(auto=True, view="columns", cats="C 1s, O 1s, Si 2p, N 1s", numbers=True), panel=(360, 270, 330, 240)); p.w(None, "v.value>pie.value", "v.value>ring.value")
+p.n("rad", "stat_graph", 340, 530, label="Radar", props=dict(auto=True, view="radar", names="Sensor A, Sensor B", cats="Speed, Range, Noise, Cost, Size"), panel=(700, 270, 380, 240)); p.w(None, "tb.array>rad.value"); p.save()
