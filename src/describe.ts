@@ -20,5 +20,5 @@ export const about: Record<string, string> = {
   error_status: 'Tells if there was an error, and which.', merge_errors: 'Gives the first of the errors.',
   sig_fft: 'How strong each frequency is in the signal.', sig_smooth: 'Each value becomes the mean of those around it.', sig_low: 'Keeps slow changes, takes out fast ones.', sig_high: 'Keeps fast changes, takes out slow ones.', sig_diff: 'How quickly the signal changes.', sig_int: 'The area under the signal, up to each point.', sig_fit: 'The straight line that fits best.', sig_peaks: 'Where the signal has peaks above the threshold.', sig_hist: 'How many values fall in each bin.',
   peak_fit: 'Finds the peaks of a spectrum and fits them all together, with a background. Wire “curves” to an XY graph.',
-  file_write: 'Writes text to a file, or adds to it.', file_read: 'Reads a whole file as text.', file_row: 'Adds one row to a table on disk.', file_table: 'Reads a table of numbers.',
+  file_write: 'Writes text to a file, or adds to it.', file_read: 'Reads a whole file as text.', file_row: 'Adds one row to a table on disk.', file_table: 'Reads a table of numbers.', file_vamas: 'Reads the spectra of a VAMAS file (.vms): XPS, UPS, AES. Wire “spectra” to an XY graph for all, or to Index Array for one.',
 }

@@ -49,7 +49,7 @@ pub enum Dev {
     SerialOpen(u32), SerialWrite, SerialRead, SerialReadLine, SerialWaiting, SerialFlush, Close,
     BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
     Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite, Command, Info,
-    FileWrite, FileRead, FileRow, FileTable,
+    FileWrite, FileRead, FileRow, FileTable, FileVamas,
 }
 
 #[derive(Debug)]
@@ -633,6 +633,7 @@ impl Builder<'_> {
             "file_read" => Op::Dev(Dev::FileRead),
             "file_row" => Op::Dev(Dev::FileRow),
             "file_table" => Op::Dev(Dev::FileTable),
+            "file_vamas" => Op::Dev(Dev::FileVamas),
             _ => self.show(n, k),
         }
     }

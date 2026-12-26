@@ -19,7 +19,7 @@ pub fn write(path: &str, text: &str, append: bool) -> Result<(), String> {
 }
 
 /// Data that comes with VIcraft, for the examples: `example:spectrum.csv`.
-const SAMPLES: [(&str, &str); 13] = [
+const SAMPLES: [(&str, &str); 14] = [
     ("spectrum.csv", include_str!("../../examples/data/spectrum.csv")),
     ("calibration.csv", include_str!("../../examples/data/calibration.csv")),
     ("chromatogram.csv", include_str!("../../examples/data/chromatogram.csv")),
@@ -32,6 +32,7 @@ const SAMPLES: [(&str, &str); 13] = [
     ("thermal.csv", include_str!("../../examples/data/thermal.csv")),
     ("vibration.csv", include_str!("../../examples/data/vibration.csv")),
     ("weather.csv", include_str!("../../examples/data/weather.csv")),
+    ("xps.vms", include_str!("../../examples/data/xps.vms")),
     ("temperature.csv", include_str!("../../examples/data/temperature.csv")),
 ];
 
@@ -40,7 +41,8 @@ pub fn read(path: &str) -> Result<String, String> {
         return SAMPLES.iter().find(|s| s.0 == name).map(|s| s.1.to_string()).ok_or_else(|| format!("VIcraft has no example data called “{name}”."));
     }
     let b = fs::read(place(path)?).map_err(|e| format!("Could not read {path}: {e}"))?;
-    Ok(String::from_utf8_lossy(&b).into_owned())
+    // Older programs write a character a byte (Latin-1).
+    Ok(String::from_utf8(b).unwrap_or_else(|e| e.as_bytes().iter().map(|&c| c as char).collect()))
 }
 
 /// The header goes first into a new or empty file.
@@ -61,4 +63,12 @@ pub fn table(path: &str) -> Result<Value, String> {
         .map(|l| l.split([',', ';', '\t', ' ']).map(str::trim).filter(|c| !c.is_empty()).map_while(|c| c.parse().ok()).collect::<Vec<f64>>())
         .filter(|r| !r.is_empty()).map(Value::nums).collect();
     Ok(Value::List(std::sync::Arc::new(rows)))
+}
+
+/// The spectra of a VAMAS file, their names, and what is said of each.
+pub fn vamas(path: &str, binding: bool) -> Result<Vec<Value>, String> {
+    let all = crate::vamas::read(&read(path)?, binding).map_err(|e| format!("{path}: {e}"))?;
+    let list = |v: Vec<Value>| Value::List(std::sync::Arc::new(v));
+    let (names, about) = (all.iter().map(|s| Value::text(s.name.clone())).collect(), all.iter().map(|s| Value::text(s.about.clone())).collect());
+    Ok(vec![list(all.into_iter().map(|s| Value::Group(std::sync::Arc::new(vec![Value::nums(s.x), Value::nums(s.y)]))).collect()), list(names), list(about)])
 }

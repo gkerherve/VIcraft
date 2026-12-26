@@ -229,4 +229,21 @@ with p.loop("while") as l:
     for k, ((s, t, w, h, src), at) in enumerate(rows([("lcd", "LCD", 200, 84, 0), ("badge", "Badge", 120, 58, 1), ("bubble", "Bubble", 220, 100, 2), ("paper", "Paper", 220, 150, 3), ("banner", "Banner", 280, 66, 0), ("terminal", "Terminal", 280, 120, 3), ("headline", "Headline", 240, 70, 0)], y=530)): p.words(a[src], f"s{k}", t, at, s)
     p.stop(l, (900, 20, 110, 64))
 p.save()
+# --- spectra from VAMAS files, and any table; File > Open puts a data file into these two
+p = A("Data: XPS spectra from a VAMAS file", "data-vamas")
+spectra, names, about, _ = p.o("file_vamas", p.ask("file", "VAMAS file (.vms)", (20, 20, 420, 58), dict(style="path", value="example:xps.vms"), "str_control"))
+p.show(names, "names", "Spectra in the file", (20, 90, 170, 200), {}, "array_indicator")
+with p.loop("while") as l:
+    s, n, d = (l.into(v) for v in (spectra, names, about))
+    k = p.ask("k", "Spectrum number", (450, 20, 150, 64), num("stepper", 0, 999, 1, "i32"))
+    p.show(p.o("array_index", s, k), "g", "Spectrum", (200, 90, 560, 380), xy(xrev=True, xlabel="Binding energy (eV)", ylabel="Counts"), "xy_graph")
+    p.words(p.o("array_index", n, k), "name", "Name", (610, 6, 200, 78), "headline"); p.words(p.o("array_index", d, k), "about", "What the file says of it", (770, 90, 290, 250), "paper")
+    p.stop(l, (770, 360, 110, 64))
+p.save()
+p = A("Data: look at any CSV file", "data-table")
+rows = p.file_("weather.csv")
+with p.loop("while") as l:
+    t = l.into(rows); a = p.ask("a", "X column", (450, 20, 110, 64), num("stepper", 0, 999, 0, "i32")); b = p.ask("b", "Y column", (570, 20, 110, 64), num("stepper", 0, 999, 1, "i32"))
+    p.show(p.pair(p.col(t, a), p.col(t, b)), "g", "Y against X", (20, 90, 660, 380), xy(xlabel="X", ylabel="Y"), "xy_graph"); p.stop(l, (690, 20, 110, 64))
+p.save()
 def neat(): subprocess.run(["node", os.path.join(HERE, "neat.mjs"), *made], cwd=os.path.join(HERE, ".."), check=True)

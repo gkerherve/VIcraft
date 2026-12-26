@@ -75,6 +75,10 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 
 `splash` (the start-up image) and `start` (Getting Started, with What's New) are windows of `src/Start.tsx`; they ask the diagram's window for everything (`src/startLink.ts`). The diagram and the panel stay hidden until a program is opened (`arrange` in `main.rs` shows them and puts Getting Started away). A version with something new for the user gets an entry at the top of `src/news.ts`.
 
+## Data files
+
+`vamas.rs` reads VAMAS files (ISO 14976); try it on real ones with `cargo run --example vamas -- FILE…`. Opening a `.csv` or `.vms` (`viewer` in `api.ts`) puts its path into an example, `data-table` or `data-vamas`: keep their names and the ids `file` and `k`.
+
 ## Themes
 
 A list in `theme.ts`: dark or light (`:root.dark`, colours by `light-dark()`), 3D (`:root.deep`), a look for controls without one of their own (`skin`), colours for plots. At the end of `style.css` a theme names its colours (`--paper`, `--soft`, `--rim`, `--grid`, `--dim`, `--ink`, `--main`, `--pick`); the rules above use them with the plain colour as fallback: `var(--paper, light-dark(#fff, #1d1f23))`. `theme.test.ts` checks that text can be read in each.

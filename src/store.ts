@@ -420,7 +420,7 @@ export const heard = (name: string, notes: string[]) => `“${name}” was opene
 /** Takes a saved program in; gives its key. */
 export async function insertSub(): Promise<string | null> {
   try {
-    const f = await openFile()
+    const f = await openFile(false)
     if (!f) return null
     const [doc, key] = S.take(state.doc, { ...read(f.text), name: f.name })
     set({ doc, past: [...state.past.slice(-199), state.doc], future: [], ...(f.notes?.length ? { message: heard(f.name, f.notes) } : {}) })
@@ -474,6 +474,7 @@ async function show(f: Opened) {
   await load({ ...read(f.text), name: f.name }, f.path)
   if (f.from) remember(f.from, f.name)
   if (f.notes?.length) set({ message: heard(f.name, f.notes) })
+  if (f.go) await run()
 }
 /** A file that Getting Started named; what goes wrong is told there. */
 export async function openPath(path: string) {

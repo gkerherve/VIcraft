@@ -117,7 +117,7 @@
    "inputs": {},
    "id": "text",
    "kind": "str_indicator",
-   "x": 645,
+   "x": 665,
    "y": 57,
    "panel": {
     "x": 20,

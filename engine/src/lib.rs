@@ -17,4 +17,5 @@ pub mod serial;
 pub mod signal;
 pub mod types;
 pub mod value;
+pub mod vamas;
 pub mod vi;

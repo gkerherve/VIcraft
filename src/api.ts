@@ -12,9 +12,9 @@ export async function call<T = unknown>(op: string, args: object = {}): Promise<
 }
 
 const kinds = [{ name: 'VIcraft program', extensions: ['vicraft'] }]
-const readable = [{ name: 'VIcraft programs and LabVIEW VIs', extensions: ['vicraft', 'klab', 'vi'] }]
+const readable = ['vicraft', 'klab', 'vi'], tables = ['csv', 'txt', 'tsv', 'dat'], spectra = ['vms', 'vamas']
 
-export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[]; /** The file, also of a VI. */ from?: string }
+export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[]; /** The file, also of a VI. */ from?: string; /** It shows a data file: it can run at once. */ go?: boolean }
 export const isVI = (path: string) => /\.vi$/i.test(path)
 /** A LabVIEW VI as a VIcraft program. It has no path: it is saved as a new file. */
 export async function readVI(from: { path: string } | { name: string; bytes: number[] }): Promise<Opened> {
@@ -22,18 +22,31 @@ export async function readVI(from: { path: string } | { name: string; bytes: num
   return { path: null, name: r.program.name, text: JSON.stringify(r.program), notes: r.notes }
 }
 
-export async function pickProgram(): Promise<string | null> {
-  return (await import('@tauri-apps/plugin-dialog')).open({ filters: readable, multiple: false })
+/** With `data`, also a data file. */
+export async function pickProgram(data = true): Promise<string | null> {
+  const filters = [data ? { name: 'VIcraft programs, LabVIEW VIs, CSV and VAMAS data', extensions: [...readable, ...tables, ...spectra] } : { name: 'VIcraft programs and LabVIEW VIs', extensions: readable }]
+  return (await import('@tauri-apps/plugin-dialog')).open({ filters, multiple: false })
+}
+/** A data file, in the program that shows such a file. Null if it is none. */
+export async function viewer(path: string): Promise<Opened | null> {
+  const end = path.split('.').at(-1)!.toLowerCase(), name = tables.includes(end) ? 'Data: look at any CSV file' : spectra.includes(end) ? 'Data: XPS spectra from a VAMAS file' : null
+  if (!name) return null
+  const p = JSON.parse((await import('./examples')).examples.find((e) => e.name === name)!.text) as { nodes: { id: string; props: { value?: unknown } }[] }
+  p.nodes.find((n) => n.id === 'file')!.props.value = path
+  if (spectra.includes(end)) p.nodes.find((n) => n.id === 'k')!.props.value = 0
+  return { path: null, name: path.split(/[\\/]/).at(-1)!, text: JSON.stringify(p), from: path, go: true }
 }
 export async function readFile(path: string): Promise<Opened> {
+  const data = await viewer(path)
+  if (data) return data
   if (isVI(path)) return { ...(await readVI({ path })), from: path }
   const { invoke } = await import('@tauri-apps/api/core')
   return { path, name: baseName(path), text: await invoke('read_program', { path }), from: path }
 }
 /** Asks for a file and gives its path and text. */
-export async function openFile(): Promise<Opened | null> {
+export async function openFile(data = true): Promise<Opened | null> {
   if (inWindow) {
-    const path = await pickProgram()
+    const path = await pickProgram(data)
     return path ? readFile(path) : null
   }
   return new Promise((done, fail) => {

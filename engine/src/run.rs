@@ -622,7 +622,7 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable);
+        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas);
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
             s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
@@ -637,6 +637,7 @@ impl Run {
             Dev::FileRead => return Ok(vec![Value::text(file::read(x[0].str())?)]),
             Dev::FileRow => return file::row(x[0].str(), &x[1].floats(), x[2].str()).map(|_| vec![]),
             Dev::FileTable => return Ok(vec![file::table(x[0].str())?]),
+            Dev::FileVamas => return file::vamas(x[0].str(), x[1].int() == 0),
             _ => {}
         }
         let port = |k: u32| &self.program.ports[k as usize];

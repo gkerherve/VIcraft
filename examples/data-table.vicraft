@@ -1,0 +1,341 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Data: look at any CSV file",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:weather.csv"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 62,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 70
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 224,
+   "y": 40,
+   "w": 455.4,
+   "h": 254,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 35,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "X column",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 999
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "num_control",
+   "x": 274,
+   "y": 92,
+   "panel": {
+    "x": 450,
+    "y": 20,
+    "w": 110,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Y column",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 999
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "num_control",
+   "x": 274,
+   "y": 155,
+   "panel": {
+    "x": 570,
+    "y": 20,
+    "w": 110,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "table_column",
+   "x": 384,
+   "y": 70
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "table_column",
+   "x": 384,
+   "y": 133
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "bundle",
+   "x": 476,
+   "y": 85
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Y against X",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "X",
+    "ylabel": "Y"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 559,
+   "y": 92,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 660,
+    "h": 380
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n10",
+   "kind": "wait",
+   "x": 274,
+   "y": 218
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 521.4,
+   "y": 218,
+   "panel": {
+    "x": 690,
+    "y": 20,
+    "w": 110,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n6",
+    "port": "table"
+   },
+   "bend": [
+    237,
+    69,
+    376
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "column"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n7",
+    "port": "table"
+   },
+   "bend": [
+    237,
+    69,
+    376
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "column"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "values"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "values"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}
