@@ -1,5 +1,5 @@
 // Changes to a program. Each takes a program and gives a new one.
-import { type Diagram, type Doc, type End, type Node, type Props, type Term, type Tunnel, type Wire, frames, hasFrames, home, isLoop, isStructure, same, size, spec, terms } from './model'
+import { type Diagram, type Doc, type End, type Node, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -292,10 +292,86 @@ export function duplicate(d: Doc, ids: Set<string>, by = 20): [Doc, Set<string>]
     }
     out.nodes.push(n)
   }
-  const wires = d.wires.filter((w) => all.has(w.from.node) && all.has(w.to.node)).map((w) => ({ ...w, id: newId('w'), parent: w.parent && (name.get(w.parent) ?? w.parent), from: { ...w.from, node: name.get(w.from.node)! }, to: { ...w.to, node: name.get(w.to.node)! } }))
+  const wires = d.wires.filter((w) => all.has(w.from.node) && all.has(w.to.node)).map((w) => ({ ...w, id: newId('w'), bend: w.bend?.map((v) => v + by), parent: w.parent && (name.get(w.parent) ?? w.parent), from: { ...w.from, node: name.get(w.from.node)! }, to: { ...w.to, node: name.get(w.to.node)! } }))
   out = tidy({ ...out, wires: [...out.wires, ...wires] })
   return [out, new Set([...ids].flatMap((id) => name.get(id) ?? []))]
 }
+
+/** The two terminals of a wire. */
+export function wireEnds(d: Doc, w: Wire): [Term, Term] | null {
+  const at = (e: End, dir: 'in' | 'out') => {
+    const n = find(d, e.node)
+    const own = w.parent === e.node
+    return n && terms(n, own ? w.frame : undefined).find((t) => t.port === e.port && t.dir === dir && (own || t.at.parent !== n.id))
+  }
+  const a = at(w.from, 'out'), b = at(w.to, 'in')
+  return a && b ? [a, b] : null
+}
+const near = 4
+/** Leaves out turns that no longer turn. */
+function straighten(a: Term, b: Term, bend: number[]): number[] {
+  const v = [...bend]
+  for (let again = true; again; ) {
+    again = false
+    for (let k = 1; k < v.length && !again; k += 2) {
+      const before = k > 1 ? v[k - 2] : a.y, after = k + 2 < v.length ? v[k + 2] : b.y
+      if (Math.abs(v[k] - before) < near) v.splice(k - 1, 2)
+      else if (Math.abs(v[k] - after) < near || Math.abs(v[k - 1] - v[k + 1]) < near) v.splice(k, 2)
+      else continue
+      again = true
+    }
+  }
+  return v
+}
+/** Moves part `k` of a wire by `by`, with the parts of its branches that lie
+ *  on it. An end part moves too: a short piece then joins it to its node. */
+export function movePart(d: Doc, id: string, k: number, by: number): Doc {
+  const w0 = d.wires.find((w) => w.id === id), e0 = w0 && wireEnds(d, w0)
+  if (!w0 || !e0) return d
+  const line = (w: Wire, e: [Term, Term], i: number) => {
+    const p = route(e[0], e[1], w.bend), x = i % 2
+    const s = [p[i][x], p[i + 1][x]].sort((m, n) => m - n)
+    return { at: p[i][1 - x], from: s[0], to: s[1], parts: p.length - 1 }
+  }
+  const own = line(w0, e0, k)
+  let to = own.at + by
+  // It catches on the ends' own height, so that a wire is easily made straight.
+  if (k % 2 === 0) for (const t of e0) if (Math.abs(t.y - to) < near) to = t.y
+  return { ...d, wires: d.wires.map((w) => {
+    if (w.from.node !== w0.from.node || w.from.port !== w0.from.port || !same(home(w), home(w0))) return w
+    const e = wireEnds(d, w)
+    if (!e) return w
+    const parts = line(w, e, 0).parts
+    let i = w.id === id ? k : -1
+    for (let q = k % 2; i < 0 && q < parts; q += 2) {
+      const l = line(w, e, q)
+      if (Math.abs(l.at - own.at) < 1 && Math.min(l.to, own.to) - Math.max(l.from, own.from) > 1) i = q
+    }
+    if (i < 0) return w
+    const v = [...bendsOf(e[0], e[1], w.bend)]
+    if (parts === 1) v.push(e[0].x + 10, to, e[1].x - 10)
+    else if (i === 0) v.unshift(e[0].x + 10, to)
+    else if (i === parts - 1) v.push(to, e[1].x - 10)
+    // A single turn stays between the two ends.
+    else v[i - 1] = parts === 3 ? Math.max(e[0].x + 6, Math.min(e[1].x - 6, to)) : to
+    return { ...w, bend: straighten(e[0], e[1], v) }
+  }) }
+}
+/** After nodes have moved: a wire's own bends go along with its ends. */
+export function follow(was: Doc, now: Doc): Doc {
+  if (!was.wires.some((w) => w.bend)) return now
+  return { ...now, wires: now.wires.map((w) => {
+    const w0 = was.wires.find((q) => q.id === w.id)
+    if (!w0?.bend) return w
+    const a = wireEnds(was, w0), b = wireEnds(now, w)
+    if (!a || !b) return w
+    const [p, q] = [0, 1].map((k) => ({ x: b[k].x - a[k].x, y: b[k].y - a[k].y }))
+    if (p.x === q.x && p.y === q.y) return { ...w, bend: w0.bend.map((v, k) => v + (k % 2 ? p.y : p.x)) }
+    if (w0.bend.length < 3) return { ...w, bend: w0.bend }
+    return { ...w, bend: w0.bend.map((v, k) => v + (k === 0 ? p.x : k === w0.bend!.length - 1 ? q.x : 0)) }
+  }) }
+}
+export const cleanWire = (d: Doc, id: string): Doc => ({ ...d, wires: d.wires.map((w) => (w.id === id ? { ...w, bend: undefined } : w)) })
 
 export const hasLoop = (d: Doc, at: Diagram) => path(d, at).some((q) => isLoop(find(d, q.parent)!))
 

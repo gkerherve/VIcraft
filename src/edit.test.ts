@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import * as E from './edit'
-import { type Doc, terms } from './model'
+import { type Doc, route, terms } from './model'
 
 const blank: Doc = { name: 't', nodes: [], wires: [] }
 const term = (d: Doc, id: string, port: string, frame?: number) => terms(d.nodes.find((n) => n.id === id)!, frame).find((t) => t.port === port)!
@@ -93,4 +93,31 @@ test('copies are wired among themselves, and files read back', () => {
   expect(new Set(two.nodes.map((n) => n.id)).size).toBe(two.nodes.length)
   expect(E.read(E.write(two))).toEqual(JSON.parse(JSON.stringify(two)))
   expect(() => E.read('{"format":"other"}')).toThrow('not a kLab program')
+})
+
+test('any part of a wire can be moved, and follows its nodes', () => {
+  let d = blank
+  const put = (kind: string, x: number, y: number) => { const [next, n] = E.add(d, kind, x, y); d = next; return n.id }
+  const k = put('num_const', 40, 40), one = put('num_indicator', 400, 200), two = put('num_indicator', 400, 300)
+  d = E.connect(d, term(d, k, 'value'), term(d, one, 'value'), 'dbl')
+  d = E.connect(d, term(d, k, 'value'), term(d, two, 'value'), 'dbl')
+  const id = d.wires[0].id
+  const way = (q: Doc, w = 0) => { const [a, b] = E.wireEnds(q, q.wires[w])!; return route(a, b, q.wires[w].bend) }
+  const p = way(d)
+  expect(p).toHaveLength(4)
+  // The upright part: level parts stay, and the branch on top of it comes too.
+  const up = E.movePart(d, id, 1, 30)
+  expect(way(up)).toEqual([p[0], [p[1][0] + 30, p[1][1]], [p[2][0] + 30, p[2][1]], p[3]])
+  expect(way(up, 1)[1][0]).toBe(p[1][0] + 30)
+  expect(way(E.movePart(d, id, 1, -5000))[1][0]).toBe(p[0][0] + 6)
+  // The first and the last level part, next to the nodes.
+  const first = way(E.movePart(d, id, 0, 50))
+  expect([first[0], first.at(-1)]).toEqual([p[0], p[3]])
+  expect(first[2][1]).toBe(p[0][1] + 50)
+  expect(way(E.movePart(d, id, 2, -40)).some((q, i, l) => q[1] === p[3][1] - 40 && l[i + 1]?.[1] === q[1])).toBe(true)
+  // Moved back, the extra corners go again.
+  expect(way(E.movePart(E.movePart(d, id, 0, 50), id, 2, -50))).toHaveLength(4)
+  // All moved together, it keeps its shape.
+  const moved = { ...up, nodes: up.nodes.map((n) => ({ ...n, x: n.x + 100, y: n.y + 7 })) }
+  expect(way(E.follow(up, moved))).toEqual(way(up).map(([x, y]) => [x + 100, y + 7]))
 })

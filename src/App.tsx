@@ -91,6 +91,7 @@ function MenuView() {
   )
 }
 
+const zoom = (by: number) => void dispatchEvent(new CustomEvent('klab-zoom', { detail: by }))
 /** Everything the menu bar and the keys can ask for. */
 const acts: Record<string, () => void> = {
   new: newProgram, open: () => open(), save: () => save(), 'save-as': () => save(true), quit,
@@ -98,6 +99,7 @@ const acts: Record<string, () => void> = {
   'select-all': () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }),
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
   run, pause, abort, highlight: () => setHighlight(!get().highlight),
+  'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   switch: () => windows('switch'), tile: () => windows('tile'),
 }
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
@@ -111,7 +113,7 @@ function act(name: string) {
   if (role === 'panel' && !['switch', 'tile'].includes(name)) return void send({ t: 'do', name })
   acts[name]?.()
 }
-const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', d: 'duplicate', e: 'switch', t: 'tile', b: 'broken', a: 'select-all' }
+const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', e: 'switch', t: 'tile', b: 'broken', a: 'select-all' }
 
 function keys(e: KeyboardEvent) {
   const k = e.key.toLowerCase()

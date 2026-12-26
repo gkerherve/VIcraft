@@ -1,11 +1,23 @@
 import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as E from './edit'
 import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
+import { Icon } from './icons'
 import { put } from './Toolbars'
 import { type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
+
+/** Follows the pointer until it is let go. */
+function follow(move: (e: PointerEvent) => void, end: () => void = () => {}) {
+  const stop = () => {
+    removeEventListener('pointermove', move)
+    removeEventListener('pointerup', stop)
+    end()
+  }
+  addEventListener('pointermove', move)
+  addEventListener('pointerup', stop)
+}
 
 /** From the page to the diagram. The one diagram on screen sets it. */
 let toWorld = (_x: number, _y: number) => ({ x: 0, y: 0 })
@@ -97,27 +109,37 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   const probe = use((s) => s.probes.indexOf(key(w.from)))
   const value = useLive((l) => l.wires?.[key(w.from)])
   const lit = use((s) => s.highlight && s.running)
-  const pts = route(a, b)
+  const pts = route(a, b, w.bend)
   const d = 'M' + pts.map((p) => p.join(' ')).join('L')
   const { colour, width } = look(type)
   const mid = pts[Math.floor((pts.length - 1) / 2)]
   const end = pts[Math.floor((pts.length - 1) / 2) + 1]
   const at = [(mid[0] + end[0]) / 2, (mid[1] + end[1]) / 2]
-  const down = (e: RPointer) => {
-    if (e.button !== 0) return
+  const down = (e: RPointer, part: number) => {
+    if (e.button !== 0 || get().placing || get().drawing) return
     e.stopPropagation()
     // A wire being drawn from an input joins this one.
     const from = get().wiring
     if (from?.dir === 'in') return touchTerm(a)
     set({ selected: new Set(e.shiftKey ? [...get().selected, w.id] : [w.id]) })
+    // Each straight part moves across its own direction.
+    const first = get().doc, p = toWorld(e.clientX, e.clientY), step = `wire${Math.random()}`
+    let moved = false
+    follow((m) => {
+      const q = toWorld(m.clientX, m.clientY), by = snap(part % 2 ? q.x - p.x : q.y - p.y)
+      if (!moved && Math.abs(by) < 4) return
+      moved = true
+      edit(() => E.movePart(first, w.id, part, by), step)
+    })
   }
   return (
-    <g className={`wire ${chosen ? 'chosen' : ''}`} onPointerDown={down} onContextMenu={(e) => openMenu(e, [
+    <g className={`wire ${chosen ? 'chosen' : ''}`} onContextMenu={(e) => openMenu(e, [
       { text: 'Probe', ticked: probe >= 0, do: () => setProbes(probe >= 0 ? get().probes.filter((p) => p !== key(w.from)) : [...get().probes, key(w.from)]) },
+      { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => E.cleanWire(q, w.id)) },
       { text: 'Delete wire', do: () => edit((q) => E.remove(q, new Set([w.id]))) },
     ])}>
       <title>{broken ?? typeName(type ?? '')}</title>
-      <path d={d} className="hit" />
+      {pts.slice(1).map((p, k) => <path key={k} d={`M${pts[k].join(' ')}L${p.join(' ')}`} className={`hit ${k % 2 ? 'upright' : ''}`} onPointerDown={(e) => down(e, k)} />)}
       {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.startsWith('{') ? 'cluster' : ''} />}
       {probe >= 0 && <g transform={`translate(${at[0]} ${at[1]})`}><circle r="8" className="probe" /><text y="3.5" className="probe-n">{probe + 1}</text></g>}
       {lit && value !== undefined && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
@@ -329,27 +351,28 @@ export function DiagramView() {
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   }, [])
-  // A program just opened: show all of it.
-  const saved = use((s) => s.saved)
-  useEffect(() => {
+  const fit = () => {
     const r = host.current!.getBoundingClientRect(), all = get().doc.nodes
     if (!all.length || !r.width) return setView({ x: 20, y: 20, k: 1 })
     const x0 = Math.min(...all.map((n) => n.x)), y0 = Math.min(...all.map((n) => n.y)) - 20
     const x1 = Math.max(...all.map((n) => n.x + size(n).w)), y1 = Math.max(...all.map((n) => n.y + size(n).h)) + 20
     const k = Math.min(1, (r.width - 40) / (x1 - x0), (r.height - 40) / (y1 - y0))
-    if (get().path === null || saved.nodes.length) setView({ k, x: 20 - x0 * k, y: 20 - y0 * k })
-  }, [saved.nodes.length && saved.nodes[0].id])
-
-  /** Follows the pointer until it is let go. */
-  const follow = (move: (e: PointerEvent) => void, end: () => void) => {
-    const stop = () => {
-      removeEventListener('pointermove', move)
-      removeEventListener('pointerup', stop)
-      end()
-    }
-    addEventListener('pointermove', move)
-    addEventListener('pointerup', stop)
+    setView({ k, x: 20 - x0 * k, y: 20 - y0 * k })
   }
+  /** About the middle of the window; 0 shows all of the program. */
+  const zoom = (by: number) => {
+    if (!by) return fit()
+    const r = host.current!.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2
+    setView((v) => { const k = Math.max(0.25, Math.min(3, v.k * by)); return { k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k } })
+  }
+  useEffect(() => {
+    const f = (e: Event) => zoom((e as CustomEvent<number>).detail)
+    addEventListener('klab-zoom', f)
+    return () => removeEventListener('klab-zoom', f)
+  }, [])
+  // A program just opened: show all of it.
+  const saved = use((s) => s.saved)
+  useEffect(fit, [saved.nodes.length && saved.nodes[0].id])
 
   const grab = useRef((e: RPointer, id: string, how?: 'size') => {
     if (e.button !== 0 || get().drawing || get().placing) return
@@ -370,8 +393,8 @@ export function DiagramView() {
       const dx = snap(p.x - from.x), dy = snap(p.y - from.y)
       if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
       moved = true
-      if (how === 'size') edit((d) => E.change(d, id, () => { const n = first.nodes.find((q) => q.id === id)!; return { w: Math.max(100, n.w! + dx), h: Math.max(80, n.h! + dy) } }), step)
-      else edit((d) => ({ ...d, nodes: d.nodes.map((n) => { const o = moving.has(n.id) && first.nodes.find((q) => q.id === n.id); return o ? { ...n, x: o.x + dx, y: o.y + dy } : n }) }), step)
+      if (how === 'size') edit((d) => E.follow(first, E.change(d, id, () => { const n = first.nodes.find((q) => q.id === id)!; return { w: Math.max(100, n.w! + dx), h: Math.max(80, n.h! + dy) } })), step)
+      else edit((d) => E.follow(first, { ...d, nodes: d.nodes.map((n) => { const o = moving.has(n.id) && first.nodes.find((q) => q.id === n.id); return o ? { ...n, x: o.x + dx, y: o.y + dy } : n }) }), step)
     }, () => {
       if (moved && how !== 'size') edit((d) => E.settle(d, ids), step)
     })
@@ -419,6 +442,12 @@ export function DiagramView() {
         {line && <svg className="wires rubber"><path d={'M' + line.map((p) => p.join(' ')).join('L')} /></svg>}
         {placing && <div className="ghost" style={{ left: mouse.x - 18, top: mouse.y - 14, color: placing.colour, borderColor: placing.colour }}>{placing.symbol}</div>}
         {rubber && <div className={`box ${rubber.draws ? 'draws' : ''}`} style={{ left: rubber.x, top: rubber.y, width: rubber.w, height: rubber.h }} />}
+      </div>
+      <div className="zoom" onPointerDown={(e) => e.stopPropagation()}>
+        <button onClick={() => zoom(1 / 1.25)} data-tip="Zoom out|Ctrl+−" aria-label="Zoom out">−</button>
+        <button className="percent" onClick={() => zoom(1 / view.k)} data-tip="Actual size" aria-label="Actual size">{Math.round(view.k * 100)}%</button>
+        <button onClick={() => zoom(1.25)} data-tip="Zoom in|Ctrl+=. Also: pinch, or Ctrl and the mouse wheel." aria-label="Zoom in">+</button>
+        <button onClick={fit} data-tip="Show all of the program|Ctrl+0" aria-label="Show all"><Icon name="fit" /></button>
       </div>
       {!doc.nodes.length && <p className="hint">Pick something from the toolbars at the sides, then click here to put it down.</p>}
       {drawing && <p className="hint">Drag a box for the {spec(drawing).title}. What is inside it goes into it.</p>}

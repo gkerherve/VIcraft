@@ -97,10 +97,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let operate = Submenu::with_items(app, "Operate", true, &[
         &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
     ])?;
+    let view = Submenu::with_items(app, "View", true, &[
+        &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?,
+    ])?;
     let window = Submenu::with_items(app, "Window", true, &[
         &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Tile Left and Right", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
     ])?;
-    Menu::with_items(app, &[&own, &file, &edit, &operate, &window])
+    Menu::with_items(app, &[&own, &file, &edit, &view, &operate, &window])
 }
 
 fn main() {

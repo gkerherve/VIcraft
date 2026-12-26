@@ -24,7 +24,8 @@ export interface Node {
   show?: number
 }
 export interface End { node: string; port: string }
-export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End }
+/** `bend`: where the user has put its parts; see `route`. */
+export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[] }
 export interface Doc { name: string; nodes: Node[]; wires: Wire[] }
 
 export interface Port { name: string; type: string; default?: any }
@@ -119,13 +120,26 @@ export function look(type: string | undefined): { colour: string; width: number 
   return { colour: colours[type.replace(/[[\]]/g, '')] ?? '#8a5a2b', width: 1.8 + depth * 1.8 }
 }
 
-/** A wire's way: out, along, down, along, in. */
-export function route(a: { x: number; y: number }, b: { x: number; y: number }): [number, number][] {
-  if (a.y === b.y && b.x > a.x) return [[a.x, a.y], [b.x, b.y]]
-  if (b.x >= a.x + 16) {
-    const m = Math.round((a.x + b.x) / 2)
-    return [[a.x, a.y], [m, a.y], [m, b.y], [b.x, b.y]]
-  }
-  const m = Math.abs(a.y - b.y) > 60 ? Math.round((a.y + b.y) / 2) : Math.max(a.y, b.y) + 34
-  return [[a.x, a.y], [a.x + 10, a.y], [a.x + 10, m], [b.x - 10, m], [b.x - 10, b.y], [b.x, b.y]]
+type Point = { x: number; y: number }
+/** Where a wire turns, if nobody has moved it: x of its first upright part, y
+ *  of the level part after it, x of the next, and so on. It leaves and
+ *  arrives level, so there is an odd number of these, or none. */
+function ownBends(a: Point, b: Point): number[] {
+  if (a.y === b.y && b.x > a.x) return []
+  if (b.x >= a.x + 16) return [Math.round((a.x + b.x) / 2)]
+  return [a.x + 10, Math.abs(a.y - b.y) > 60 ? Math.round((a.y + b.y) / 2) : Math.max(a.y, b.y) + 34, b.x - 10]
+}
+/** The bends drawn: the user's, unless its ends have since moved so that a
+ *  single turn no longer lies between them. */
+export function bendsOf(a: Point, b: Point, bend?: number[]): number[] {
+  if (!bend?.length || (bend.length === 1 && (a.y === b.y || bend[0] < a.x + 4 || bend[0] > b.x - 4))) return ownBends(a, b)
+  return bend
+}
+/** A wire's corners. Part k goes from corner k to k + 1; even parts are level. */
+export function route(a: Point, b: Point, bend?: number[]): [number, number][] {
+  const v = bendsOf(a, b, bend), out: [number, number][] = [[a.x, a.y]]
+  v.forEach((q, k) => out.push(k % 2 ? [out[out.length - 1][0], q] : [q, out[out.length - 1][1]]))
+  if (v.length) out.push([out[out.length - 1][0], b.y])
+  out.push([b.x, b.y])
+  return out
 }
