@@ -10,6 +10,7 @@ import { cleanUp } from './tidy'
 import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
+import { toolsWindow } from './toolsLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
 import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
@@ -150,6 +151,8 @@ function keys(e: KeyboardEvent) {
 export function App() {
   const palette = use((s) => s.palette), help = use((s) => s.help || (role === 'diagram' && s.tool === 'ask'))
   const name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
+  // The diagram's window, which is always there, shows and hides it for both.
+  useEffect(() => { if (role === 'diagram') toolsWindow(help ? 'help-show' : 'help-hide') }, [help])
   useEffect(() => {
     title(`${changed ? '• ' : ''}${product} – ${name} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
   }, [name, changed])

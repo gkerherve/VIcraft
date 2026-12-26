@@ -1,4 +1,5 @@
 // The program as the editor holds it, and where everything is on the diagram.
+import { isShape } from './pictures'
 import list from '../engine/catalogue.json'
 import { toLine } from './lists'
 
@@ -72,10 +73,15 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
-  if (n.kind === 'subvi') return { w: Math.round(Math.min(150, Math.max(50, (n.ports?.title.length ?? 0) * 6.6 + 24))), h: Math.max(36, rows * 16 + 4) }
-  const device = ['Arduino', 'Serial'].includes(spec(n.kind).group)
-  return { w: device ? 40 : 36, h: Math.max(device ? 40 : 34, rows * 14 + 4) }
+  if (isShape(n.kind)) return { w: 36, h: Math.max(34, rows * 14 + 4) }
+  // Always a square, whatever goes in: the wires share its side.
+  const side = Math.max(n.kind === 'subvi' ? 52 : 40, rows * 10)
+  return { w: side, h: side }
 }
+
+/** Where wire `k` of `all` meets the side of a block. On a square the first and
+ *  the last have the same place on every block, so that a chain of them is straight. */
+export const pin = (h: number, k: number, all: number, shape: boolean) => (shape || all < 2 ? (h * (k + 0.5)) / all : h / 8 + (h * 0.75 * k) / (all - 1))
 
 export interface Diagram { parent: string | null; frame: number }
 export const same = (a: Diagram, b: Diagram) => a.parent === b.parent && a.frame === b.frame
@@ -89,7 +95,7 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   const at = home(n)
   if (!isStructure(n)) {
     const side = (ports: Port[], dir: 'in' | 'out'): Term[] =>
-      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + (h * (k + 0.5)) / ports.length) }))
+      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + pin(h, k, ports.length, isShape(n.kind))) }))
     return [...side(inputs(n), 'in'), ...side(outputs(n), 'out')]
   }
   const inside: Diagram = { parent: n.id, frame: hasFrames(n) ? frame : 0 }

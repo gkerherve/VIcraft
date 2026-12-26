@@ -95,7 +95,8 @@ interface State {
 }
 
 const gridKey = `klab-grid-${role}`
-const helpKey = `klab-help-${role}`
+// In the app both windows have one help window between them.
+const helpKey = inApp ? 'klab-help' : `klab-help-${role}`
 const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
@@ -150,6 +151,7 @@ export async function connectWindows(act: (name: string) => void) {
       case 'value': taken = m.n; return keep(m.id, m.value)
       case 'select': return set({ selected: new Set(m.ids) })
       case 'message': return set({ message: m.text })
+      case 'help': return set({ help: m.on })
       case 'theme': wear(m.dark); return set({ dark: m.dark })
       case 'do': return act(m.name)
       case 'find': set({ selected: new Set([m.id]) }); return void dispatchEvent(new CustomEvent('klab-found', { detail: m.id }))
@@ -293,6 +295,7 @@ export function toggleDark() {
 export function toggleHelp(on = !state.help) {
   set({ help: on })
   localStorage.setItem(helpKey, on ? 'on' : 'off')
+  if (inApp) send({ t: 'help', on })
 }
 export const getLive = () => live
 export async function abort() {

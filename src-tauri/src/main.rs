@@ -156,7 +156,7 @@ fn main() {
                 }
                 return;
             }
-            let front = if ["panel", "tools-panel"].iter().any(|l| app.get_webview_window(l).is_some_and(|w| w.is_focused().unwrap_or(false))) { "panel" } else { "main" };
+            let front = if app.webview_windows().iter().any(|(l, w)| (l == "panel" || tools::owner_of(l) == Some(1)) && w.is_focused().unwrap_or(false)) { "panel" } else { "main" };
             let _ = app.emit_to(front, "menu", e.id().as_ref());
         })
         .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, tools::palette])
@@ -164,6 +164,7 @@ fn main() {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.
             let app = app.handle().clone();
+            tools::prepare(&app);
             tools::watch_pointer(app.clone());
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(4));
@@ -181,7 +182,7 @@ fn main() {
                     api.prevent_close();
                     let _ = match w.label() {
                         "panel" => w.hide(),
-                        l if l.starts_with("tools-") => w.emit_to(l.trim_start_matches("tools-"), "tools", serde_json::json!({ "do": "close" })),
+                        l if l == tools::HELP || l.starts_with("tools-") => { tools::shut(w.app_handle(), l); Ok(()) }
                         _ => w.emit_to("main", "menu", "quit"),
                     };
                 }

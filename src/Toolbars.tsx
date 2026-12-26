@@ -1,11 +1,11 @@
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { inApp, role } from './link'
-import { add, addOnPanel, toGrid } from './edit'
+import { add, toGrid } from './edit'
 import { about } from './describe'
 import { Icon } from './icons'
 import { Picture } from './pictures'
 import { type Doc, type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
-import { type MenuItem, createSub, edit, get, insertSub, set, togglePalette, use } from './store'
+import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
 import { used } from './subvi'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
 
@@ -121,8 +121,10 @@ export function findTool() {
 export const toolOf = (e: Entry): Tool => ({ title: e.title, sub: e.props?.sub })
 export const entryOf = (t: Tool): Entry | undefined => (t.sub ? subEntry(t.sub, t.title) : entries.find((e) => e.title === t.title))
 /** `out`: in a window of its own, and what that has been told. */
-export function Palette({ out, pointed = '' }: { out?: Shown; pointed?: string }) {
-  const [group, setGroup] = useState<string | null>(null)
+/** `only`: the window of one group. */
+export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: string; only?: string }) {
+  const [group, setGroup] = useState<string | null>(only ?? null)
+  const [pinned, setPinned] = useState(false)
   const [q, setQ] = useState('')
   const [shut, setShut] = useState<string[]>([])
   const [over, setOver] = useState('')
@@ -151,26 +153,29 @@ export function Palette({ out, pointed = '' }: { out?: Shown; pointed?: string }
     el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; setAt((p) => (localStorage.setItem(placeKey, JSON.stringify(p)), p)) }
   }
   const ok = (e: Entry) => !panel || e.panel
-  const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('front')) : panel ? edit((d) => { const [next, n] = addOnPanel(d, e.kind, e.props); set({ selected: new Set([n.id]) }); return next }) : pick(e))
+  const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('front')) : pick(e))
   const some = use((s) => s.selected.size > 0) || !!out?.some, running = use((s) => s.running) || !!out?.running
   const doc = use((s) => s.doc), around = use((s) => s.around)
   const subs = group === 'Sub-VIs' && !panel ? (out ? out.subs.map(([k, name]) => subEntry(k, name)) : ownSubs(doc, around)) : []
   const list = q ? matches(q).filter(ok).slice(0, 24) : group ? [...of(group).filter(ok), ...subs] : null
   const p = inside(at), name = over || pointed
-  const close = () => (out ? tellTools({ do: 'close' }) : togglePalette())
+  const close = () => (only ? (setPinned(false), toolsWindow('shut')) : out ? tellTools({ do: 'close' }) : togglePalette())
+  // Each group in a window of its own, beside this one.
+  const openGroup = (n: string) => (out ? toolsWindow('group', 0, 0, { group: n, n: [...left, ...right].findIndex(([g]) => g === n) }) : setGroup(n))
   return (
     <aside className={out ? 'palette out' : 'palette'} ref={box} style={out ? undefined : { left: p.x, top: p.y }} aria-label="Palette" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="top" onPointerDown={out ? (e) => { if (e.button === 0 && !(e.target as Element).closest('button')) toolsWindow('grab') } : drag}>
-        <b>{panel ? 'Controls' : 'Functions'}</b>
+      <div className="top" onPointerDown={out ? (e) => { if (e.button === 0 && !(e.target as Element).closest('button')) (setPinned(true), toolsWindow('grab')) } : drag}>
+        <b>{only ?? (panel ? 'Controls' : 'Functions')}</b>
+        {only && <button className={`pin ${pinned ? 'on' : ''}`} aria-pressed={pinned} aria-label="Keep this window open" onClick={() => { setPinned(!pinned); toolsWindow('pin', pinned ? 0 : 1) }}><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5 2h6l-1 4 2.500 3h-9L6 6zM8 9v5.500" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.500" strokeLinejoin="round" /></svg></button>}
         <button aria-label="Close the palette" onClick={close}>✕</button>
       </div>
-      <div className="search">
+      {!only && <div className="search">
         <button aria-label="Up to all groups" data-tip="Up to all groups" disabled={!group && !q} onClick={() => { setGroup(null); setQ('') }}><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2.500 13.500 8H10v5.500H6V8H2.500z" fill="currentColor" /></svg></button>
       <input ref={find} placeholder="Find" aria-label="Find in the palette" value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur(); if (out) toolsWindow('front') } if (e.key === 'Enter' && list?.[0]) { place(list[0]); e.currentTarget.blur() } }} />
-      </div>
+      </div>}
       <fieldset className="shelf" disabled={panel && running} onPointerOver={(e) => setOver((e.target as Element).closest('.tile')?.getAttribute('aria-label') ?? '')} onPointerLeave={() => setOver('')}>
-        {list ? <><h5>{q ? 'Found' : group}</h5><div className="tiles">
+        {list ? <>{!only && <h5>{q ? 'Found' : group}</h5>}<div className="tiles">
           {group === 'Sub-VIs' && !q && !panel && <>
             <button className="tile" aria-label="Create from the selection" disabled={!some} onClick={() => (out ? tellTools({ do: 'sub' }) : createSub())} data-tip="Create from the selection|Turns the selected blocks into one block."><i>▣+</i><span>From selection</span></button>
             <button className="tile" aria-label="From a file" onClick={() => (out ? tellTools({ do: 'file' }) : fromFile())} data-tip="From a file|Puts a saved program in as a block."><i><Icon name="open" /></i><span>From a file</span></button>
@@ -181,11 +186,11 @@ export function Palette({ out, pointed = '' }: { out?: Shown; pointed?: string }
           const here = names.filter((name) => (name === 'Sub-VIs' ? !panel : of(name).some(ok))), closed = shut.includes(title)
           return here.length > 0 && <section key={title}>
             <h5><button aria-expanded={!closed} onClick={() => setShut(closed ? shut.filter((t) => t !== title) : [...shut, title])}><u className={closed ? 'closed' : ''} />{title}</button></h5>
-            {!closed && <div className="tiles">{here.map((n) => <button key={n} className={`tile group ${name === n ? 'over' : ''}`} onClick={() => { setGroup(n); setOver('') }} aria-label={n}><Picture kind={n} /></button>)}</div>}
+            {!closed && <div className="tiles">{here.map((n) => <button key={n} className={`tile group ${name === n ? 'over' : ''}`} onClick={() => { openGroup(n); setOver('') }} aria-label={n}><Picture kind={n} /></button>)}</div>}
           </section>
         })}
       </fieldset>
-      <output>{name || (list ? (panel ? 'Click a tool, or drag it out' : 'Click a tool, then the place for it') : 'Click a group to open it')}</output>
+      <output>{name || (list ? 'Click a tool, then the place for it' : 'Click a group to open it')}</output>
     </aside>
   )
 }
@@ -228,16 +233,14 @@ export function PaletteLink() {
     hearTools<Ask>((m) => {
       if (m.do === 'hello') return void tellTools({ t: 'shown', shown: JSON.parse(now.current) })
       if (m.do === 'close') return void (get().palette && togglePalette())
+      if (m.do === 'close-help') return toggleHelp(false), get().tool === 'ask' ? set({ tool: 'auto' }) : undefined
       if (m.do === 'sub') return createSub()
       if (m.do === 'file') return void fromFile()
       if (m.do === 'over') return void dispatchEvent(new CustomEvent('klab-over', { detail: { kind: m.kind, sub: m.sub } }))
       if (m.do === 'lost') return set({ placing: null, drawing: null })
       const e = entryOf(m.tool)
       if (!e || (role === 'panel' && get().running)) return
-      if (m.do === 'pick') {
-        if (role === 'diagram') return pick(get().placing?.title === e.title && get().placing?.props?.sub === e.props?.sub ? get().placing! : e)
-        return edit((d) => { const [next, n] = addOnPanel(d, e.kind, e.props); set({ selected: new Set([n.id]) }); return next })
-      }
+      if (m.do === 'pick') return pick(get().placing?.title === e.title && get().placing?.props?.sub === e.props?.sub ? get().placing! : e)
       // The app gives the point in the whole window; the page starts below the title bar.
       dispatchEvent(new CustomEvent('klab-carry', { detail: { e, x: m.x, y: m.y - (m.h - innerHeight), drop: m.do === 'drop' } }))
     })

@@ -1554,6 +1554,7 @@ name = "klab"
 version = "0.1.0"
 dependencies = [
  "klab-engine",
+ "objc2",
  "serde_json",
  "tauri",
  "tauri-build",

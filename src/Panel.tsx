@@ -1,4 +1,4 @@
-import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
+import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
 import { addOnPanel, toGrid } from './edit'
@@ -7,7 +7,8 @@ import { many, one } from './lists'
 import { findOther, inApp } from './link'
 import { format, parse } from './format'
 import { settings } from './settings'
-import { type Carry, palette } from './Toolbars'
+import { type Carry, type Entry, palette } from './Toolbars'
+import { Picture } from './pictures'
 import { ticks } from './draw'
 import { Plot } from './Plot'
 import { edit, get, set, setValue, toggleGrid, use, useLive } from './store'
@@ -219,17 +220,51 @@ function Widget({ n, found }: { n: Node; found: boolean }) {
     }
     el.onpointerup = () => { el.onpointermove = null }
   }
+  // To where it is on the diagram. While it runs, a control is there to be used; the little arrows always are.
+  const toBlock = (e: React.MouseEvent) => {
+    const el = e.target as Element
+    if (e.defaultPrevented || el.closest('.number button, .array button') || (running && spec(n.kind).panel === 'control' && !el.closest('label'))) return
+    findOther(n.id)
+  }
   return (
-    <div data-widget={n.id} className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')}
+    <div data-widget={n.id} className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
       onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, { text: 'Find on the Block Diagram', do: () => findOther(n.id) }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
-      <label onDoubleClick={() => findOther(n.id)}>{n.label}</label>
+      <label>{n.label}</label>
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}><Face n={n} /></div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
     </div>
   )
 }
 
+/** What was picked goes with the pointer, as large as it will be, until a click puts it down. */
+function Placing({ box }: { box: React.RefObject<HTMLDivElement | null> }) {
+  const tool = use((s) => s.placing)!, grid = use((s) => s.grid)
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const { w, h } = useMemo(() => addOnPanel(get().doc, tool.kind, tool.props, 0, 0)[1].panel!, [tool])
+  const spot = (e: { clientX: number; clientY: number }) => {
+    const el = box.current!, r = el.getBoundingClientRect()
+    const p = [e.clientX - r.left + el.scrollLeft - 20, e.clientY - r.top + el.scrollTop - 20].map((v) => Math.max(0, Math.round(v)))
+    const [x, y] = grid ? p.map((v) => v + toGrid(v, 0)) : p
+    return { x, y }
+  }
+  useEffect(() => {
+    // Carried from the palette's window: the pointer still belongs to that one.
+    const carry = (e: Event) => { const c = (e as CustomEvent<Carry>).detail; setAt(spot({ clientX: c.x, clientY: c.y })) }
+    addEventListener('klab-carry', carry)
+    return () => removeEventListener('klab-carry', carry)
+  })
+  return (
+    <>
+      <div className="put-here" onPointerMove={(e) => setAt(spot(e))} onPointerDown={(e) => { e.stopPropagation(); if (e.button === 0) putOnPanel(tool, spot(e)) }}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); set({ placing: null }) }} />
+      {at && <div className="widget placing" style={{ left: at.x, top: at.y, width: w, height: h }}><label>{tool.title}</label><div className="face"><Picture kind={tool.kind} title={tool.title} size={Math.min(64, h - 34)} /></div></div>}
+    </>
+  )
+}
+const putOnPanel = (e: Entry, p: { x: number; y: number }) => edit((d) => { const [next, n] = addOnPanel(d, e.kind, e.props, p.x, p.y); set({ selected: new Set([n.id]), placing: null }); return next })
+
 export function PanelView() {
+  const placing = use((s) => s.placing && !s.running)
   const nodes = use((s) => s.doc.nodes)
   const name = use((s) => s.doc.name)
   const [found, setFound] = useState('')
@@ -250,10 +285,11 @@ export function PanelView() {
   useEffect(() => {
     const carry = (e: Event) => {
       const { e: tool, x, y, drop } = (e as CustomEvent<Carry>).detail, el = box.current!, r = el.getBoundingClientRect()
-      if (!drop || x < r.left || x > r.right || y < r.top || y > r.bottom) return
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return void (get().placing && set({ placing: null }))
+      if (!drop) return void (get().placing?.title !== tool.title && set({ placing: tool }))
       const p = [x - r.left + el.scrollLeft - 20, y - r.top + el.scrollTop - 20].map((v) => Math.max(0, Math.round(v)))
       const [px, py] = get().grid ? p.map((v) => v + toGrid(v, 0)) : p
-      edit((d) => { const [next, n] = addOnPanel(d, tool.kind, tool.props, px, py); set({ selected: new Set([n.id]) }); return next })
+      putOnPanel(tool, { x: px, y: py })
     }
     addEventListener('klab-carry', carry)
     return () => removeEventListener('klab-carry', carry)
@@ -268,6 +304,7 @@ export function PanelView() {
         openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
       }}>
       {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} found={found === n.id} />)}
+      {placing && <Placing box={box} />}
       {!shown.length && <p className="hint">Right-click to put a control or an indicator here.</p>}
     </div>
   )

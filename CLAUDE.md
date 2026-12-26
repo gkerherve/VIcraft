@@ -35,6 +35,9 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - The palette, and menus that hold tools, are dark grey with raised keys, like LabVIEW's; the owner asked for it.
 - Windows open only as large as what is in them (`src/windowSize.ts`, `arrange` in `src-tauri/src/main.rs`), at the start, for each program opened, and with Ctrl+T. The owner does not want them to fill the screen.
 - In the app each palette is a window of its own (`tools-main` Functions, `tools-panel` Controls; `src-tauri/src/tools.rs`, `src/toolsLink.ts`, `src/PaletteWindow.tsx`): there while its window is the one worked in. It holds no program; it says what was picked. In a browser the palette stays inside the page.
+- The help is one window (`help`, `HelpWindow.tsx`) for the diagram and the front panel. The page pointed at renders the text hidden and sends its HTML (`Help.tsx`); in a browser it stays inside the page.
+- A block that is not a shape (triangle, gate) is always a square with the thick raised frame, on the diagram (`size` in `model.ts`) and in the help; its wires share the side.
+- A palette's window must never be given the keyboard when it is shown (`sync` in `tools.rs`): the focus events then chase each other, windows flash and jump in front of other programs. A group opens in a window of its own (`tools-main-<n>`), as high as its contents, and goes when the next opens unless pinned or dragged.
 - Themes: colours in `style.css` are written `light-dark(light, dark)`; `src/theme.ts` sets the class `dark`. The switch is in the status bar. The Front Panel is white in the light theme; the owner asked for that.
 - Plots follow the theme, white in the light one, unless one was given its own (`mode` in `draw.ts`).
 - The stop terminal of a While loop turns round with a click (`go_on`: continue if true).

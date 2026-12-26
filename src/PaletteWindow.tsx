@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { role } from './link'
 import { Palette } from './Toolbars'
 import { keptDark, wear } from './theme'
-import { type Shown, type Tell, hearTools, tellTools, toolsWindow } from './toolsLink'
+import { type Shown, type Tell, hearTools, only, tellTools, toolsWindow } from './toolsLink'
 
 const placeKey = `klab-palette-window-${role}`
 
@@ -23,7 +23,8 @@ export function PaletteWindow() {
         if (kind) tellTools({ do: 'over', kind, sub: tile!.getAttribute('data-sub') ?? undefined })
       }
     }).then(() => tellTools({ do: 'hello' }))
-    try { const [x, y] = JSON.parse(localStorage.getItem(placeKey)!); toolsWindow('move', x, y) } catch { /* Not moved yet. */ }
+    // A group opens beside its palette.
+    if (!only) try { const [x, y] = JSON.parse(localStorage.getItem(placeKey)!); toolsWindow('move', x, y) } catch { /* Not moved yet. */ }
     // The keyboard goes back to the program after a click, but not while searching.
     const back = (e: Event) => { if (!(e.target as Element).closest('input, .top')) toolsWindow('front') }
     addEventListener('click', back)
@@ -35,5 +36,5 @@ export function PaletteWindow() {
     seen.observe(el)
     return () => seen.disconnect()
   }, [])
-  return <Palette out={shown} pointed={over} />
+  return <Palette out={shown} pointed={over} only={only ?? undefined} />
 }

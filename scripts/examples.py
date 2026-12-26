@@ -124,7 +124,7 @@ p.n("rd", "file_table", 130, 100); p.n("cx", "table_column", 230, 70, inputs=dic
 p.n("fit", "sig_fit", 350, 200); p.n("b0", "bundle", 470, 60, props=dict(n=2)); p.n("b1", "bundle", 470, 130, props=dict(n=2)); p.n("arr", "array_build", 570, 90, props=dict(n=2))
 p.n("g", "xy_graph", 680, 90, label="Calibration", props=xy(names="Measured, Fit", looks="points, line", xlabel="Concentration (mg/L)", ylabel="Signal (V)"), panel=(20, 90, 560, 340))
 p.n("m", "num_indicator", 470, 220, label="Slope (V per mg/L)", props=num(), panel=(600, 90, 160, 64)); p.n("c", "num_indicator", 470, 280, label="Intercept (V)", props=num(), panel=(600, 165, 160, 64))
-p.n("u", "num_control", 350, 340, label="Unknown sample (V)", props=num(value=2.5), panel=(600, 260, 160, 64)); p.n("sub", "sub", 470, 340); p.n("div", "div", 570, 330)
+p.n("u", "num_control", 350, 340, label="Unknown sample (V)", props=num(value=2.5), panel=(600, 260, 160, 64)); p.n("sub", "sub", 470, 330); p.n("div", "div", 570, 330)
 p.n("res", "num_indicator", 680, 330, label="Its concentration (mg/L)", props=num(), panel=(600, 335, 160, 64))
 p.w(None, "file.value>rd.path", "rd.rows>cx.table", "rd.rows>cy.table", "cx.values>fit.X", "cy.values>fit.Y", "cx.values>b0.element 0", "cy.values>b0.element 1", "cx.values>b1.element 0", "fit.fit>b1.element 1", "b0.cluster>arr.element 0", "b1.cluster>arr.element 1", "arr.array>g.value", "fit.slope>m.value", "fit.intercept>c.value", "u.value>sub.x", "fit.intercept>sub.y", "sub.x−y>div.x", "fit.slope>div.y", "div.x÷y>res.value"); p.save()
 

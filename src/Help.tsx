@@ -1,27 +1,30 @@
 // LabVIEW's Context Help: a small window that tells what the thing under the
 // pointer is, with its inputs at the left and its outputs at the right.
-import { type PointerEvent as RPointer, useEffect, useState } from 'react'
+import { type PointerEvent as RPointer, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { brief } from './Diagram'
 import { about } from './describe'
 import { Icon } from './icons'
 import { inApp, role } from './link'
-import { type Node, type Port, inputs, look, outputs, spec, typeName } from './model'
-import { Picture, hasPicture } from './pictures'
+import { type Node, type Port, inputs, look, outputs, pin, spec, typeName } from './model'
+import { Picture, hasPicture, isShape } from './pictures'
 import { toggleHelp, use, useLive } from './store'
 import { insides, portsOf } from './subvi'
 import { entries } from './Toolbars'
 import { hitOf } from './Tools'
+import { tellHelp } from './toolsLink'
 
 type At = { node?: string; wire?: string; port?: string; /** A tool that is not on the diagram yet. */ kind?: string; sub?: string }
 const nameOf = (n: Node | undefined) => (n ? n.label || n.ports?.title || spec(n.kind).title : '?')
 const a = (t: string) => `${/^[aeiou]/i.test(t) ? 'an' : 'a'} ${t}`
 const placeKey = `klab-help-place-${role}`
 const WIDTH = 330
+/** The height of one name with its type, and the room for the wires. */
+const ROW = 31, WIRE = 34
 
 export function Help() {
   const [at, setAt] = useState<At>({})
   // From the right and the bottom, so that it stays at the side when the window changes.
-  const [spot, setSpot] = useState<{ r: number; b: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { r: role === 'diagram' && !inApp ? 214 : 14, b: 78 } } catch { return { r: role === 'diagram' && !inApp ? 214 : 14, b: 78 } } })
+  const [spot, setSpot] = useState<{ r: number; b: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { r: role === 'diagram' ? 214 : 14, b: 78 } } catch { return { r: role === 'diagram' ? 214 : 14, b: 78 } } })
   const doc = use((s) => s.doc), types = use((s) => s.types), problems = use((s) => s.problems)
   const live = useLive((l) => l.wires)
   useEffect(() => {
@@ -60,25 +63,41 @@ export function Help() {
   } else if (n) {
     const s = spec(n.kind), wrong = problems.find((p) => p.node === n.id && n.id)?.message, symbol = entries.find((e) => e.kind === n.kind)?.symbol ?? s.symbol
     title = nameOf(n)
-    const row = (p: Port, dir: 'in' | 'out') => {
+    const source = (p: Port, dir: 'in' | 'out') => {
       const w = dir === 'in' ? doc.wires.find((q) => q.to.node === n.id && q.to.port === p.name) : undefined
-      const from = dir === 'out' ? `${n.id}:${p.name}` : w && `${w.from.node}:${w.from.port}`
-      const type = (from && types[from]) || (p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type), own = n.inputs[p.name] ?? p.default
-      const must = dir === 'in' && !('default' in p), l = look(type)
+      return dir === 'out' ? `${n.id}:${p.name}` : w && `${w.from.node}:${w.from.port}`
+    }
+    const typeOf = (p: Port, dir: 'in' | 'out') => types[source(p, dir) ?? ''] || (p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type)
+    const row = (p: Port, dir: 'in' | 'out') => {
+      const from = source(p, dir)
+      const type = typeOf(p, dir), own = n.inputs[p.name] ?? p.default
+      const must = dir === 'in' && !('default' in p)
       return (
         <div key={dir + p.name} className={`${dir} ${at.port === dir + p.name ? 'here' : ''}`}>
           <span>{must ? <b>{p.label ?? p.name}</b> : p.label ?? p.name}{from ? value(from) : own != null && <output> ({p.choices?.[own] ?? brief(own)})</output>}<small>{typeName(type)}</small></span>
-          <i className="line" style={{ background: l.colour, height: Math.min(5, l.width + 0.6) }} />
         </div>
       )
     }
-    const ins = inputs(n), outs = outputs(n)
+    const ins = inputs(n), outs = outputs(n), most = Math.max(ins.length, outs.length)
+    // The block is a square as on the diagram; the wires go from the names to its side.
+    const high = Math.max(64, most * ROW), side = Math.max(58, most * 11)
+    const lines = (ports: Port[], dir: 'in' | 'out') => (
+      <svg width={WIRE} height={high} viewBox={`0 0 ${WIRE} ${high}`} fill="none" aria-hidden="true">
+        {ports.map((q, k) => {
+          const l = look(typeOf(q, dir)), from = (high - ports.length * ROW) / 2 + ROW * (k + 0.5), to = (high - side) / 2 + pin(side, k, ports.length, isShape(n.kind))
+          // The outer ones turn nearest to the block, so that none crosses another.
+          const half = Math.max(1, Math.floor((ports.length - 1) / 2)), turn = WIRE - 6 - Math.min(k, ports.length - 1 - k) * Math.min(8, (WIRE - 12) / half)
+          const x = (v: number) => (dir === 'in' ? v : WIRE - v)
+          return <path key={q.name} d={`M${x(0)} ${from}H${x(turn)}V${to}H${x(WIRE)}`} stroke={l.colour} strokeWidth={Math.min(5, l.width + 0.6)} strokeLinejoin="round" />
+        })}
+      </svg>
+    )
     body = (
       <>
-        {!s.panel && ins.length + outs.length > 0 && <div className="ports"><div>{ins.map((p) => row(p, 'in'))}</div><strong>{n.kind === 'subvi' ? n.ports?.title ?? 'Sub-VI' : hasPicture(n.kind) ? <Picture kind={n.kind} size={44} /> : symbol}</strong><div>{outs.map((p) => row(p, 'out'))}</div></div>}
+        {!s.panel && ins.length + outs.length > 0 && <div className="ports"><div>{ins.map((p) => row(p, 'in'))}</div>{lines(ins, 'in')}<strong className={isShape(n.kind) ? 'shape' : ''} style={{ width: side, height: side }}>{n.kind === 'subvi' ? n.ports?.title ?? 'Sub-VI' : hasPicture(n.kind) ? <Picture kind={n.kind} size={isShape(n.kind) ? side : side - 8} /> : symbol}</strong>{lines(outs, 'out')}<div>{outs.map((p) => row(p, 'out'))}</div></div>}
         {nameOf(n) !== s.title && n.kind !== 'subvi' && <p><small>{s.title}</small></p>}
         {about[n.kind] && <p>{about[n.kind]}</p>}
-        {s.panel && n.id && <p>{role === 'panel' ? 'Double-click its name to go to it on the Block Diagram.' : 'Double-click to go to it on the Front Panel.'}</p>}
+        {s.panel && n.id && <p>{role === 'panel' ? 'Double-click it to go to its place on the Block Diagram.' : 'Double-click to go to it on the Front Panel.'}</p>}
         {insides[n.kind] && <p>Double-click it on the diagram to look inside and change it.</p>}
         {n.stop && <p>The program pauses before this.</p>}
         {ins.some((p) => !('default' in p)) && !s.panel && <p><small><b>Bold</b> inputs must be wired.</small></p>}
@@ -86,6 +105,16 @@ export function Help() {
       </>
     )
   }
+  // In the app it is a window of its own: this only makes what that shows.
+  const made = useRef<HTMLDivElement>(null), last = useRef<{ at?: At; text?: string }>({})
+  useLayoutEffect(() => {
+    if (!made.current) return
+    const html = made.current.innerHTML, fresh = last.current.at !== at && !!(at.node || at.wire || at.kind)
+    if (!fresh && last.current.text === title + html) return
+    last.current = { at, text: title + html }
+    tellHelp({ from: role, fresh, title, html })
+  })
+  if (inApp) return <div ref={made} hidden>{body}</div>
   const p = keep(spot)
   return (
     <aside className="palette helper" style={{ right: p.r, bottom: p.b, width: WIDTH }} aria-label="Help" onPointerDown={(e) => e.stopPropagation()}>

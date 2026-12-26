@@ -3,11 +3,15 @@
 // program: it is told what it must show, and says what was picked.
 import { inApp, role } from './link'
 
-/** This page is only a palette. */
-export const alone = new URLSearchParams(location.search).has('palette')
+/** This page is only the help. */
+export const helping = new URLSearchParams(location.search).has('help')
+/** This page is only a palette, or the help. */
+export const alone = helping || new URLSearchParams(location.search).has('palette')
+/** The group this page is for; the palette itself is for all of them. */
+export const only = new URLSearchParams(location.search).get('group')
 /** From the palette to the window it belongs to. */
 export type Ask =
-  | { do: 'hello' } | { do: 'close' } | { do: 'sub' } | { do: 'file' }
+  | { do: 'hello' } | { do: 'close' } | { do: 'close-help' } | { do: 'sub' } | { do: 'file' }
   /** A click on a tool. */
   | { do: 'pick'; tool: Tool }
   /** Dragged out: over the window at a point, or let go there. */
@@ -21,17 +25,28 @@ export interface Shown { dark: boolean; some: boolean; running: boolean; held: s
 /** From the window to its palette. */
 export type Tell = { t: 'shown'; shown: Shown } | { t: 'find' } | { t: 'at'; x: number; y: number } | { t: 'moved'; x: number; y: number }
 
-const mine = role === 'panel' ? 'panel' : 'main', other = alone ? mine : `tools-${mine}`
+const mine = role === 'panel' ? 'panel' : 'main', all = `tools-${mine}`
 const channel = inApp ? null : new BroadcastChannel(`klab-tools-${mine}`)
 export async function tellTools(m: Ask | Tell) {
   if (channel) return channel.postMessage({ alone, m })
-  await (await import('@tauri-apps/api/event')).emitTo(other, 'tools', m)
+  const { emit, emitTo } = await import('@tauri-apps/api/event')
+  // A window may have several palettes.
+  await (alone ? emitTo(mine, 'tools', m) : emit(all, m))
 }
 export async function hearTools<T extends Ask | Tell>(f: (m: T) => void) {
   if (channel) channel.onmessage = (e) => e.data.alone !== alone && f(e.data.m)
-  else await (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().listen<T>('tools', (e) => f(e.payload))
+  else {
+    if (alone) await (await import('@tauri-apps/api/event')).listen<T>(all, (e) => f(e.payload))
+    await (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().listen<T>('tools', (e) => f(e.payload))
+  }
+}
+/** What the help must show. `fresh`: something else was pointed at, not only a new value. */
+export interface Told { from: string; fresh: boolean; title: string; html: string }
+export const tellHelp = async (m: Told) => (await import('@tauri-apps/api/event')).emitTo('help', 'told', m)
+export async function hearTold(f: (m: Told) => void) {
+  if (inApp) await (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().listen<Told>('told', (e) => f(e.payload))
 }
 /** What only the app can do for the palette's window. */
-export async function toolsWindow(what: 'show' | 'hide' | 'find' | 'front' | 'grab' | 'move' | 'size' | 'drag' | 'drop', x = 0, y = 0, tool?: Tool) {
+export async function toolsWindow(what: 'show' | 'hide' | 'find' | 'front' | 'grab' | 'move' | 'size' | 'drag' | 'drop' | 'group' | 'pin' | 'shut' | 'help-show' | 'help-hide', x = 0, y = 0, tool?: Tool | { group: string; n: number }) {
   if (inApp) await (await import('@tauri-apps/api/core')).invoke('palette', { what, x, y, tool })
 }

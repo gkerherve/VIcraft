@@ -95,5 +95,8 @@ export function Plot({ n }: { n: Node }) {
   }, [])
   const tip = zoom ? 'Double-click to see all' : movable ? 'Drag to move it.' : turns ? 'Drag to turn it. Double-click to turn it back.' : seen.current?.x ? 'Drag a box or use the wheel to zoom' : undefined
   return <canvas ref={canvas} className={`plot ${movable ? 'movable' : ''}`} title={tip} onPointerDown={down} onPointerUp={up}
-    onPointerMove={move} onPointerLeave={() => setMouse(null)} onDoubleClick={() => { look(null); setSpin(start) }} />
+    onPointerMove={move} onPointerLeave={() => setMouse(null)} onDoubleClick={(e) => {
+      // First back to all of it; when it shows that, the double click goes to the diagram.
+      if (zoom || spin.a !== start.a || spin.b !== start.b) { e.preventDefault(); look(null); setSpin(start) }
+    }} />
 }

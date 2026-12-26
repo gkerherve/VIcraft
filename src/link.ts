@@ -16,6 +16,7 @@ export type Message =
   | { t: 'message'; text: string | null }
   | { t: 'do'; name: string }
   | { t: 'theme'; dark: boolean }
+  | { t: 'help'; on: boolean }
   /** Shows where this is in the other window. */
   | { t: 'find'; id: string }
 
