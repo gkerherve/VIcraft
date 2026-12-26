@@ -25,7 +25,7 @@ export interface Node {
 }
 export interface End { node: string; port: string }
 /** `bend`: where the user has put its parts; see `route`. */
-export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[] }
+export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[]; /** kLab chose the bends, and may choose again. */ auto?: boolean }
 export interface Doc { name: string; nodes: Node[]; wires: Wire[] }
 
 export interface Port { name: string; type: string; default?: any }

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { call, openFile, saveFile } from './api'
 import { read, tidy, write } from './edit'
+import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
 import type { Doc, Term } from './model'
 import type { Entry } from './Toolbars'
@@ -125,8 +126,10 @@ export const widths: Record<string, number> = {}
 /** Changes the program. Steps with the same `join` undo as one. */
 let joined = ''
 export function edit(f: (d: Doc) => Doc, join = '') {
-  const doc = f(state.doc)
+  let doc = f(state.doc)
   if (doc === state.doc) return
+  // New nodes and wires: the other wires make way.
+  if (doc.wires.length !== state.doc.wires.length || doc.nodes.length !== state.doc.nodes.length || doc.wires.some((w, k) => w.id !== state.doc.wires[k].id)) doc = layWires(doc)
   if (role === 'panel') {
     take({ doc })
     return void send({ t: 'doc', n: ++sent, doc, join })
@@ -250,7 +253,7 @@ export const dirty = (s: State) => s.doc !== s.saved && (s.doc.nodes.length > 0 
 export async function load(doc: Doc, path: string | null) {
   if (state.running) await abort()
   joined = ''
-  doc = tidy(doc)
+  doc = layWires(tidy(doc))
   set({ doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
   setLive(nothing)
   check()

@@ -14,6 +14,7 @@ const paths: Record<string, React.ReactNode> = {
   diagram: <path d="M2 3h4v4H2zM10 9h4v4h-4zM6 5h2v6h2" />,
   tile: <path d="M2 3h5.200v10H2zM8.800 3H14v10H8.800z" />,
   fit: <path d="M2 5.500V2h3.500M10.500 2H14v3.500M14 10.500V14h-3.500M5.500 14H2v-3.500" />,
+  clean: <path d="M13.500 2.500 8.500 7.500M6.500 6.500l3 3M6.500 6.500C4.500 7 3 8.500 2 11.500l2.500 2.500C7.500 13 9 11.500 9.500 9.500M4.500 10l1.500 1.500" />,
   find: <path d="M7 11.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM10.300 10.300 14 14" />,
   properties: <path d="M2 4.500h7M12 4.500h2M2 11.500h2M7 11.500h7M9 3v3h3V3zM4 10v3h3v-3z" />,
 }

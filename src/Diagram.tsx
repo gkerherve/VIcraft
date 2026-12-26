@@ -2,6 +2,7 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import * as E from './edit'
 import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
 import { Icon } from './icons'
+import { layWires } from './tidy'
 import { put } from './Toolbars'
 import { type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
 
@@ -135,7 +136,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   return (
     <g className={`wire ${chosen ? 'chosen' : ''}`} onContextMenu={(e) => openMenu(e, [
       { text: 'Probe', ticked: probe >= 0, do: () => setProbes(probe >= 0 ? get().probes.filter((p) => p !== key(w.from)) : [...get().probes, key(w.from)]) },
-      { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => E.cleanWire(q, w.id)) },
+      { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => layWires(E.cleanWire(q, w.id))) },
       { text: 'Delete wire', do: () => edit((q) => E.remove(q, new Set([w.id]))) },
     ])}>
       <title>{broken ?? typeName(type ?? '')}</title>
@@ -396,7 +397,7 @@ export function DiagramView() {
       if (how === 'size') edit((d) => E.follow(first, E.change(d, id, () => { const n = first.nodes.find((q) => q.id === id)!; return { w: Math.max(100, n.w! + dx), h: Math.max(80, n.h! + dy) } })), step)
       else edit((d) => E.follow(first, { ...d, nodes: d.nodes.map((n) => { const o = moving.has(n.id) && first.nodes.find((q) => q.id === n.id); return o ? { ...n, x: o.x + dx, y: o.y + dy } : n }) }), step)
     }, () => {
-      if (moved && how !== 'size') edit((d) => E.settle(d, ids), step)
+      if (moved) edit((d) => layWires(how === 'size' ? d : E.settle(d, ids)), step)
     })
   }).current
 

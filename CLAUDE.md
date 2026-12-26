@@ -6,7 +6,7 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Follow LabVIEW's behaviour everywhere: wiring, tunnels, auto-indexing, shift registers, case frames, error wires, types and coercion, palettes, shortcuts. When unsure what kLab should do, do what LabVIEW does. The name, icons and artwork are our own, and `.vi` files are not read.
 - It must be fast. Arduino and serial matter most among devices.
 
-- Two separate windows, as in LabVIEW: the Front Panel has only a slim bar with start, pause and stop, then the controls and indicators; everything else is in the Block Diagram window (a slim bar on top, vertical bars at the left and right, no floating palettes). The bars show icons only; names and help show on hover, and a group's tools lie over the diagram until one is put down, so the diagram keeps the room.
+- Two separate windows, as in LabVIEW: the Front Panel has only a slim bar with start, pause and stop, then the controls and indicators; everything else is in the Block Diagram window (a slim bar on top, vertical bars at the left and right, no floating palettes). The bars show icons only; names and help show on hover, and a group's tools lie over the diagram until one is put down, so the diagram keeps the room. The owner wants no mess: wires lay themselves around blocks and each other (`src/tidy.ts`), one laid by hand stays, and Clean Up Diagram (Ctrl+U) sets out everything.
 - Plenty of examples, above all ones that work with data. They are written by `scripts/examples.py`; the data are made up and say so.
 
 ## Commands

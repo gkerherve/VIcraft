@@ -354,7 +354,7 @@ export function movePart(d: Doc, id: string, k: number, by: number): Doc {
     else if (i === parts - 1) v.push(to, e[1].x - 10)
     // A single turn stays between the two ends.
     else v[i - 1] = parts === 3 ? Math.max(e[0].x + 6, Math.min(e[1].x - 6, to)) : to
-    return { ...w, bend: straighten(e[0], e[1], v) }
+    return { ...w, auto: undefined, bend: straighten(e[0], e[1], v) }
   }) }
 }
 /** After nodes have moved: a wire's own bends go along with its ends. */
@@ -371,7 +371,7 @@ export function follow(was: Doc, now: Doc): Doc {
     return { ...w, bend: w0.bend.map((v, k) => v + (k === 0 ? p.x : k === w0.bend!.length - 1 ? q.x : 0)) }
   }) }
 }
-export const cleanWire = (d: Doc, id: string): Doc => ({ ...d, wires: d.wires.map((w) => (w.id === id ? { ...w, bend: undefined } : w)) })
+export const cleanWire = (d: Doc, id: string): Doc => ({ ...d, wires: d.wires.map((w) => (w.id === id ? { ...w, bend: undefined, auto: undefined } : w)) })
 
 export const hasLoop = (d: Doc, at: Diagram) => path(d, at).some((q) => isLoop(find(d, q.parent)!))
 

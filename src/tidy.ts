@@ -1,0 +1,227 @@
+// Keeps diagrams neat: wires find their own way around nodes and each other,
+// and Clean Up Diagram sets out the nodes in the order the data flows.
+import { wireEnds } from './edit'
+import { type Diagram, type Doc, type Node, type Term, type Wire, bendsOf, hasFrames, home, frames, isLoop, isStructure, route, same, size, terms } from './model'
+
+interface Box { id: string; x0: number; y0: number; x1: number; y1: number }
+interface Line { source: string; level: boolean; at: number; from: number; to: number }
+
+const caption = (n: Node) => (n.label && !isStructure(n) ? { w: Math.max(size(n).w, n.label.length * 6.4), h: 17 } : { w: size(n).w, h: 0 })
+/** What a wire in this diagram should not run through. */
+function boxes(d: Doc, at: Diagram): Box[] {
+  const out = d.nodes.filter((n) => same(home(n), at)).map((n) => {
+    const { w, h } = size(n)
+    return { id: n.id, x0: n.x, y0: n.y, x1: n.x + w, y1: n.y + h }
+  })
+  for (const n of d.nodes) if (n.label && same(home(n), at) && !isStructure(n)) out.push({ id: '', x0: n.x, y0: n.y - caption(n).h, x1: n.x + caption(n).w, y1: n.y - 5 })
+  const o = d.nodes.find((n) => n.id === at.parent)
+  if (o) {
+    const { w, h } = size(o)
+    if (isLoop(o)) out.push({ id: '', x0: o.x + 9, y0: o.y + h - 31, x1: o.x + 30, y1: o.y + h - 9 })
+    if (o.kind === 'while') out.push({ id: '', x0: o.x + w - 30, y0: o.y + h - 31, x1: o.x + w - 9, y1: o.y + h - 9 })
+    if (o.kind === 'for') out.push({ id: '', x0: o.x + 9, y0: o.y + 9, x1: o.x + 30, y1: o.y + 31 })
+  }
+  return out
+}
+const lines = (source: string, p: [number, number][]): Line[] => p.slice(1).map((q, k) => {
+  const x = k % 2, s = [p[k][x], q[x]].sort((m, n) => m - n)
+  return { source, level: !x, at: p[k][1 - x], from: s[0], to: s[1] }
+})
+
+/** How bad a way is: through nodes, on top of other wires, long, crooked. */
+function cost(way: Line[], w: Wire, all: Box[], taken: Line[], room: Box | null) {
+  let c = way.length * 14
+  way.forEach((l, k) => {
+    c += l.to - l.from
+    const x0 = l.level ? l.from : l.at, x1 = l.level ? l.to : l.at, y0 = l.level ? l.at : l.from, y1 = l.level ? l.at : l.to
+    for (const b of all) {
+      if ((k === 0 && b.id === w.from.node) || (k === way.length - 1 && b.id === w.to.node)) continue
+      if (x1 > b.x0 - 4 && x0 < b.x1 + 4 && y1 > b.y0 - 4 && y0 < b.y1 + 4) c += b.id ? 1500 : 500
+    }
+    if (room && !l.level && (l.at < room.x0 + 12 || l.at > room.x1 - 12)) c += 1500
+    if (room && l.level && (l.at < room.y0 + 16 || l.at > room.y1 - 10)) c += 1500
+    for (const t of taken) {
+      if (t.level === l.level) {
+        const over = Math.min(t.to, l.to) - Math.max(t.from, l.from)
+        if (t.source === l.source) { if (over > 0) c += t.at === l.at ? -over * 0.6 : Math.abs(t.at - l.at) < 9 ? 70 : 0 } else if (over > 0 && Math.abs(t.at - l.at) < 6) c += 250 + over
+      } else if (t.source !== l.source && t.at > l.from && t.at < l.to && l.at > t.from && l.at < t.to) c += 22
+    }
+  })
+  return c
+}
+
+/** Finds a way for the wires that the user has not laid by hand. */
+export function layWires(d: Doc): Doc {
+  const layers = new Map<string, Wire[]>()
+  for (const w of d.wires) {
+    const k = `${w.parent}/${w.frame}`
+    layers.set(k, [...(layers.get(k) ?? []), w])
+  }
+  const done = new Map<string, number[] | undefined>()
+  for (const wires of layers.values()) {
+    const at = home(wires[0]), all = boxes(d, at), taken: Line[] = []
+    const o = d.nodes.find((n) => n.id === at.parent)
+    const room = o ? { id: '', x0: o.x, y0: o.y, x1: o.x + size(o).w, y1: o.y + size(o).h } : null
+    const source = (w: Wire) => `${w.from.node}:${w.from.port}`
+    const free: [Wire, Term, Term][] = []
+    for (const w of wires) {
+      const e = wireEnds(d, w)
+      if (!e) continue
+      if (w.bend && !w.auto) taken.push(...lines(source(w), route(e[0], e[1], w.bend)))
+      else free.push([w, e[0], e[1]])
+    }
+    const far = ([, a, b]: [Wire, Term, Term]) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+    for (const [w, a, b] of free.sort((p, q) => far(p) - far(q))) {
+      let best = Infinity, bend: number[] = []
+      const see = (v: number[], less = 0) => {
+        const p = lines(source(w), route(a, b, v)), c = cost(p, w, all, taken, room) - less
+        if (c < best) { best = c; bend = v }
+      }
+      see(bendsOf(a, b), 6)
+      // The way it has now is kept unless another is clearly better.
+      if (w.bend) see(bendsOf(a, b, w.bend), 30)
+      if (a.y !== b.y && b.x > a.x + 12) for (let x = a.x + 6; x <= b.x - 6; x += 6) see([x])
+      // Where a branch of the same wire already turns.
+      if (a.y !== b.y) for (const t of taken) if (!t.level && t.source === source(w) && t.at > a.x + 4 && t.at < b.x - 4) see([t.at])
+      if (best > far([w, a, b]) + 120) {
+        const ys = new Set<number>()
+        for (const q of all) for (const g of [9, 16, 23]) { ys.add(Math.round(q.y0 - g)); ys.add(Math.round(q.y1 + g)) }
+        for (const y of ys) for (const p of [8, 14, 20, 26]) for (const q of [8, 14, 20, 26]) see([a.x + p, y, b.x - q])
+      }
+      const p = route(a, b, bend)
+      taken.push(...lines(source(w), p))
+      const own = bendsOf(a, b)
+      done.set(w.id, bend.length === own.length && bend.every((v, k) => v === own[k]) ? undefined : bend)
+    }
+  }
+  return { ...d, wires: d.wires.map((w) => {
+    if (!done.has(w.id)) return w
+    const bend = done.get(w.id)
+    return String(bend) === String(w.bend) ? w : { ...w, bend, auto: bend && true }
+  }) }
+}
+
+const gapY = 20
+/** Sets out all nodes in columns, from where data starts to where it ends,
+ *  each level with what it is wired to; structures fit around their contents. */
+export function cleanUp(doc: Doc): Doc {
+  const d: Doc = { ...doc, nodes: doc.nodes.map((n) => ({ ...n, tunnels: n.tunnels?.map((t) => ({ ...t })) })), wires: doc.wires.map((w) => ({ ...w, bend: undefined, auto: undefined })) }
+  const kids = (at: Diagram) => d.nodes.filter((n) => same(home(n), at))
+  const move = (n: Node, dx: number, dy: number) => {
+    n.x += dx
+    n.y += dy
+    if (isStructure(n)) for (const q of d.nodes) if (q.parent === n.id) move(q, dx, dy)
+  }
+  const portY = (n: Node, port: string, at: Diagram) => (terms(n, at.parent === n.id ? at.frame : undefined).find((t) => t.port === port && same(t.at, at))?.y ?? n.y) - n.y
+
+  function lay(at: Diagram, x0: number, y0: number): { x: number; y: number } {
+    const own = kids(at)
+    for (const n of own) if (isStructure(n)) fit(n)
+    const wires = d.wires.filter((w) => same(home(w), at))
+    const by = new Map(own.map((n) => [n.id, n]))
+    const inner = wires.filter((w) => by.has(w.from.node) && by.has(w.to.node))
+    // The column: after everything it needs; what needs nothing goes next to
+    // the first that needs it.
+    const col = new Map(own.map((n) => [n.id, 0]))
+    for (let k = 0; k < own.length; k++) for (const w of inner) if (col.get(w.to.node)! <= col.get(w.from.node)!) col.set(w.to.node, col.get(w.from.node)! + 1)
+    const last = Math.max(0, ...col.values())
+    for (const n of own) {
+      const next = inner.filter((w) => w.from.node === n.id)
+      if (inner.some((w) => w.to.node === n.id)) continue
+      if (next.length) col.set(n.id, Math.min(...next.map((w) => col.get(w.to.node)!)) - 1)
+      else if (wires.some((w) => w.from.node === n.id)) col.set(n.id, last)
+    }
+    const loose = own.filter((n) => !wires.some((w) => w.from.node === n.id || w.to.node === n.id))
+    const stops = own.filter((n) => wires.some((w) => w.from.node === n.id && w.to.port === 'stop') && !inner.some((w) => w.from.node === n.id || w.to.node === n.id))
+    const low = [...loose, ...stops]
+    const cols = Array.from({ length: last + 1 }, (_, c) => own.filter((n) => col.get(n.id) === c && !low.includes(n)).sort((a, b) => a.y - b.y)).filter((c) => c.length)
+    const heightOf = (n: Node) => size(n).h, above = (n: Node) => caption(n).h
+    let x = x0, x1 = x0
+    for (const c of cols) {
+      const w = Math.max(...c.map((n) => size(n).w))
+      let y = y0
+      for (const n of c) {
+        move(n, Math.round(x + (w - size(n).w) / 2) - n.x, y + above(n) - n.y)
+        y = n.y + heightOf(n) + gapY
+      }
+      const labels = Math.max(...c.map((n) => size(n).w / 2 + caption(n).w - size(n).w / 2 - w))
+      x1 = x + w + Math.max(0, labels)
+      // The more wires go on from here, the more room for them.
+      const ways = new Set(inner.filter((q) => c.some((n) => n.id === q.from.node)).map((q) => `${q.from.node}:${q.from.port}`)).size
+      x += w + 34 + Math.min(8, ways) * 9 + Math.max(0, labels - 10)
+    }
+    // Each to the level of what it is wired to, in turns from both sides.
+    const settle = (c: Node[], side: 'from' | 'to' | 'both') => {
+      const want = new Map(c.map((n) => {
+        const pulls = inner.flatMap((w) => {
+          const mine = w.from.node === n.id && side !== 'from' ? w.from : w.to.node === n.id && side !== 'to' ? w.to : null
+          if (!mine) return []
+          const their = mine === w.from ? w.to : w.from, m = by.get(their.node)!
+          return [m.y + portY(m, their.port, at) - portY(n, mine.port, at)]
+        }).sort((a, b) => a - b)
+        return [n.id, pulls.length ? pulls[Math.floor((pulls.length - 1) / 2)] : n.y]
+      }))
+      c.sort((a, b) => want.get(a.id)! - want.get(b.id)!)
+      // Down from the top, then as far back up as there is room.
+      let y = -Infinity
+      for (const n of c) {
+        const to = Math.max(want.get(n.id)!, y + above(n))
+        move(n, 0, Math.round(to) - n.y)
+        y = n.y + heightOf(n) + gapY
+      }
+      const over = c.reduce((s, n) => s + n.y - want.get(n.id)!, 0) / c.length
+      for (const n of c) move(n, 0, -Math.round(over))
+    }
+    for (let k = 0; k < 6; k++) {
+      cols.forEach((c, i) => i && settle(c, 'from'))
+      ;[...cols].reverse().forEach((c, i) => i && settle(c, 'to'))
+    }
+    cols.forEach((c, i) => i && settle(c, 'from'))
+    const placed = cols.flat()
+    const top = Math.min(...placed.map((n) => n.y - above(n)))
+    if (placed.length) for (const n of placed) move(n, 0, y0 - top)
+    let bottom = Math.max(y0, ...placed.map((n) => n.y + heightOf(n)))
+    // Waits and the like in a row below, a stop button at its right.
+    if (low.length) {
+      const line = bottom + (placed.length ? gapY + Math.max(...low.map(above)) : Math.max(...low.map(above)))
+      let q = x0
+      for (const n of loose) { move(n, q - n.x, line - n.y); q += Math.max(size(n).w, caption(n).w) + 24 }
+      let r = Math.max(x1 - 50, q + stops.reduce((s, n) => s + size(n).w + 24, 0) - 24)
+      for (const n of stops) { move(n, r - size(n).w - n.x, line - n.y); r -= size(n).w + 24 }
+      bottom = line + Math.max(...low.map(heightOf))
+      return { x: Math.max(x1, q - 24, ...stops.map((n) => n.x + size(n).w)), y: bottom }
+    }
+    return { x: Math.max(x1, x0), y: bottom }
+  }
+  function fit(n: Node) {
+    let w = 0, h = 0
+    for (let f = 0; f < frames(n).length; f++) {
+      const e = lay({ parent: n.id, frame: hasFrames(n) ? f : 0 }, n.x + 50, n.y + 30)
+      w = Math.max(w, e.x - n.x + 50)
+      h = Math.max(h, e.y - n.y + (isLoop(n) ? 36 : 26))
+    }
+    n.w = Math.max(120, w)
+    n.h = Math.max(90, h)
+    // Each tunnel level with what it feeds or takes inside.
+    const list = (n.tunnels ?? []).map((t) => {
+      const ys = d.wires.filter((q) => q.parent === n.id).flatMap((q) => {
+        const e = q.from.node === n.id && q.from.port.startsWith(`${t.id}:`) ? q.to : q.to.node === n.id && q.to.port.startsWith(`${t.id}:`) ? q.from : null
+        const m = e && e.node !== n.id ? d.nodes.find((p) => p.id === e.node) : undefined
+        return m ? [m.y - n.y + portY(m, e!.port, home(q))] : []
+      })
+      return { t, y: ys.length ? Math.min(...ys) : t.y }
+    })
+    for (const left of [true, false]) {
+      let y = 0
+      for (const q of list.filter((q) => q.t.kind === 'shift' || (q.t.kind === 'in') === left).sort((a, b) => a.y - b.y)) {
+        q.t.y = Math.round(Math.max(q.y, y))
+        // (A case's selector is halfway down.)
+        if (left && n.kind === 'case' && Math.abs(q.t.y - n.h / 2) < 18) q.t.y = Math.round(n.h / 2) + (q.t.y < n.h / 2 && n.h / 2 - 18 >= y ? -18 : 18)
+        y = q.t.y + 16
+      }
+      n.h = Math.max(n.h, y + 12)
+    }
+  }
+  lay({ parent: null, frame: 0 }, 40, 40)
+  return layWires(d)
+}
