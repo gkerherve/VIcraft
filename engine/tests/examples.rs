@@ -53,7 +53,7 @@ fn every_block_runs_by_itself() {
             _ => return None,
         });
         let ins = s["in"].as_array().unwrap();
-        if s["out"].as_array().unwrap().is_empty() || kind.starts_with("file_") || kind == "sig_wavelet_back" /* takes only what Wavelet Transform gives */ || ["array_build", "bundle", "str_concat", "wire_in", "subvi"].contains(&kind) || ins.iter().any(|p| feed(p["type"].as_str().unwrap()).is_none()) { continue; }
+        if s["out"].as_array().unwrap().is_empty() || kind.starts_with("file_") || kind == "sig_wavelet_back" /* takes only what Wavelet Transform gives */ || ["array_build", "bundle", "index_bundle", "cluster_array", "str_concat", "wire_in", "subvi"].contains(&kind) || ins.iter().any(|p| feed(p["type"].as_str().unwrap()).is_none()) { continue; }
         let node = |id: String, kind: &str, props: Value| json!({"id": id, "kind": kind, "x": 0, "y": 0, "parent": null, "frame": 0, "label": "", "props": props, "inputs": {}});
         let mut nodes = vec![node("it".into(), kind, if s["props"].is_null() { json!({}) } else { s["props"].clone() })];
         let mut wires = Vec::new();
@@ -61,6 +61,7 @@ fn every_block_runs_by_itself() {
             // Left open, an input has its own value; a formula knows its names.
             if (p["type"] == "str" || kind.starts_with("sig_")) && !p["default"].is_null() { continue; }
             let (from, props) = match p["name"].as_str().unwrap() {
+                "JSON" => ("str_const", json!({"value": "[3, 4]"})),
                 "formulas" => ("array_const", json!({"type": "[str]", "value": ["y1", "-y0"]})),
                 "start values" | "start" if p["type"] == "[dbl]" => ("array_const", json!({"type": "[dbl]", "value": [1, 0]})),
                 "first guess" => ("array_const", json!({"type": "[dbl]", "value": [1, 1, 1]})),

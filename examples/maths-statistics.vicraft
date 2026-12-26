@@ -270,13 +270,7 @@
    "parent": "loop1",
    "frame": 0,
    "label": "A: 95 % range, mean",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "ca",
    "kind": "array_indicator",
@@ -306,13 +300,7 @@
    "parent": "loop1",
    "frame": 0,
    "label": "B: 95 % range, mean",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "cb",
    "kind": "array_indicator",

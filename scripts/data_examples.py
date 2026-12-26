@@ -38,7 +38,7 @@ class A:
         n = s.add(kind, **k)
         for q, v in enumerate(ins):
             if v is None: continue
-            p = CAT[kind]["in"][q] if q < len(CAT[kind]["in"]) else dict(name=("string " if kind == "str_concat" else "element ") + str(q))
+            p = CAT[kind]["in"][q] if q < len(CAT[kind]["in"]) else dict(name=f"{CAT[kind].get('grow', 'element')} {q - len(CAT[kind]['in'])}")
             if not isinstance(v, str):
                 if "default" in p: n["inputs"][p["name"]] = v; continue
                 v = s.o("num_const", props=dict(value=v, rep="i32" if isinstance(v, int) else "dbl"))
@@ -49,7 +49,7 @@ class A:
     def many(s, *v): return s.o("array_build", *v, props=dict(n=len(v)))
     def text(s, v): return s.o("str_const", props=dict(value=v))
     def join(s, *v): return s.o("str_concat", *v, props=dict(n=len(v)))
-    def show(s, v, id, label, panel, props=None, kind="num_indicator"): s.o(kind, v, id=id, label=label, props=props or num(), panel=panel)
+    def show(s, v, id, label, panel, props=None, kind="num_indicator"): s.o(kind, v, id=id, label=label, props=num() if props is None else props, panel=panel)
     def words(s, v, id, label, panel, style): s.show(v, id, label, panel, dict(style=style), "str_indicator")
     def ask(s, id, label, panel, props, kind="num_control"): return s.o(kind, id=id, label=label, props=props, panel=panel)
     def file_(s, name, panel=(20, 20, 420, 58)): return s.o("file_table", s.ask("file", "Data file", panel, dict(style="path", value="example:" + name), "str_control"))[0]

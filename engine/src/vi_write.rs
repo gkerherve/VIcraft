@@ -149,7 +149,8 @@ impl Types {
                 self.put(0x40, &body, name)
             }
             Type::Cluster(q) => {
-                let q: Vec<usize> = q.iter().map(|t| self.of(t, "")).collect();
+                let named = q.clone();
+                let q: Vec<usize> = q.iter().enumerate().map(|(k, t)| self.of(t, &named.name(k))).collect();
                 let body = [&at(q.len())[..], &q.iter().flat_map(|&k| at(k)).collect::<Vec<_>>()].concat();
                 self.put(0x50, &body, name)
             }

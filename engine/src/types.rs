@@ -4,10 +4,12 @@
 //! N number or array of them · L Boolean or array of them · E anything that
 //! can be compared · T any one type, [T] an array of it · rep as the node's
 //! `rep` property says · plot, curve, xy, grid, groups what the charts take. Outputs also:
-//! D, I, B as N but DBL, I32, Boolean · bundle · #k the k-th of a cluster.
+//! D, I, B as N but DBL, I32, Boolean · bundle · #k the k-th of a cluster ·
+//! @k the one with the k-th of the block's `names` · same as the input “cluster”.
 use crate::compile::{Graph, Problem, Sink, Source};
 use crate::model::*;
-use crate::value::Type;
+use crate::clusters::chosen;
+use crate::value::{Parts, Type};
 use std::collections::HashMap;
 
 pub struct Types {
@@ -47,7 +49,7 @@ pub fn control(n: &Node) -> Option<Type> {
         "num_control" => Some(rep(n)),
         "bool_control" => Some(Type::Bool),
         "str_control" => Some(Type::Str),
-        "array_control" => Type::parse(n.text("type")),
+        "array_control" | "cluster_control" => Type::parse(n.text("type")),
         _ => None,
     }
 }
@@ -157,9 +159,18 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 },
                 "any" => Ok(None),
                 "cluster" => match h {
+                    Type::Cluster(_) if n.kind != "unbundle" => match &elements(h) {
+                        None if n.kind == "cluster_to_array" => Err("a cluster whose elements are all of one type".into()),
+                        _ => Ok(None),
+                    },
                     Type::Cluster(c) if c.len() >= n.num("n", 2.0) as usize => Ok(None),
                     Type::Cluster(c) => Err(format!("a cluster of at least {} elements (this one has {})", n.num("n", 2.0), c.len())),
                     _ => Err("a cluster".into()),
+                },
+                "[any]" => if h.item().is_some() { Ok(None) } else { Err("an array".into()) },
+                w if w.starts_with('@') => match named(g, &t, k, n, w) {
+                    Some(w) => fixed(w)(h),
+                    None => Ok(None),
                 },
                 "rep" => fixed(rep(n))(h),
                 "plot" => match h {
@@ -221,7 +232,13 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
             "D" => num.as_ref().map(|t| t.reshaped(Type::Dbl)),
             "I" => num.as_ref().map(|t| t.reshaped(Type::I32)),
             "B" => num.as_ref().map(|t| t.reshaped(Type::Bool)),
-            "bundle" => ins.iter().map(|p| g.type_at(t, k, &p.name).cloned()).collect::<Option<Vec<_>>>().map(Type::Cluster),
+            "bundle" => ins.iter().map(|p| g.type_at(t, k, &p.name).cloned()).collect::<Option<Vec<_>>>().map(|v| Type::Cluster(Parts::new(v, called(g, k, &ins)))),
+            "[bundle]" => ins.iter().map(|p| g.type_at(t, k, &p.name)?.item().cloned()).collect::<Option<Vec<_>>>().map(|v| Type::Cluster(Parts::new(v, called(g, k, &ins))).arr()),
+            "[{T}]" => elem.clone().map(|t| Type::Cluster(Parts::new(vec![t], vec![])).arr()),
+            "{T}" => elem.clone().map(|t| Type::Cluster(Parts::new(vec![t; n.num("n", 2.0).clamp(1.0, 256.0) as usize], vec![]))),
+            "elements" => g.type_at(t, k, "cluster").and_then(elements).map(Type::arr),
+            "same" => g.type_at(t, k, "cluster").cloned(),
+            s if s.starts_with('@') => named(g, t, k, n, s),
             s if s.starts_with('#') => match g.type_at(t, k, "cluster") {
                 Some(Type::Cluster(c)) => c.get(s[1..].parse::<usize>().unwrap()).cloned(),
                 _ => None,
@@ -231,6 +248,37 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
         ty.map(|t| (p.name, t))
     };
     s.outputs(n).into_iter().filter_map(out).collect()
+}
+
+/// The element that the k-th of the block's names stands for: "@k".
+fn named(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node, place: &str) -> Option<Type> {
+    let Type::Cluster(c) = g.type_at(t, k, "cluster")? else { return None };
+    c.get(c.find(chosen(n).get(place[1..].parse::<usize>().ok()?)?)?).cloned()
+}
+/// The one type all elements of a cluster have.
+fn elements(t: &Type) -> Option<Type> {
+    let Type::Cluster(c) = t else { return None };
+    c.iter().cloned().map(Some).reduce(|a, b| meet(&a?, &b?)).flatten()
+}
+/// The elements of a bundle are called after what is wired to it.
+fn called(g: &Graph, k: usize, ins: &[Port]) -> Vec<String> {
+    let mut names: Vec<String> = vec![];
+    for p in ins {
+        let name = g.feed.get(&(k, p.name.clone(), 0)).map_or(String::new(), |f| {
+            // Back through the tunnels it came by.
+            let mut f = f;
+            while let Some(id) = f.source.1.strip_suffix(":b") {
+                let Some(q) = g.feed.get(&(f.source.0, format!("{id}:a"), 0)) else { break };
+                f = q;
+            }
+            let (from, port) = &f.source;
+            let n = &g.nodes[*from];
+            if n.is_structure() || port.starts_with("element ") { String::new() } else if port == "value" { n.label.clone() } else { port.clone() }
+        });
+        // Each only once, or it could not be told from the other.
+        names.push(if names.contains(&name) { String::new() } else { name });
+    }
+    names
 }
 
 fn structure(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(String, Type)> {

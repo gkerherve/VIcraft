@@ -2,7 +2,8 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
+import { type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
+import { blank, chosen, inShort, isCluster, parts } from './clusters'
 import { findOther } from './link'
 import { Icon } from './icons'
 import { Picture, hasPicture, isShape } from './pictures'
@@ -16,7 +17,7 @@ import { insides } from './subvi'
 import { isIcon } from './icon'
 import { IconPicture } from './IconEditor'
 import { Film } from './Film'
-import { createSub, openInside, toggleBreak, toggleHelp, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive } from './store'
+import { createSub, openInside, toggleBreak, toggleHelp, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive, clusterAt } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
@@ -55,6 +56,10 @@ function touchTerm(t: Term) {
 
 function create(t: Term, what: 'constant' | 'control' | 'indicator') {
   const type = (t.dir === 'out' ? get().types[key(t)] : undefined) ?? t.type
+  if (isCluster(type) || type === 'cluster') {
+    const kind = what === 'indicator' ? 'cluster_indicator' : what === 'control' ? 'cluster_control' : 'cluster_const'
+    return place(t, kind, isCluster(type) && what !== 'indicator' ? { type, value: blank(type) } : {}, type, what)
+  }
   const base = ({ i32: 'num', bool: 'bool', str: 'str' } as Record<string, string>)[type] ?? 'num'
   const list = isList(type) ? type : type.startsWith('[') ? '[dbl]' : undefined
   const kind = list && what !== 'indicator' ? (what === 'constant' ? 'array_const' : 'array_control') : what === 'constant' ? `${base}_const` : what === 'control' ? `${base}_control` : type.startsWith('[') ? 'array_indicator' : `${base}_indicator`
@@ -65,6 +70,9 @@ function create(t: Term, what: 'constant' | 'control' | 'indicator') {
     const v = get().doc.nodes.find((n) => n.id === t.node)?.inputs[t.port] ?? t.default
     if (v != null) props.value = v
   }
+  place(t, kind, props, type, what)
+}
+function place(t: Term, kind: string, props: Record<string, any>, type: string, what: string) {
   edit((d) => {
     const at = { x: 0, y: 0 }
     const [next, n] = E.add(d, kind, at.x, at.y, { props, label: what === 'constant' || t.name === 'value' || t.name === 'tunnel' ? '' : t.name })
@@ -109,7 +117,7 @@ const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
       ])} />
   )
 }, (a, b) => a.n === b.n && a.t.x === b.t.x && a.t.y === b.t.y && a.t.port === b.t.port && a.t.type === b.t.type && same(a.t.at, b.t.at))
-const creatable = (t: string) => ['dbl', 'i32', 'bool', 'str', 'N', 'E', 'T', 'L', 'any', 'rep', 'plot'].includes(t)
+const creatable = (t: string) => ['dbl', 'i32', 'bool', 'str', 'N', 'E', 'T', 'L', 'any', 'rep', 'plot', 'cluster'].includes(t) || isCluster(t)
 
 function tunnelMenu(n: Node, port: string): (MenuItem | null)[] {
   const t = n.tunnels?.find((q) => port.startsWith(`${q.id}:`))
@@ -209,6 +217,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     const c = look(t).colour
     body = <div {...common} onDoubleClick={() => get().tool === 'auto' || get().tool === 'select' ? findOther(n.id) : undefined} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, ['--tone' as string]: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? <svg viewBox="0 0 30 16" width="30" height="16" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" aria-hidden="true"><path d="M3 8Q9 -4 15 8T27 8" /></svg> : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
+  else if (rowed(n)) body = <ByName n={n} common={common} className={st.className} />
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}>{isIcon(n.ports?.icon) ? <IconPicture icon={n.ports.icon} size={size(n).w - 6} /> : <b>{n.ports?.title ?? '?'}</b>}</div>
   else {
     const device = s.group === 'Arduino' || s.group === 'Serial'
@@ -217,6 +226,17 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
   return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{n.stop && <Stop x={n.x} y={n.y} />}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
 })
+
+/** The names of elements, each beside its terminal and in the colour of its type. */
+function ByName({ n, common, className }: { n: Node; common: any; className: string }) {
+  const type = use((s) => clusterAt(s, n.id)), all = parts(type), put = n.kind === 'bundle_name'
+  return (
+    <div {...common} className={`node by-name ${className}`}>
+      {put && <span className="whole">cluster</span>}
+      {chosen(n).map((name, k) => { const p = all.find((q) => q.name === name); return <span key={k} className={p || !type ? '' : 'gone'} style={{ color: p ? look(p.type).colour : undefined }}>{name || '?'}</span> })}
+    </div>
+  )
+}
 
 const Stop = ({ x, y }: { x: number; y: number }) => <div className="stop-mark" style={{ left: x - 6, top: y - 6 }} />
 
@@ -227,12 +247,13 @@ function nodeMenu(n: Node): (MenuItem | null)[] {
 }
 
 function Constant({ n, common, className }: { n: Node; common: any; className: string }) {
-  const array = n.kind === 'array_const', from = useRef([0, 0])
-  const c = look(array ? n.props.type : n.kind === 'num_const' ? n.props.rep : n.kind === 'bool_const' ? 'bool' : 'str').colour
+  const array = n.kind === 'array_const', group = n.kind === 'cluster_const', from = useRef([0, 0])
+  const c = look(array || group ? n.props.type : n.kind === 'num_const' ? n.props.rep : n.kind === 'bool_const' ? 'bool' : 'str').colour
   const [text, setText] = useState<string | null>(null)
   const props = { ...common, className: `node const ${className}`, style: { ...common.style, borderColor: c, color: c } }
   if (n.kind === 'bool_const') return <div {...props} data-tip={`${n.props.value ? 'True' : 'False'}|Click to change it`} onPointerDownCapture={(e) => { from.current = [e.clientX, e.clientY] }}
     onClick={(e) => { if (!e.shiftKey && ['auto', 'select'].includes(get().tool) && Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) < 4) edit((d) => E.setProps(d, n.id, { value: !n.props.value })) }}>{n.props.value ? 'T' : 'F'}</div>
+  if (group) return <div {...props} title="Right-click to change its elements"><span>{'{ '}{inShort(n.props.type, n.props.value)}{' }'}</span></div>
   if (text === null) return <div {...props} onDoubleClick={() => setText(array ? toLine(n.props.value) : String(n.props.value ?? ''))}>{array ? <span>[{toLine(n.props.value)}]</span> : n.kind === 'str_const' ? visibleText(String(n.props.value)) || ' ' : n.props.value}</div>
   const done = () => {
     let value: any = array ? fromLine(n.props.type, text) ?? n.props.value : n.kind === 'str_const' ? text.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t') : Number(text.replace(',', '.'))

@@ -11,7 +11,58 @@ pub enum Type {
     Serial,
     Board,
     Arr(Box<Type>),
-    Cluster(Vec<Type>),
+    Cluster(Parts),
+}
+
+/// The elements of a cluster. Their names do not make it another type.
+#[derive(Clone, Debug)]
+pub struct Parts {
+    types: Vec<Type>,
+    /// As many as there are types, or none at all.
+    names: Vec<String>,
+}
+impl PartialEq for Parts {
+    fn eq(&self, o: &Parts) -> bool {
+        self.types == o.types
+    }
+}
+impl std::ops::Deref for Parts {
+    type Target = [Type];
+    fn deref(&self) -> &[Type] {
+        &self.types
+    }
+}
+impl Parts {
+    pub fn new(types: Vec<Type>, mut names: Vec<String>) -> Parts {
+        if names.iter().all(String::is_empty) {
+            names.clear();
+        } else {
+            names.resize(types.len(), String::new());
+        }
+        Parts { types, names }
+    }
+    /// An element without one is called after its place.
+    pub fn name(&self, k: usize) -> String {
+        self.names.get(k).filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| format!("element {k}"))
+    }
+    pub fn find(&self, name: &str) -> Option<usize> {
+        (0..self.len()).find(|&k| self.name(k) == name)
+    }
+    pub fn shown(&self) -> Vec<String> {
+        (0..self.len()).map(|k| format!("“{}”", self.name(k))).collect()
+    }
+}
+/// In the text of a type a name must not look like a part of it.
+fn hide(name: &str) -> String {
+    name.chars().map(|c| if "%,:{}[]".contains(c) { format!("%{:02X}", c as u32) } else { c.to_string() }).collect()
+}
+fn unhide(s: &str) -> String {
+    let mut parts = s.split('%');
+    let first = parts.next().unwrap_or("").to_string();
+    parts.fold(first, |t, p| match p.get(..2).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+        Some(c) => t + &(c as char).to_string() + &p[2..],
+        None => t + "%" + p,
+    })
 }
 
 impl Type {
@@ -42,19 +93,23 @@ impl Type {
             "serial" => Type::Serial,
             "board" => Type::Board,
             _ if s.starts_with('{') => {
-                let (s, mut deep, mut from, mut parts) = (s.strip_prefix('{')?.strip_suffix('}')?, 0, 0, vec![]);
+                let (s, mut deep, mut from, mut parts, mut names) = (s.strip_prefix('{')?.strip_suffix('}')?, 0, 0, vec![], vec![]);
                 for (k, c) in s.char_indices().chain([(s.len(), ',')]) {
                     match c {
                         '{' | '[' => deep += 1,
                         '}' | ']' => deep -= 1,
                         ',' if deep == 0 => {
-                            parts.push(Type::parse(&s[from..k])?);
+                            let part = &s[from..k];
+                            // "name:type", or a type alone.
+                            let (name, ty) = part.split_once(':').filter(|q| !q.0.contains(['{', '['])).unwrap_or(("", part));
+                            parts.push(Type::parse(ty)?);
+                            names.push(unhide(name));
                             from = k + 1;
                         }
                         _ => {}
                     }
                 }
-                Type::Cluster(parts)
+                Type::Cluster(Parts::new(parts, names))
             }
             _ => Type::parse(s.strip_prefix('[')?.strip_suffix(']')?)?.arr(),
         })
@@ -99,10 +154,14 @@ impl fmt::Display for Type {
             Type::Serial => f.write_str("serial"),
             Type::Board => f.write_str("board"),
             Type::Arr(t) => write!(f, "[{t}]"),
-            Type::Cluster(t) => {
+            Type::Cluster(p) => {
                 f.write_str("{")?;
-                for (k, t) in t.iter().enumerate() {
-                    write!(f, "{}{t}", if k > 0 { "," } else { "" })?;
+                for (k, t) in p.iter().enumerate() {
+                    f.write_str(if k > 0 { "," } else { "" })?;
+                    if let Some(name) = p.names.get(k).filter(|n| !n.is_empty()) {
+                        write!(f, "{}:", hide(name))?;
+                    }
+                    write!(f, "{t}")?;
                 }
                 f.write_str("}")
             }
@@ -227,6 +286,7 @@ impl Value {
             Type::Bool => Value::Bool(v.as_bool().unwrap_or(false)),
             Type::Str => Value::text(v.as_str().unwrap_or("")),
             Type::Arr(t) => Value::array(t, v.as_array().into_iter().flatten().map(|v| Value::from_json(t, v)).collect()),
+            Type::Cluster(p) => Value::Group(Arc::new(p.iter().enumerate().map(|(k, t)| v.get(k).or_else(|| v.get(p.name(k))).map_or_else(|| t.blank(), |v| Value::from_json(t, v))).collect())),
             t => t.blank(),
         }
     }

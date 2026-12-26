@@ -4,6 +4,7 @@
 //! what the interface calls.
 pub mod api;
 pub mod board;
+pub mod clusters;
 pub mod compile;
 pub mod expand;
 pub mod file;

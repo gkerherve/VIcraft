@@ -555,6 +555,11 @@ impl Builder<'_> {
             };
             ins.push(slot);
         }
+        match crate::clusters::hidden(n, |port| self.g.type_at(&self.types.source, k, port)) {
+            Ok(Some(v)) => ins.push(b.slot(v, u32::MAX, None)),
+            Ok(None) => {}
+            Err(e) => self.bad.push(at(n, e)),
+        }
         let outs = s.outputs(n);
         let out: Vec<u32> = outs.iter().map(|p| b.of[&(k, p.name.clone())]).collect();
         let op = self.op(n, k);
@@ -609,8 +614,8 @@ impl Builder<'_> {
             "bool_control" if n.text("action") == "latch" => Op::Latch(p.flag(&n.id, false)),
             "bool_control" => Op::ReadBool(p.flag(&n.id, n.flag("value"))),
             "str_control" => Op::ReadVal(p.val(&n.id, Value::text(n.text("value")), Draw::Plain)),
-            "array_control" => {
-                let t = Type::parse(n.text("type")).unwrap_or(Type::Dbl.arr());
+            "array_control" | "cluster_control" => {
+                let t = types::control(n).unwrap_or(Type::Dbl.arr());
                 let v = Value::from_json(&t, n.props.get("value").unwrap_or(&serde_json::Value::Null));
                 p.lists.push((n.id.clone(), t));
                 Op::ReadVal(p.val(&n.id, v, Draw::Plain))

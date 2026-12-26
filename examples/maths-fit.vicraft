@@ -261,13 +261,7 @@
    "parent": null,
    "frame": 0,
    "label": "a, b, c, d, f",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "v",
    "kind": "array_indicator",
@@ -284,13 +278,7 @@
    "parent": null,
    "frame": 0,
    "label": "Errors",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "e",
    "kind": "array_indicator",

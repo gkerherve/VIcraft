@@ -83,13 +83,7 @@
    "parent": null,
    "frame": 0,
    "label": "x, so that A·x = b",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "x",
    "kind": "array_indicator",
@@ -117,13 +111,7 @@
    "parent": null,
    "frame": 0,
    "label": "A·x, to check",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "check",
    "kind": "array_indicator",
@@ -140,13 +128,7 @@
    "parent": null,
    "frame": 0,
    "label": "Eigenvalues",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "l",
    "kind": "array_indicator",

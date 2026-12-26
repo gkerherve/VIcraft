@@ -154,13 +154,7 @@
    "parent": "loop1",
    "frame": 0,
    "label": "The numbers they give",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "nr",
    "kind": "array_indicator",

@@ -1,0 +1,353 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Clusters: a table of planets, sorted",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Sort by",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 3,
+    "items": "Planet, Distance, Radius, Moons"
+   },
+   "inputs": {},
+   "id": "by",
+   "kind": "num_control",
+   "x": 330,
+   "y": 213,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 180,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Largest first",
+   "props": {
+    "style": "check",
+    "action": "switch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "down",
+   "kind": "bool_control",
+   "x": 330,
+   "y": 276,
+   "panel": {
+    "x": 220,
+    "y": 20,
+    "w": 120,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Planet",
+   "props": {
+    "type": "[str]",
+    "value": [
+     "Mercury",
+     "Venus",
+     "Earth",
+     "Mars",
+     "Jupiter",
+     "Saturn",
+     "Uranus",
+     "Neptune"
+    ]
+   },
+   "inputs": {},
+   "id": "names",
+   "kind": "array_const",
+   "x": 40,
+   "y": 57
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Distance",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     0.39,
+     0.72,
+     1,
+     1.52,
+     5.2,
+     9.58,
+     19.2,
+     30.1
+    ]
+   },
+   "inputs": {},
+   "id": "far",
+   "kind": "array_const",
+   "x": 40,
+   "y": 116
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Radius",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     2440,
+     6052,
+     6371,
+     3390,
+     69911,
+     58232,
+     25362,
+     24622
+    ]
+   },
+   "inputs": {},
+   "id": "r",
+   "kind": "array_const",
+   "x": 40,
+   "y": 175
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Moons",
+   "props": {
+    "type": "[i32]",
+    "value": [
+     0,
+     0,
+     1,
+     2,
+     95,
+     146,
+     28,
+     16
+    ]
+   },
+   "inputs": {},
+   "id": "moons",
+   "kind": "array_const",
+   "x": 40,
+   "y": 234
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 4
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "index_bundle",
+   "x": 339,
+   "y": 112
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "sort_clusters",
+   "x": 464,
+   "y": 206
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Planet, distance (Earth = 1), radius (km), moons",
+   "props": {
+    "style": "shown"
+   },
+   "inputs": {},
+   "id": "table",
+   "kind": "array_indicator",
+   "x": 547,
+   "y": 179,
+   "panel": {
+    "x": 20,
+    "y": 94,
+    "w": 430,
+    "h": 250
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 0
+   },
+   "id": "n10",
+   "kind": "array_index",
+   "x": 556,
+   "y": 225
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "The first of them",
+   "props": {},
+   "inputs": {},
+   "id": "first",
+   "kind": "cluster_indicator",
+   "x": 887,
+   "y": 232,
+   "panel": {
+    "x": 470,
+    "y": 94,
+    "w": 220,
+    "h": 190
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "names",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "array 0"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "far",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "array 1"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "r",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "array 2"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "moons",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "array 3"
+   },
+   "bend": [
+    308
+   ],
+   "auto": true
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "array of clusters"
+   },
+   "to": {
+    "node": "n8",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "by",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "by element"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "down",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "largest first"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "sorted"
+   },
+   "to": {
+    "node": "table",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "sorted"
+   },
+   "to": {
+    "node": "n10",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "element"
+   },
+   "to": {
+    "node": "first",
+    "port": "value"
+   }
+  }
+ ]
+}

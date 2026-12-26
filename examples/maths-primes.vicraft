@@ -281,13 +281,7 @@
    "parent": null,
    "frame": 0,
    "label": "The primes",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "list",
    "kind": "array_indicator",

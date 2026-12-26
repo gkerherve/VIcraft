@@ -1,6 +1,7 @@
 // Sub-VIs: blocks that hold a program of their own. The programs are in the
 // document's `subs`; a block names one by its `sub` property. All blocks with
 // the same one change together.
+import { blank, isCluster } from './clusters'
 import { add, descendants, newId, tidy } from './edit'
 import { isList } from './lists'
 import inside from './insides.json' with { type: 'json' }
@@ -107,10 +108,10 @@ export function create(doc: Doc, chosen: Set<string>, types: Record<string, stri
   }
   const terminal = (dir: 'in' | 'out', type: string | undefined, text: string, value: any, x: number, y: number) => {
     const t = type ?? '[dbl]', base = ({ dbl: 'num', i32: 'num', bool: 'bool', str: 'str' } as Record<string, string>)[t]
-    const kind = base ? `${base}_${dir === 'in' ? 'control' : 'indicator'}` : dir === 'out' && t.startsWith('[') ? 'array_indicator' : dir === 'in' ? isList(t) ? 'array_control' : 'wire_in' : 'wire_out'
+    const kind = base ? `${base}_${dir === 'in' ? 'control' : 'indicator'}` : isCluster(t) ? `cluster_${dir === 'in' ? 'control' : 'indicator'}` : dir === 'out' && t.startsWith('[') ? 'array_indicator' : dir === 'in' ? isList(t) ? 'array_control' : 'wire_in' : 'wire_out'
     let name = text
     for (let i = 2; sub.nodes.some((n) => n.label === name); i++) name = `${text} ${i}`
-    const [next, n] = add(sub, kind, x, y, { label: name, props: { ...(base === 'num' ? { rep: t } : {}), ...(kind === 'wire_in' || kind === 'array_control' ? { type: t } : {}), ...(dir === 'in' && value !== undefined ? { value } : {}) } })
+    const [next, n] = add(sub, kind, x, y, { label: name, props: { ...(base === 'num' ? { rep: t } : {}), ...(kind === 'wire_in' || kind === 'array_control' ? { type: t } : kind === 'cluster_control' ? { type: t, value: blank(t) } : {}), ...(dir === 'in' && value !== undefined ? { value } : {}) } })
     Object.assign(n, { parent: null, frame: 0 })
     sub = next
     return n.id

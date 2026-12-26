@@ -13,7 +13,7 @@ export const safeKey = (key: string) => key.replace(/[^A-Za-z0-9-]/g, (c) => `_$
 export type Message =
   | { t: 'hello' }
   /** `ack`: the last change of the panel's that this state includes. */
-  | { t: 'state'; ack: number; doc?: Doc; selected?: string[]; running?: boolean; paused?: boolean; problems?: Problem[]; message?: string | null }
+  | { t: 'state'; ack: number; doc?: Doc; selected?: string[]; running?: boolean; paused?: boolean; problems?: Problem[]; types?: Record<string, string>; message?: string | null }
   | { t: 'doc'; n: number; doc: Doc; join: string }
   | { t: 'value'; n: number; id: string; value: any }
   | { t: 'select'; ids: string[] }

@@ -1,0 +1,248 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Clusters: settings as JSON text",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 662.8000000000001,
+   "h": 271,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Settings",
+   "props": {
+    "type": "{Port:str,Baud:i32,Log:bool,Channels:[i32]}",
+    "value": [
+     "COM3",
+     115200,
+     true,
+     [
+      0,
+      1,
+      5
+     ]
+    ]
+   },
+   "inputs": {},
+   "id": "set",
+   "kind": "cluster_control",
+   "x": 90,
+   "y": 150,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 260,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "on many lines": true
+   },
+   "id": "n3",
+   "kind": "json_write",
+   "x": 222,
+   "y": 158
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "As JSON",
+   "props": {
+    "style": "terminal"
+   },
+   "inputs": {},
+   "id": "json",
+   "kind": "str_indicator",
+   "x": 314,
+   "y": 165,
+   "panel": {
+    "x": 300,
+    "y": 20,
+    "w": 280,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Type JSON here",
+   "props": {
+    "style": "code",
+    "value": "{\n  \"Port\": \"COM7\",\n  \"Channels\": [2, 3]\n}"
+   },
+   "inputs": {},
+   "id": "text",
+   "kind": "str_control",
+   "x": 90,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 230,
+    "w": 260,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "json_read",
+   "x": 222,
+   "y": 95
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Read into the same type; the rest comes from Settings",
+   "props": {},
+   "inputs": {},
+   "id": "read",
+   "kind": "cluster_indicator",
+   "x": 314,
+   "y": 102,
+   "panel": {
+    "x": 300,
+    "y": 230,
+    "w": 280,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 100
+   },
+   "id": "n8",
+   "kind": "wait",
+   "x": 90,
+   "y": 235
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 544.8000000000001,
+   "y": 235,
+   "panel": {
+    "x": 20,
+    "y": 396,
+    "w": 130,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "set",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "JSON"
+   },
+   "to": {
+    "node": "json",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "text",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "JSON"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "set",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "type and defaults"
+   },
+   "bend": [
+    214
+   ],
+   "auto": true
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "read",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

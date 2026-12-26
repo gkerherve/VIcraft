@@ -164,13 +164,7 @@
    "parent": null,
    "frame": 0,
    "label": "I²C addresses found",
-   "props": {
-    "style": "numeric",
-    "rep": "dbl",
-    "value": 0,
-    "min": 0,
-    "max": 10
-   },
+   "props": {},
    "inputs": {},
    "id": "i2c",
    "kind": "array_indicator",

@@ -2,6 +2,7 @@
 import { given } from './events'
 import { isShape } from './pictures'
 import list from '../engine/catalogue.json'
+import { byName, chosen, inShort } from './clusters'
 import { toLine } from './lists'
 
 export type Props = Record<string, any>
@@ -51,16 +52,22 @@ export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind ==
 export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
 export const frames = (n: Node): string[] => (hasFrames(n) ? n.props.frames ?? [] : [''])
 
+const named = (n: Node): Port[] => chosen(n).map((name, k) => ({ name: `element ${k}`, label: name || 'choose an element', type: 'any' }))
+/** Its inputs and outputs are rows, each beside its name. */
+export const rowed = (n: { kind: string }) => byName(n.kind)
+export const rowHigh = 16
 export function inputs(n: Node): Port[] {
   if (n.kind === 'subvi') return n.ports?.in ?? []
   const s = spec(n.kind)
+  if (n.kind === 'bundle_name') return [...s.in, ...named(n)]
   if (!s.grow) return s.in
-  const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' ? 'any' : 'T'
+  const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' ? 'any' : n.kind === 'index_bundle' ? '[any]' : 'T'
   return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `${s.grow} ${k}`, type }))
 }
 export const wireType = (n: Node, port: string, dir: 'in' | 'out') => (dir === 'in' ? inputs(n) : outputs(n)).find((p) => p.name === port)
 export function outputs(n: Node): Port[] {
   if (n.kind === 'subvi') return n.ports?.out ?? []
+  if (n.kind === 'unbundle_name') return named(n)
   if (n.kind === 'unbundle') return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `element ${k}`, type: `#${k}` }))
   return spec(n.kind).out
 }
@@ -73,7 +80,9 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'bool_const') return { w: 34, h: 22 }
   if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
+  if (n.kind === 'cluster_const') return { w: Math.min(240, Math.max(48, inShort(n.props.type, n.props.value).length * 7.4 + 44)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
+  if (rowed(n)) return { w: Math.round(Math.min(200, Math.max(56, ...chosen(n).map((t) => (t || '?').length * 6.8 + 18)))), h: Math.max(1, rows) * rowHigh }
   if (isShape(n.kind)) return { w: 36, h: Math.max(34, rows * 14 + 4) }
   // Always a square, whatever goes in: the wires share its side.
   const side = Math.max(n.kind === 'subvi' ? 52 : 40, rows * 10)
@@ -96,7 +105,7 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   const at = home(n)
   if (!isStructure(n)) {
     const side = (ports: Port[], dir: 'in' | 'out'): Term[] =>
-      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + pin(h, k, ports.length, isShape(n.kind))) }))
+      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + pin(h, k, ports.length, isShape(n.kind) || rowed(n))) }))
     return [...side(inputs(n), 'in'), ...side(outputs(n), 'out')]
   }
   const inside: Diagram = { parent: n.id, frame: hasFrames(n) ? frame : 0 }

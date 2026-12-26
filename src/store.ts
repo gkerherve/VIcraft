@@ -133,7 +133,7 @@ function take(p: Partial<State>) {
 
 /** Changes the panel's window has sent, and those this one has taken in. */
 let sent = 0, taken = 0
-const shared = ['doc', 'selected', 'running', 'paused', 'problems', 'message'] as const
+const shared = ['doc', 'selected', 'running', 'paused', 'problems', 'types', 'message'] as const
 let news = new Set<(typeof shared)[number]>()
 /** Diagram: tells the panel's window, once for all that changes together. */
 function tell(p: Partial<State>) {
@@ -322,6 +322,12 @@ export const say = (e: unknown) => set({ message: String(e instanceof Error ? e.
 export function toggleGrid() {
   set({ grid: !state.grid })
   localStorage.setItem(gridKey, state.grid ? 'on' : 'off')
+}
+
+/** The type of what is wired to an input of a node, its only one or the one named. */
+export function clusterAt(s: Pick<State, 'doc' | 'types'>, id: string, port = 'cluster'): string | undefined {
+  const w = s.doc.wires.find((q) => q.to.node === id && q.to.port === port)
+  return w && s.types[`${w.from.node}:${w.from.port}`]
 }
 
 let timer = 0

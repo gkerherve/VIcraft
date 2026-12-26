@@ -192,16 +192,25 @@ pub struct Spec {
     grow: Option<String>,
 }
 
+fn by_name(n: &Node) -> Vec<Port> {
+    (0..crate::clusters::chosen(n).len()).map(|k| Port { name: format!("element {k}"), ty: format!("@{k}"), default: None }).collect()
+}
+
 impl Spec {
     pub fn inputs(&self, n: &Node) -> Vec<Port> {
         match &self.grow {
-            Some(name) => (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize)
-                .map(|k| Port { name: format!("{name} {k}"), ty: if n.kind == "str_concat" { "str" } else if n.kind == "bundle" { "any" } else { "T" }.into(), default: None })
-                .collect(),
+            Some(name) => {
+                let ty = match n.kind.as_str() { "str_concat" => "str", "bundle" => "any", "index_bundle" => "[any]", _ => "T" };
+                (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize).map(|k| Port { name: format!("{name} {k}"), ty: ty.into(), default: None }).collect()
+            }
+            None if n.kind == "bundle_name" => self.inputs.iter().cloned().chain(by_name(n)).collect(),
             None => self.inputs.clone(),
         }
     }
     pub fn outputs(&self, n: &Node) -> Vec<Port> {
+        if n.kind == "unbundle_name" {
+            return by_name(n);
+        }
         if n.kind == "unbundle" {
             return (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize)
                 .map(|k| Port { name: format!("element {k}"), ty: format!("#{k}"), default: None })

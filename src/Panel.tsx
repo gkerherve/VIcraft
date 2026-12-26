@@ -3,10 +3,10 @@ import { Beacon, useFound } from './Beacon'
 import { themeOf } from './theme'
 import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
-import { type Node, spec } from './model'
+import { type Node, look, spec } from './model'
 import { addOnPanel, toGrid } from './edit'
 import { pickPath } from './api'
-import { many, one } from './lists'
+import { fromLine, isList, many, one, toLine } from './lists'
 import { findOther, inApp } from './link'
 import { format, parse } from './format'
 import { looksMenu, settings } from './settings'
@@ -16,7 +16,8 @@ import { type Carry, type Entry, palette } from './Toolbars'
 import { Picture } from './pictures'
 import { ticks } from './draw'
 import { Plot } from './Plot'
-import { edit, get, set, setValue, toggleGrid, use, useLive } from './store'
+import { edit, get, set, setValue, toggleGrid, use, useLive, clusterAt } from './store'
+import { blank, isCluster, parts } from './clusters'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
@@ -24,7 +25,7 @@ function useValue(n: Node) {
   const running = use((s) => s.running)
   const now = useLive((l) => l.values[n.id])
   // Arrays come back shortened; what was typed in is what counts.
-  if (n.kind === 'array_control') return n.props.value
+  if (n.kind === 'array_control' || n.kind === 'cluster_control') return n.props.value
   // A control shows what is set; an indicator what came last.
   if (spec(n.kind).panel === 'control') return running && now !== undefined ? now : n.props.value
   return now
@@ -259,6 +260,45 @@ function List({ n, value }: { n: Node; value: any[] }) {
   )
 }
 
+/** An array of clusters is a table with the names above it. */
+function Listed({ n, value }: { n: Node; value: any }) {
+  const type = use((s) => clusterAt(s, n.id, 'value')), all = type?.startsWith('[{') ? parts(type.slice(1, -1)) : []
+  if (!all.length || (n.props.style ?? 'shown') !== 'shown' && n.props.style !== 'table') return <Table value={value} style={n.props.style} />
+  const rows: any[] = Array.isArray(value) ? value : []
+  return <div className="array grid"><table><thead><tr><th />{all.map((p) => <th key={p.name}>{p.name}</th>)}</tr></thead><tbody>{rows.map((q, k) => <tr key={k}><th>{k}</th>{all.map((_, c) => <td key={c}>{typeof q?.[c] === 'string' ? q[c] : brief(q?.[c])}</td>)}</tr>)}</tbody></table>{!rows.length && <em>empty</em>}</div>
+}
+
+/** The elements one below the other, each with its name. */
+function Cluster({ n, value }: { n: Node; value: any }) {
+  const wired = use((s) => clusterAt(s, n.id, 'value'))
+  const type = n.kind === 'cluster_control' ? n.props.type : wired
+  if (!parts(type).length) return <div className="cluster-box empty"><em>Wire a cluster to it</em></div>
+  return <Elements type={type!} value={value} name={n.label} give={n.kind === 'cluster_control' ? (v) => setValue(n.id, v) : undefined} />
+}
+function Elements({ type, value, name, give }: { type: string; value: any; name: string; give?: (v: any[]) => void }) {
+  const list = parts(type), all = list.map((p, k) => value?.[k] ?? blank(p.type))
+  return <div className="cluster-box">{list.map((p, k) => {
+    const v = all[k], put = give && ((x: any) => give(all.map((q, i) => (i === k ? x : q)))), title = `${name}: ${p.name}`
+    if (isCluster(p.type)) return <fieldset key={k}><legend>{p.name}</legend><Elements type={p.type} value={v} name={title} give={put} /></fieldset>
+    return <div className="element" key={k}><span>{p.name}</span>{
+      p.type === 'bool' ? put ? <button role="switch" aria-checked={!!v} aria-label={title} className={`switch ${v ? 'on' : ''}`} onClick={() => put(!v)}><i /></button> : <div className={`led ${v ? 'on' : ''}`} role="status" aria-label={`${title}: ${v ? 'on' : 'off'}`} />
+      : put ? <Field type={p.type} value={v} title={title} give={put} />
+      : <output className={p.type === 'str' ? 'words' : ''} style={{ color: look(p.type).colour }}>{typeof v === 'string' && p.type === 'str' ? v : brief(v)}</output>}</div>
+  })}</div>
+}
+/** A number, a text or a list, taken over when it is left or with Enter. */
+function Field({ type, value, title, give }: { type: string; value: any; title: string; give: (v: any) => void }) {
+  const [text, setText] = useState<string | null>(null), array = isList(type)
+  const done = () => {
+    if (text === null) return
+    const v = array ? fromLine(type, text) : one(`[${type}]`, text)
+    setText(null)
+    if (v !== null && v !== undefined && v !== value) give(v)
+  }
+  return <input value={text ?? (array ? toLine(value) : String(value))} aria-label={title} title={array ? 'Separate them by commas' : undefined} className={type === 'str' ? 'words' : ''} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={done}
+    onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape') setText(null) }} />
+}
+
 function Face({ n }: { n: Node }) {
   const v = useValue(n)
   const num = typeof v === 'number' ? v : 0
@@ -287,7 +327,10 @@ function Face({ n }: { n: Node }) {
     case 'array_control':
       return <List n={n} value={v ?? []} />
     case 'array_indicator':
-      return <Table value={v} style={n.props.style} />
+      return <Listed n={n} value={v} />
+    case 'cluster_control':
+    case 'cluster_indicator':
+      return <Cluster n={n} value={v} />
     default:
       return <Plot n={n} />
   }

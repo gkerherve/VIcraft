@@ -1,12 +1,13 @@
 // What can be set of a node, as entries for its right-click menu.
 import { cut, eventKind, events, split, userEvents } from './events'
 import * as E from './edit'
-import { convert, listTypes } from './lists'
+import { type Part, blank, byName, chosen, clusterOf, fresh, isCluster, kinds, parts } from './clusters'
+import { convert, fromLine, isList, listTypes, toLine } from './lists'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
 import { worded } from './art'
 import { formats } from './format'
-import { type Node, inputs, spec, typeName } from './model'
-import { type MenuItem, edit, findPorts, get } from './store'
+import { type Node, type Wire, inputs, spec, typeName } from './model'
+import { type MenuItem, clusterAt, edit, findPorts, get } from './store'
 import { isGraph, plotSettings } from './plotSettings'
 import { rename } from './subvi'
 
@@ -19,7 +20,7 @@ const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p ===
 export const dress = (skin: string) => edit((d) => ({ ...d, nodes: d.nodes.map((q) => (q.panel ? { ...q, props: { ...q.props, skin } } : q)) }))
 export const looksMenu = (): MenuItem => ({ text: 'Look of all controls', sign: '◩', sub: () => skins.map(([v, t]) => ({ text: t, do: () => dress(v) })) })
 
-export function settings(n: Node): MenuItem[] {
+export function settings(n: Node): (MenuItem | null)[] {
   const s = spec(n.kind), now = () => get().doc.nodes.find((q) => q.id === n.id) ?? n
   const give = (p: Record<string, any>, name = '') => edit((d) => E.setProps(d, n.id, p), name && `prop${name}${n.id}`)
   const num = (name: string, text: string, whole = false): MenuItem => ({ text, field: { value: n.props[name], number: true, whole, give: (v) => give({ [name]: v }, name) } })
@@ -28,13 +29,27 @@ export function settings(n: Node): MenuItem[] {
     ({ text, note: options.find((o) => o[0] === n.props[name])?.[1], sub: () => options.map(([v, t]) => ({ text: t, ticked: now().props[name] === v, do: () => put(v) })) })
   const group = (text: string, list: MenuItem[]): MenuItem => ({ text, sub: () => list })
   const numeric = n.kind === 'num_control' || n.kind === 'num_indicator'
-  const out: MenuItem[] = []
+  const out: (MenuItem | null)[] = []
 
   if (n.kind === 'subvi') out.push({ text: 'Name', field: { value: n.ports?.title, give: (v) => edit((d) => rename(d, n.props.sub, v), `sub${n.props.sub}`) } })
   if (n.kind === 'decor' && ['words', 'title', 'frame'].includes(n.props.style)) out.push(words('text', 'Text'), { text: 'Text size', field: { value: n.props.size ?? (n.props.style === 'title' ? 24 : 13), number: true, whole: true, give: (v) => give({ size: Math.max(6, Math.min(200, v)) }, 'size') } })
   if (s.panel && n.kind !== 'decor' || s.group === 'Sub-VIs' && n.kind !== 'subvi') out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
   if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))
+  if (n.kind === 'cluster_control' || n.kind === 'cluster_const') out.push(...clusterMenu(n, give, now))
+  if (byName(n.kind)) {
+    const all = parts(clusterAt(get(), n.id)), names = () => chosen(now())
+    const set = (list: string[]) => edit((d) => E.tidy(E.setProps(d, n.id, { names: list })))
+    // Taking a row out moves the wires of those below it up.
+    const drop = (k: number) => edit((d) => {
+      const at = (w: Wire) => (n.kind === 'bundle_name' ? w.to : w.from), row = (w: Wire) => (at(w).node === n.id && at(w).port.startsWith('element ') ? +at(w).port.slice(8) : -1)
+      const wires = d.wires.filter((w) => row(w) !== k).map((w) => (row(w) > k ? { ...w, [n.kind === 'bundle_name' ? 'to' : 'from']: { node: n.id, port: `element ${row(w) - 1}` } } : w))
+      return E.tidy(E.setProps({ ...d, wires }, n.id, { names: names().filter((_, i) => i !== k) }))
+    })
+    chosen(n).forEach((name, k) => out.push({ text: `Row ${k + 1}`, note: name || 'choose…', sub: () => [...(all.length ? all.map((p): MenuItem => ({ text: p.name, note: typeName(p.type), ticked: names()[k] === p.name, do: () => set(names().map((q, i) => (i === k ? p.name : q))) })) : [{ text: 'Wire a cluster to it first', off: true, do: () => {} }]), null, { text: 'Remove this row', off: names().length < 2, do: () => drop(k) }] }))
+    out.push({ text: 'Add a row', do: () => set([...names(), all.find((p) => !names().includes(p.name))?.name ?? '']) }, { text: 'All elements', off: !all.length, do: () => set(all.map((p) => p.name)) })
+  }
+  if (n.kind === 'array_to_cluster') out.push({ text: 'Cluster size', field: { value: n.props.n, number: true, whole: true, give: (k) => { if (k >= 1 && k <= 256) give({ n: k }, 'n') } } })
   if (n.kind === 'wire_in') out.push(choice('type', 'Carries', [...new Set([...carried, n.props.type as string])].map((t) => [t, typeName(t)])))
   const shapes = shapesOf(n.kind), style = n.props.style ?? 'shown'
   if (shapes) {
@@ -79,7 +94,7 @@ export function settings(n: Node): MenuItem[] {
     choice('stop', 'Stop bits', [[1, '1'], [2, '2']]), choice('flow', 'Flow control', [['none', 'None'], ['hardware', 'RTS/CTS'], ['software', 'XON/XOFF']]))
 
   // Inputs that nothing is wired to take a value from here.
-  const open = inputs(n).filter((p) => p.default != null && !get().doc.wires.some((w) => w.to.node === n.id && w.to.port === p.name))
+  const open = inputs(n).filter((p) => p.default != null && typeof p.default !== 'object' && !get().doc.wires.some((w) => w.to.node === n.id && w.to.port === p.name))
   for (const p of open) {
     const text = p.label ?? p.name, v = n.inputs[p.name] ?? p.default
     const put = (value: any) => edit((d) => E.change(d, n.id, (q) => ({ inputs: { ...q.inputs, [p.name]: value } })), `in${p.name}${n.id}`)
@@ -87,6 +102,26 @@ export function settings(n: Node): MenuItem[] {
     out.push(p.type === 'bool' ? { text, ticked: !!v, do: () => put(!v) } : p.type === 'str' ? { text, field: { value: show(v), give: (q) => put(read(q)) } } : { text, field: { value: v, number: true, whole: p.type === 'i32', give: put } })
   }
   return out
+}
+
+/** The elements of a cluster control or constant. */
+function clusterMenu(n: Node, give: (p: Record<string, any>, name?: string) => void, now: () => Node): (MenuItem | null)[] {
+  const list = () => parts(now().props.type), values = (): any[] => list().map((p, k) => now().props.value?.[k] ?? blank(p.type))
+  const put = (l: Part[], v: any[], join = '') => { give({ type: clusterOf(l), value: v }, join); const m = now(); if (m.panel) { const h = E.panelSize(m).h; if (m.panel.h < h) edit((d) => E.change(d, n.id, { panel: { ...m.panel!, h } })) } }
+  const at = <T,>(l: T[], k: number, v: T) => l.map((q, i) => (i === k ? v : q))
+  const one = (p: Part, k: number): MenuItem => ({ text: p.name, note: kinds.find((q) => q[0] === p.type)?.[1] ?? typeName(p.type), sub: (): (MenuItem | null)[] => {
+    const v = values()[k], set = (x: any) => put(list(), at(values(), k, x), `value${k}`)
+    const swap = (l: any[], j: number) => at(at(l, k, l[j]), j, l[k])
+    return [
+      { text: 'Name', field: { value: p.name, give: (name) => put(at(list(), k, { ...list()[k], name: fresh(list(), String(name), k) }), values(), `name${k}`) } },
+      { text: 'Type', note: kinds.find((q) => q[0] === p.type)?.[1], sub: () => kinds.map(([type, text]) => ({ text, ticked: list()[k]?.type === type, do: () => put(at(list(), k, { ...list()[k], type }), at(values(), k, isList(type) ? convert(type, v) : blank(type))) })) },
+      ...(n.kind === 'cluster_const' ? [p.type === 'bool' ? { text: 'Value: true', ticked: !!v, do: () => set(!v) } : isList(p.type) ? { text: 'Value', field: { value: toLine(v), give: (t: string) => { const q = fromLine(p.type, t); if (q) set(q) } } } : isCluster(p.type) ? { text: 'Its values come from the wire', off: true, do: () => {} } : { text: 'Value', field: { value: v, number: p.type !== 'str', whole: p.type === 'i32', give: set } }] : []),
+      null, { text: 'Move up', off: !k, do: () => put(swap(list(), k - 1), swap(values(), k - 1)) }, { text: 'Move down', off: k > list().length - 2, do: () => put(swap(list(), k + 1), swap(values(), k + 1)) },
+      { text: 'Remove', off: list().length < 2, do: () => put(list().filter((_, i) => i !== k), values().filter((_, i) => i !== k)) },
+    ]
+  } })
+  return [{ text: 'Elements', note: String(list().length), sub: () => list().map(one) },
+    { text: 'Add an element', sub: () => kinds.map(([type, text]) => ({ text, do: () => put([...list(), { name: fresh(list(), text.split(' (')[0]), type }], [...values(), blank(type)]) })) }, null]
 }
 
 /** Event structure: what the frame shown waits for. */
