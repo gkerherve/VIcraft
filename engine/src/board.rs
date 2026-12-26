@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 pub const SIMULATED: &str = "Simulated";
 // Exact on a 16 MHz board, and quick enough for 10 000 samples a second.
 const BAUD: u32 = 500_000;
-const PROTOCOL: u8 = 1;
+const PROTOCOL: u8 = 2;
 
 pub trait Board: Send {
     /// Volts at an analog pin.
@@ -25,6 +25,13 @@ pub trait Board: Send {
     fn servo(&mut self, pin: u8, angle: f64) -> Result<(), String>;
     /// 0 Hz is silence.
     fn tone(&mut self, pin: u8, hertz: f64) -> Result<(), String>;
+    /// How long a pulse lasts, in µs; 0 if none came within 40 ms. First sends
+    /// a short one on `trigger`, as ultrasonic sensors want.
+    fn pulse(&mut self, trigger: Option<u8>, pin: u8, high: bool) -> Result<f64, String>;
+    /// Pulses on a pin since the first time this was asked.
+    fn count(&mut self, pin: u8) -> Result<u32, String>;
+    /// Writes bytes to an I²C device, then reads some. None: nobody is there.
+    fn i2c(&mut self, address: u8, write: &[u8], read: u8) -> Result<Option<Vec<u8>>, String>;
     /// Samples one pin at a steady rate, timed by the board. Gives the rate.
     fn stream_start(&mut self, pin: u8, hertz: f64) -> Result<f64, String>;
     fn stream_read(&mut self, count: usize, halt: &AtomicBool) -> Result<Vec<f64>, String>;
@@ -168,6 +175,12 @@ impl<L: Read + Write> Arduino<L> {
     fn pin(&self, pin: u8, count: u8, what: &str) -> Result<(), String> {
         if pin < count { Ok(()) } else { Err(format!("This board has no {what} pin {pin}: they go from 0 to {}.", count.saturating_sub(1))) }
     }
+    fn long_from(&mut self, command: u8, data: &[u8]) -> Result<u32, String> {
+        match self.ask(command, data, Duration::from_millis(500))?[..] {
+            [a, b, c, d] => Ok(u32::from_le_bytes([a, b, c, d])),
+            _ => Err("The board sent an answer kLab does not understand.".into()),
+        }
+    }
     fn number_from(&mut self, command: u8, data: &[u8]) -> Result<u16, String> {
         match self.ask(command, data, Duration::from_millis(500))?[..] {
             [lo, hi] => Ok(u16::from_le_bytes([lo, hi])),
@@ -201,6 +214,25 @@ impl<L: Read + Write + Send> Board for Arduino<L> {
         self.pin(pin, self.digital_pins, "digital")?;
         let [lo, hi] = (hertz.round().clamp(0.0, 65535.0) as u16).to_le_bytes();
         self.ask(7, &[pin, lo, hi], Duration::from_millis(500)).map(|_| ())
+    }
+    fn pulse(&mut self, trigger: Option<u8>, pin: u8, high: bool) -> Result<f64, String> {
+        for p in trigger.into_iter().chain([pin]) {
+            self.pin(p, self.digital_pins, "digital")?;
+        }
+        if self.stream.is_some() {
+            return Err("Pulses cannot be timed during fast sampling.".into());
+        }
+        Ok(self.long_from(11, &[trigger.unwrap_or(255), pin, high as u8])? as f64)
+    }
+    fn count(&mut self, pin: u8) -> Result<u32, String> {
+        self.pin(pin, self.digital_pins, "digital")?;
+        self.long_from(12, &[pin]).map_err(|e| if e.contains("refused") { format!("The board cannot count pulses on pin {pin}. On an Uno only pins 2 and 3 can; two pins at most.") } else { e })
+    }
+    fn i2c(&mut self, address: u8, write: &[u8], read: u8) -> Result<Option<Vec<u8>>, String> {
+        let mut d = vec![address, read];
+        d.extend_from_slice(write);
+        let got = self.ask(10, &d, Duration::from_millis(500))?;
+        Ok(got.split_first().filter(|(there, _)| **there == 1).map(|(_, data)| data.to_vec()))
     }
     fn stream_start(&mut self, pin: u8, hertz: f64) -> Result<f64, String> {
         self.pin(pin, self.analog_pins, "analog")?;
@@ -249,6 +281,9 @@ impl<L: Read + Write> Drop for Arduino<L> {
     }
 }
 
+/// Sound goes there and back at 343 m/s.
+pub const CM_PER_US: f64 = 0.01715;
+
 const NO_STREAM: &str = "Start fast sampling first.";
 
 /// Whole microseconds, as the board counts them.
@@ -258,18 +293,22 @@ fn period(hertz: f64) -> Result<u32, String> {
 
 /// A board to try programs without one. A0 sine, A1 triangle, A2 square,
 /// A3 noise, A4 steady 3.3 V, A5 follows the PWM of pin 9. Digital pins read
-/// back what was written; pin 2 changes every second.
+/// back what was written; pin 2 changes every second, and counts 25 pulses a
+/// second. An ultrasonic sensor sees something move between 10 and 50 cm. An
+/// I²C temperature sensor (TMP102) is at address 72.
 struct Simulated {
     start: Instant,
     level: [bool; 20],
     duty: f64,
+    memory: [u8; 32],
+    register: u8,
     /// Sampling: pin, rate, when it began, samples given.
     stream: Option<(u8, f64, f64, u64)>,
 }
 
 impl Simulated {
     fn new() -> Self {
-        Simulated { start: Instant::now(), level: [false; 20], duty: 0.0, stream: None }
+        Simulated { start: Instant::now(), level: [false; 20], duty: 0.0, memory: [0; 32], register: 0, stream: None }
     }
     fn pin(pin: u8, count: u8) -> Result<usize, String> {
         if pin < count { Ok(pin as usize) } else { Err(format!("The simulated board has no pin {pin} here: they go from 0 to {}.", count - 1)) }
@@ -310,6 +349,29 @@ impl Board for Simulated {
     }
     fn tone(&mut self, pin: u8, _hertz: f64) -> Result<(), String> {
         Self::pin(pin, 20).map(|_| ())
+    }
+    fn pulse(&mut self, trigger: Option<u8>, pin: u8, _high: bool) -> Result<f64, String> {
+        Self::pin(pin, 20)?;
+        let cm = 30.0 + 20.0 * (self.start.elapsed().as_secs_f64() * 0.8).sin() + 0.3 * (random() - 0.5);
+        Ok(if trigger.is_some() { (cm / CM_PER_US).round() } else { 1500.0 })
+    }
+    fn count(&mut self, pin: u8) -> Result<u32, String> {
+        Self::pin(pin, 20)?;
+        Ok((self.start.elapsed().as_secs_f64() * 25.0) as u32)
+    }
+    fn i2c(&mut self, address: u8, write: &[u8], read: u8) -> Result<Option<Vec<u8>>, String> {
+        if address != 72 {
+            return Ok(None);
+        }
+        if let Some((&r, data)) = write.split_first() {
+            self.register = r;
+            for (k, &v) in data.iter().enumerate() {
+                self.memory[(r as usize + k) % 32] = v;
+            }
+        }
+        let t = 22.0 + 1.5 * (self.start.elapsed().as_secs_f64() * 0.3).sin();
+        self.memory[..2].copy_from_slice(&(((t * 16.0).round() as i16) << 4).to_be_bytes());
+        Ok(Some((0..read as usize).map(|k| self.memory[(self.register as usize + k) % 32]).collect()))
     }
     fn stream_start(&mut self, pin: u8, hertz: f64) -> Result<f64, String> {
         Self::pin(pin, 6)?;

@@ -34,10 +34,12 @@ export const catalogue = list as unknown as Spec[]
 const byKind = new Map(catalogue.map((s) => [s.kind, s]))
 export const spec = (kind: string): Spec => byKind.get(kind) ?? { kind, title: kind, group: '', in: [], out: [] }
 
-export const isStructure = (n: { kind: string }) => n.kind === 'while' || n.kind === 'for' || n.kind === 'case'
+export const isStructure = (n: { kind: string }) => isLoop(n) || hasFrames(n)
 export const isLoop = (n: { kind: string }) => n.kind === 'while' || n.kind === 'for'
+/** Several diagrams on top of each other, one shown. */
+export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind === 'sequence'
 export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
-export const frames = (n: Node): string[] => (n.kind === 'case' ? n.props.frames ?? [] : [''])
+export const frames = (n: Node): string[] => (hasFrames(n) ? n.props.frames ?? [] : [''])
 
 export function inputs(n: Node): Port[] {
   const s = spec(n.kind)
@@ -77,7 +79,7 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
       ports.map((p, k) => ({ node: n.id, port: p.name, name: p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + (h * (k + 0.5)) / ports.length) }))
     return [...side(inputs(n), 'in'), ...side(outputs(n), 'out')]
   }
-  const inside: Diagram = { parent: n.id, frame: n.kind === 'case' ? frame : 0 }
+  const inside: Diagram = { parent: n.id, frame: hasFrames(n) ? frame : 0 }
   const t = (port: string, name: string, dir: 'in' | 'out', d: Diagram, x: number, y: number, type = 'any'): Term => ({ node: n.id, port, name, dir, at: d, x: n.x + x, y: n.y + y, type })
   const out: Term[] = []
   if (isLoop(n)) out.push(t('i', 'iteration', 'out', inside, 32, h - 20, 'i32'))
@@ -88,6 +90,8 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
     const y = tunnelY(n, q)
     if (q.kind === 'in') out.push(t(`${q.id}:a`, 'tunnel', 'in', at, -5, y), t(`${q.id}:b`, 'tunnel', 'out', inside, 5, y))
     else if (q.kind === 'out') out.push(t(`${q.id}:a`, 'tunnel', 'in', inside, w - 5, y), t(`${q.id}:b`, 'tunnel', 'out', at, w + 5, y))
+    else if (n.kind === 'sequence') out.push(t(`${q.id}:init`, 'register: first value', 'in', at, -7, y), t(`${q.id}:get`, 'register: from the frames before', 'out', inside, 7, y),
+      t(`${q.id}:put`, 'register: to the next frames', 'in', inside, w - 7, y), t(`${q.id}:out`, 'register: last value', 'out', at, w + 7, y))
     else out.push(t(`${q.id}:init`, 'shift register: first value', 'in', at, -7, y), t(`${q.id}:get`, 'shift register: from the last turn', 'out', inside, 7, y),
       t(`${q.id}:put`, 'shift register: to the next turn', 'in', inside, w - 7, y), t(`${q.id}:out`, 'shift register: last value', 'out', at, w + 7, y))
   }

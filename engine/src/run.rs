@@ -268,16 +268,7 @@ impl Run {
         Ok(())
     }
 
-    fn case(&self, c: &Case, s: &mut [Value]) -> Result<(), Halt> {
-        let v = &s[c.pick as usize];
-        let hit = |m: &Match| match (m, v) {
-            (Match::Bool(a), Value::Bool(b)) => a == b,
-            (Match::Int(a, b), Value::Int(v)) => (a..=b).contains(&v),
-            (Match::Text(a), Value::Str(b)) => a == b.as_str(),
-            (Match::Error(a), Value::Err(e)) => *a == e.is_some(),
-            _ => false,
-        };
-        let f = &c.frames[c.frames.iter().position(|f| f.when.iter().any(hit)).unwrap_or(c.default)];
+    fn frame(&self, f: &Frame, s: &mut [Value]) -> Result<(), Halt> {
         let mut t = lock(&self.slots[f.body]);
         for &(from, to) in &f.enter {
             t[to as usize] = s[from as usize].clone();
@@ -287,6 +278,25 @@ impl Run {
             s[to as usize] = t[from as usize].clone();
         }
         Ok(())
+    }
+
+    fn case(&self, c: &Case, s: &mut [Value]) -> Result<(), Halt> {
+        if c.all {
+            for (slot, first, blank) in &c.carry {
+                s[*slot as usize] = first.map_or_else(|| blank.clone(), |f| s[f as usize].clone());
+            }
+            return c.frames.iter().try_for_each(|f| self.frame(f, s));
+        }
+        let v = &s[c.pick as usize];
+        let hit = |m: &Match| match (m, v) {
+            (Match::Bool(a), Value::Bool(b)) => a == b,
+            (Match::Int(a, b), Value::Int(v)) => (a..=b).contains(&v),
+            (Match::Text(a), Value::Str(b)) => a == b.as_str(),
+            (Match::Error(a), Value::Err(e)) => *a == e.is_some(),
+            _ => false,
+        };
+        let f = &c.frames[c.frames.iter().position(|f| f.when.iter().any(hit)).unwrap_or(c.default)];
+        self.frame(f, s)
     }
 
     fn sleep(&self, until: Instant) -> Result<(), Halt> {
@@ -475,6 +485,44 @@ impl Run {
                     Dev::AnalogRead => vec![Value::Num(b.analog_read(pin()?)?)],
                     Dev::AnalogMany => vec![Value::nums((0..pin()?).map(|p| b.analog_read(p)).collect::<Result<_, _>>()?)],
                     Dev::DigitalRead => vec![Value::Bool(b.digital_read(pin()?, x[2].flag())?)],
+                    Dev::Pulse => vec![Value::Num(b.pulse(None, pin()?, x[2].flag())?)],
+                    Dev::Distance => {
+                        let echo = u8::try_from(x[2].int()).map_err(|_| format!("{} is not a pin number.", x[2].int()))?;
+                        let us = b.pulse(Some(pin()?), echo, true)?;
+                        vec![Value::Num(if us > 0.0 { us * board::CM_PER_US } else { f64::NAN })]
+                    }
+                    Dev::Count => vec![Value::Int(b.count(pin()?)? as i32)],
+                    Dev::I2cScan => {
+                        // The other addresses are reserved.
+                        let mut found = vec![];
+                        for a in 8..120 {
+                            if b.i2c(a, &[], 0)?.is_some() {
+                                found.push(a as i32);
+                            }
+                        }
+                        vec![Value::Ints(Arc::new(found))]
+                    }
+                    Dev::I2cRead | Dev::I2cWrite => {
+                        let small = |v: i32, what: &str, most: i32| if (0..=most).contains(&v) { Ok(v as u8) } else { Err(format!("The {what} is {v}; it goes from 0 to {most}.")) };
+                        let address = small(x[1].int(), "I²C address", 127)?;
+                        let mut write = vec![small(x[2].int(), "register", 255)?];
+                        let mut read = 0;
+                        if d == Dev::I2cRead {
+                            read = small(x[3].int(), "number of bytes", 15)?;
+                        } else {
+                            for v in x[3].floats().iter() {
+                                write.push(small(*v as i32, "byte", 255)?);
+                            }
+                            if write.len() > 14 {
+                                return Err("At most 13 bytes can be written at once.".into());
+                            }
+                        }
+                        let got = b.i2c(address, &write, read)?.ok_or_else(|| format!("No I²C device answers at address {address}. Check its wiring, or look with I²C Find Devices."))?;
+                        if got.len() < read as usize {
+                            return Err(format!("The I²C device at {address} sent {} bytes instead of {read}.", got.len()));
+                        }
+                        if d == Dev::I2cRead { vec![Value::Ints(Arc::new(got.iter().map(|&b| b as i32).collect()))] } else { vec![] }
+                    }
                     Dev::StreamStart => vec![Value::Num(b.stream_start(pin()?, x[2].num())?)],
                     Dev::StreamRead => vec![Value::nums(b.stream_read(x[1].int().max(0) as usize, &self.halt)?)],
                     _ => {

@@ -1,7 +1,9 @@
 // kLab firmware for Arduino. Upload it once with the Arduino IDE; kLab then
 // drives the board over USB. See engine/src/board.rs for the frames.
 
-#define KLAB_PROTOCOL 1
+#define KLAB_PROTOCOL 2
+
+#include <Wire.h>
 
 #if defined(ARDUINO_ARCH_AVR) || defined(ARDUINO_ARCH_SAMD) || defined(ARDUINO_ARCH_SAM)
   #include <Servo.h>
@@ -62,6 +64,65 @@ bool servoWrite(uint8_t pin, uint8_t angle) {
 #else
 bool servoWrite(uint8_t, uint8_t) { return false; }
 #endif
+
+void answer(uint8_t command, const uint8_t *data, uint8_t n);
+
+// Pulse counting, by interrupt, on up to two pins.
+volatile uint32_t pulses[2] = {0, 0};
+int16_t pulsePins[2] = {-1, -1};
+#if defined(ESP32) || defined(ESP8266)
+  #define KLAB_ISR IRAM_ATTR
+#else
+  #define KLAB_ISR
+#endif
+void KLAB_ISR pulse0() { pulses[0]++; }
+void KLAB_ISR pulse1() { pulses[1]++; }
+
+// The first question about a pin starts its count.
+bool countPulses(uint8_t pin, uint32_t &n) {
+  if (digitalPinToInterrupt(pin) == NOT_AN_INTERRUPT) return false;
+  for (uint8_t i = 0; i < 2; i++) {
+    if (pulsePins[i] == -1) {
+      pulsePins[i] = pin;
+      pinMode(pin, INPUT_PULLUP);
+      attachInterrupt(digitalPinToInterrupt(pin), i ? pulse1 : pulse0, RISING);
+    }
+    if (pulsePins[i] == (int16_t)pin) {
+      noInterrupts();
+      n = pulses[i];
+      interrupts();
+      return true;
+    }
+  }
+  return false;
+}
+
+// I2C: writes some bytes, then reads some. Gives how many came, or -1 if no
+// device answers.
+bool wireUp = false;
+int8_t i2c(uint8_t address, const uint8_t *data, uint8_t n, uint8_t *got, uint8_t want) {
+  if (!wireUp) {
+    Wire.begin();
+#ifdef WIRE_HAS_TIMEOUT
+    Wire.setWireTimeout(25000, true);  // a stuck bus must not stop the board
+#endif
+    wireUp = true;
+  }
+  Wire.beginTransmission(address);
+  for (uint8_t i = 0; i < n; i++) Wire.write(data[i]);
+  if (Wire.endTransmission(want == 0) != 0) return -1;
+  uint8_t have = 0;
+  if (want) {
+    Wire.requestFrom(address, want);
+    while (Wire.available() && have < want) got[have++] = Wire.read();
+  }
+  return have;
+}
+
+void answerLong(uint8_t command, uint32_t v) {
+  uint8_t d[4] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24)};
+  answer(command | 0x80, d, 4);
+}
 
 void startSampling(uint8_t pin, unsigned long us);
 void stopSampling();
@@ -128,6 +189,28 @@ void obey() {
   } else if (command == 9 && n == 0) {
     stopSampling();
     answer(0x89, 0, 0);
+  } else if (command == 10 && n >= 2 && d[1] < MAX_DATA) {
+    // Address, bytes to read, bytes to write. The answer: 1 and the bytes, or
+    // 0 if there is no such device.
+    uint8_t out[MAX_DATA];
+    int8_t got = i2c(d[0], d + 2, n - 2, out + 1, d[1]);
+    out[0] = got >= 0;
+    answer(0x8A, out, got > 0 ? 1 + got : 1);
+  } else if (command == 11 && n == 3 && !sampling && d[1] < NUM_DIGITAL_PINS) {
+    // Pin to trigger first (255: none), pin to time, level to time.
+    if (pin < NUM_DIGITAL_PINS) {
+      pinMode(pin, OUTPUT);
+      digitalWrite(pin, LOW);
+      delayMicroseconds(4);
+      digitalWrite(pin, HIGH);
+      delayMicroseconds(10);
+      digitalWrite(pin, LOW);
+    }
+    pinMode(d[1], INPUT);
+    answerLong(11, pulseIn(d[1], d[2] ? HIGH : LOW, 40000UL));
+  } else if (command == 12 && n == 1 && pin < NUM_DIGITAL_PINS) {
+    uint32_t count;
+    if (countPulses(pin, count)) answerLong(12, count); else refuse();
   } else {
     refuse();
   }

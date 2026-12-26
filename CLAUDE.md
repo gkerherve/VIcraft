@@ -25,6 +25,8 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - `src/link.ts`: the two windows. The diagram's owns the program; the panel's (`index.html?panel`) shows it and sends its changes.
 - `src/`: `store` (state, undo, running), `edit` (changes to a program), `model` (geometry, colours), `Diagram`, `Panel`, `Plot`, `Toolbars`, `Inspector`.
 
+- A Sequence is a Case that runs all its frames; its registers (the same tunnels as a loop's shift registers) carry values from frame to frame.
+
 ## Rules
 - The version is the number of commits. Commit subject: `v<N>: <type>: <what>`, N = `git rev-list --count HEAD` + 1. The hooks in `.githooks` set `package.json` and check the subject (`git config core.hooksPath .githooks` once in a new clone).
 - Work on `dev`. There is no remote yet; no push or release without the owner's approval.

@@ -1,5 +1,5 @@
 // Changes to a program. Each takes a program and gives a new one.
-import { type Diagram, type Doc, type End, type Node, type Props, type Term, type Tunnel, type Wire, frames, home, isLoop, isStructure, same, size, spec, terms } from './model'
+import { type Diagram, type Doc, type End, type Node, type Props, type Term, type Tunnel, type Wire, frames, hasFrames, home, isLoop, isStructure, same, size, spec, terms } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -116,12 +116,12 @@ export function placeAt(d: Doc, x: number, y: number, not: Set<string> = new Set
     const { w, h } = size(n)
     if (x > n.x && x < n.x + w && y > n.y && y < n.y + h && (!best || path(d, home(n)).length >= path(d, home(best)).length)) best = n
   }
-  return best ? { parent: best.id, frame: best.kind === 'case' ? best.show ?? 0 : 0 } : { parent: null, frame: 0 }
+  return best ? { parent: best.id, frame: hasFrames(best) ? best.show ?? 0 : 0 } : { parent: null, frame: 0 }
 }
 export function visible(d: Doc, n: Node | Wire): boolean {
   for (let q: Diagram = home(n); q.parent; ) {
     const s = find(d, q.parent)
-    if (!s || (s.kind === 'case' && (s.show ?? 0) !== q.frame)) return false
+    if (!s || (hasFrames(s) && (s.show ?? 0) !== q.frame)) return false
     q = home(s)
   }
   return true
@@ -156,7 +156,7 @@ export function settle(doc: Doc, ids: Set<string>): Doc {
   }
   const ends = (w: Wire): Wire[] => {
     const t = tunnelOf(w.to, 'out')
-    const after = t && find(d, w.to.node)?.kind !== 'case' ? d.wires.filter((q) => q.from.node === w.to.node && q.from.port === `${t.id}:b`) : []
+    const after = t && !hasFrames(find(d, w.to.node)!) ? d.wires.filter((q) => q.from.node === w.to.node && q.from.port === `${t.id}:b`) : []
     return after.length ? after.flatMap(ends) : [w]
   }
   const redo: [Wire, Wire][] = []
@@ -262,6 +262,7 @@ export function tunnelToShift(d: Doc, id: string, t: string): Doc {
 export function addFrame(d: Doc, id: string): Doc {
   return change(d, id, (n) => {
     const list = frames(n)
+    if (n.kind === 'sequence') return { props: { ...n.props, frames: [...list, ''].map((_, k) => String(k)) }, show: list.length }
     const nums = list.flatMap((l) => l.match(/-?\d+/g) ?? []).map(Number)
     const label = !list.includes('True') ? (list.includes('False') ? 'True' : nums.length ? String(Math.max(...nums) + 1) : `"${list.length}"`) : 'Default'
     return { props: { ...n.props, frames: [...list, label] }, show: list.length }
@@ -274,7 +275,7 @@ export function removeFrame(d: Doc, id: string, f: number): Doc {
   const shift = <T extends Diagram>(q: T): T => (q.parent === id && q.frame > f ? { ...q, frame: q.frame - 1 } : q)
   return tidy({
     ...d,
-    nodes: d.nodes.filter((q) => !gone.has(q.id)).map(shift).map((q) => (q.id === id ? { ...q, props: { ...q.props, frames: frames(q).filter((_, k) => k !== f) }, show: Math.max(0, f - 1) } : q)),
+    nodes: d.nodes.filter((q) => !gone.has(q.id)).map(shift).map((q) => (q.id === id ? { ...q, props: { ...q.props, frames: frames(q).filter((_, k) => k !== f).map((l, k) => (q.kind === 'sequence' ? String(k) : l)) }, show: Math.max(0, f - 1) } : q)),
     wires: d.wires.filter((w) => !(w.parent === id && w.frame === f) && !(w.parent && gone.has(w.parent))).map(shift),
   })
 }

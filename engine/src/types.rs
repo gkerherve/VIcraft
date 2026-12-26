@@ -93,7 +93,9 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     TunnelKind::Shift => {
                         if let Some(w) = t.get(&(k, format!("{}:get", q.id))) {
                             sink(&format!("{}:init", q.id), 0, &fixed(w.clone()));
-                            sink(&format!("{}:put", q.id), 0, &fixed(w.clone()));
+                            for f in 0..n.frames().len() {
+                                sink(&format!("{}:put", q.id), f, &fixed(w.clone()));
+                            }
                         }
                     }
                 }
@@ -101,6 +103,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
             match n.kind.as_str() {
                 "while" => sink("stop", 0, &fixed(Type::Bool)),
                 "for" => sink("N", 0, &fixed(Type::I32)),
+                "sequence" => {}
                 _ => sink("?", 0, &|h| match h {
                     Type::Bool | Type::I32 | Type::Str | Type::Err => Ok(None),
                     Type::Dbl => Ok(Some(Type::I32)),
@@ -231,7 +234,7 @@ fn structure(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(S
                 }
             }
             TunnelKind::Shift => {
-                if let Some(ty) = at(format!("{}:init", q.id), 0).or_else(|| at(format!("{}:put", q.id), 0)) {
+                if let Some(ty) = at(format!("{}:init", q.id), 0).or_else(|| (0..n.frames().len()).find_map(|f| at(format!("{}:put", q.id), f))) {
                     out.push((format!("{}:get", q.id), ty.clone()));
                     out.push((format!("{}:out", q.id), ty));
                 }

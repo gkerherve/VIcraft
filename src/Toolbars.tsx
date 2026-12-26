@@ -14,7 +14,7 @@ const faces: Record<string, [string, Props, string][]> = {
   bool_control: [['Switch', { style: 'switch' }, '◐—'], ['Push Button', { style: 'button', action: 'latch' }, '▣'], ['Stop Button', { style: 'stop', action: 'latch' }, 'STOP']],
   bool_indicator: [['Round LED', { style: 'led' }, '●']],
 }
-const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', num_const: '1.2', bool_const: 'T', str_const: '"a"' }
+const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', num_const: '1.2', bool_const: 'T', str_const: '"a"' }
 
 const entry = (s: Spec): Entry => ({ kind: s.kind, title: s.title, group: s.group, symbol: s.symbol ?? symbols[s.kind] ?? '', panel: !!s.panel, colour: tint(s) })
 function tint(s: Spec) {

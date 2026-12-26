@@ -28,6 +28,15 @@ unsigned long micros() {
   using namespace std::chrono;
   return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
 }
+#define RISING 3
+#define NOT_AN_INTERRUPT -1
+int digitalPinToInterrupt(int p) { return p == 2 || p == 3 ? p - 2 : NOT_AN_INTERRUPT; }
+void (*onPulse[2])();
+void attachInterrupt(int k, void (*f)(), int) { onPulse[k] = f; f(); f(); f(); }  // three pulses come at once
+void noInterrupts() {}
+void interrupts() {}
+void delayMicroseconds(int) {}
+unsigned long pulseIn(int p, int, unsigned long) { return p == 8 ? 1166 : 0; }
 struct Servo { void attach(int) {} void write(int) {} };
 struct {
   void begin(long) {}

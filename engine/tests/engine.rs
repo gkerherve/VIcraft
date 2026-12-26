@@ -302,6 +302,42 @@ fn data_examples_give_the_right_answers() {
 
 
 #[test]
+fn a_sequence_runs_its_frames_in_order() {
+    let frame = |f: usize, mut v: Value| {
+        v["frame"] = json!(f);
+        v
+    };
+    // Frame 0 adds 1 to what comes in and passes it on; frame 1 doubles it.
+    let mut p = program(&[
+        ("a", "num_const", "", json!({"value": 4.0, "rep": "dbl"})), ("o", "num_indicator", "", none()), ("r", "num_indicator", "", none()),
+        ("s", "sequence", "", json!({"frames": ["0", "1"], "tunnels": ["x in", "y out", "c shift"]})), ("inc", "inc", "s", none()), ("add", "add", "s", none()),
+    ], &["a.value>s.x:a", "s.y:b>o.value", "s.c:out>r.value", "s|s.x:b>inc.x", "s|inc.x+1>s.c:put", "s|s.c:get>add.x", "s|s.c:get>add.y", "s|add.x+y>s.y:a"]);
+    for n in p["nodes"].as_array_mut().unwrap() {
+        if n["id"] == "add" {
+            *n = frame(1, n.clone());
+        }
+    }
+    for w in p["wires"].as_array_mut().unwrap() {
+        if w["from"]["node"] == "add" || w["to"]["node"] == "add" {
+            *w = frame(1, w.clone());
+        }
+    }
+    let s = finish(p);
+    assert_eq!((&s["failure"], &s["values"]["o"], &s["values"]["r"]), (&json!(null), &json!(10.0), &json!(5.0)));
+}
+
+#[test]
+fn sensors_on_the_simulated_board() {
+    let v = values(&[
+        ("o", "arduino_open", "", json!({"port": "Simulated"})), ("s", "arduino_i2c_scan", "", none()), ("r", "arduino_i2c_read", "", none()), ("d", "arduino_distance", "", none()),
+        ("a", "array_indicator", "", none()), ("t", "array_indicator", "", none()), ("cm", "num_indicator", "", none()),
+    ], &["o.board>s.board", "s.board>r.board", "r.board>d.board", "s.addresses>a.value", "r.data>t.value", "d.cm (NaN: none)>cm.value"]);
+    assert_eq!(v["a"], json!([72]));
+    assert!((20..24).contains(&v["t"][0].as_i64().unwrap()));
+    assert!((9.0..51.0).contains(&v["cm"].as_f64().unwrap()));
+}
+
+#[test]
 fn example_runs_on_the_simulated_board() {
     let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();
     assert_eq!(problems(p.clone()), Vec::<String>::new());
@@ -340,7 +376,7 @@ fn driver_talks_to_the_real_firmware() {
     use std::process::Command;
     let exe = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("fake_arduino");
     let src = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake_arduino.cpp");
-    assert!(Command::new("c++").args(["-std=c++17", "-Wall", "-o"]).arg(&exe).arg(src).status().unwrap().success());
+    assert!(Command::new("c++").args(["-std=c++17", "-Wall", "-I", concat!(env!("CARGO_MANIFEST_DIR"), "/tests/mock"), "-o"]).arg(&exe).arg(src).status().unwrap().success());
     let (mut ours, theirs) = UnixStream::pair().unwrap();
     let mut child = Command::new(&exe).stdin(OwnedFd::from(theirs.try_clone().unwrap())).stdout(OwnedFd::from(theirs)).spawn().unwrap();
     ours.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
@@ -366,6 +402,15 @@ fn driver_talks_to_the_real_firmware() {
     let count = |v: &f64| (v * 1023.0 / 5.0).round() as i64;
     assert!(x.iter().chain(&y).map(count).collect::<Vec<_>>().windows(2).all(|w| w[1] == w[0] + 1), "a sample is missing");
     a.stream_stop().unwrap();
+    // I²C: a device at 72 whose register n holds 3n.
+    assert_eq!(a.i2c(72, &[4], 3).unwrap(), Some(vec![12, 15, 18]));
+    assert_eq!(a.i2c(72, &[4, 200, 201], 0).unwrap(), Some(vec![]));
+    assert_eq!(a.i2c(72, &[4], 3).unwrap(), Some(vec![200, 201, 18]));
+    assert_eq!(a.i2c(73, &[], 0).unwrap(), None);
+    assert_eq!(a.pulse(Some(7), 8, true).unwrap(), 1166.0);
+    assert_eq!(a.pulse(None, 9, true).unwrap(), 0.0);
+    assert_eq!((a.count(3).unwrap(), a.count(3).unwrap()), (3, 3));
+    assert!(a.count(5).unwrap_err().contains("pin 5"));
     assert!((a.analog_read(3).unwrap() - 300.0 * 5.0 / 1023.0).abs() < 1e-9);
     child.kill().unwrap();
     child.wait().unwrap();

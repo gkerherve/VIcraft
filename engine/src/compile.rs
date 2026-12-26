@@ -47,6 +47,7 @@ pub enum Op {
 pub enum Dev {
     SerialOpen(u32), SerialWrite, SerialRead, SerialReadLine, SerialWaiting, SerialFlush, Close,
     BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
+    Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite,
     FileWrite, FileRead, FileRow, FileTable,
 }
 
@@ -130,6 +131,11 @@ pub struct Case {
     pub pick: u32,
     pub frames: Vec<Frame>,
     pub default: usize,
+    /// A sequence: every frame runs, one after the other.
+    pub all: bool,
+    /// Its registers, which carry values from frame to frame in the slots
+    /// they come out at: that slot, and what it starts with.
+    pub carry: Vec<(u32, Option<u32>, Value)>,
 }
 
 #[derive(Debug, Default)]
@@ -195,7 +201,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
         if n.tunnels.iter().any(|t| !seen.insert(&t.id)) {
             bad.push(at(n, "Two tunnels have the same id."));
         }
-        if n.kind == "case" && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift || t.index) {
+        if n.kind == "case" && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift) || !n.is_loop() && n.tunnels.iter().any(|t| t.index) {
             bad.push(at(n, "Only loops have shift registers and indexing tunnels."));
         }
     }
@@ -203,7 +209,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
     let diagram = |parent: &Option<String>, frame: usize| -> Option<Diagram> {
         let Some(q) = parent else { return Some((TOP, 0)) };
         let &q = index.get(q.as_str())?;
-        (nodes[q].is_structure() && frame < nodes[q].frames().len()).then_some((q, if nodes[q].kind == "case" { frame } else { 0 }))
+        (nodes[q].is_structure() && frame < nodes[q].frames().len()).then_some((q, if nodes[q].has_frames() { frame } else { 0 }))
     };
     let mut home = vec![(TOP, 0); nodes.len()];
     for (k, n) in nodes.iter().enumerate() {
@@ -263,6 +269,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
         g: &g, home: &home, types: &types, bad, report,
         done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), ..Default::default() },
         number: HashMap::new(),
+        outside: HashMap::new(),
     };
     c.block((TOP, 0));
     Some(c.done)
@@ -343,6 +350,8 @@ struct Builder<'a> {
     done: Compiled,
     /// The loop or case of each structure node.
     number: HashMap<usize, usize>,
+    /// Sequences: the slots of their outer ports.
+    outside: HashMap<Source, u32>,
 }
 
 impl Builder<'_> {
@@ -504,6 +513,12 @@ impl Builder<'_> {
             "arduino_stream_start" => Op::Dev(Dev::StreamStart),
             "arduino_stream_read" => Op::Dev(Dev::StreamRead),
             "arduino_stream_stop" => Op::Dev(Dev::StreamStop),
+            "arduino_pulse" => Op::Dev(Dev::Pulse),
+            "arduino_distance" => Op::Dev(Dev::Distance),
+            "arduino_count" => Op::Dev(Dev::Count),
+            "arduino_i2c_scan" => Op::Dev(Dev::I2cScan),
+            "arduino_i2c_read" => Op::Dev(Dev::I2cRead),
+            "arduino_i2c_write" => Op::Dev(Dev::I2cWrite),
             "file_write" => Op::Dev(Dev::FileWrite),
             "file_read" => Op::Dev(Dev::FileRead),
             "file_row" => Op::Dev(Dev::FileRow),
@@ -553,15 +568,37 @@ impl Builder<'_> {
             Op::Loop(at as u32)
         } else {
             let labels = n.frames();
-            let pick = self.g.type_at(&self.types.source, k, "?").cloned();
-            let (frames, default) = self.frames(n, &labels, pick.as_ref());
-            let mut c = Case { pick: from.get("?").copied().unwrap_or(0), frames, default };
-            for t in &n.tunnels {
+            let all = n.kind == "sequence";
+            let (frames, default) = if all {
+                (labels.iter().map(|_| Frame { body: 0, when: vec![], enter: vec![], leave: vec![] }).collect(), 0)
+            } else {
+                let pick = self.g.type_at(&self.types.source, k, "?").cloned();
+                self.frames(n, &labels, pick.as_ref())
+            };
+            let mut c = Case { pick: from.get("?").copied().unwrap_or(0), frames, default, all, carry: vec![] };
+            for t in n.tunnels.iter().filter(|_| all) {
+                let port = |p: &str| format!("{}:{p}", t.id);
+                let writers = |p: &str| (0..labels.len()).filter(|&f| self.g.feed.contains_key(&(k, port(p), f))).count();
+                match t.kind {
+                    TunnelKind::Shift => c.carry.push((b.of[&(k, port("out"))], from.get(&port("init")).copied(), self.blank(k, &port("get")))),
+                    TunnelKind::Out if writers("a") != 1 => self.bad.push(at(n, "Exactly one frame must give each output tunnel its value.")),
+                    _ => {}
+                }
+            }
+            for t in n.tunnels.iter().filter(|_| !all) {
                 for f in &mut c.frames {
                     match t.kind {
                         TunnelKind::In => f.enter.push((from.get(&format!("{}:a", t.id)).copied().unwrap_or(0), 0)),
                         _ => f.leave.push((0, b.of[&(k, format!("{}:b", t.id))])),
                     }
+                }
+            }
+            if all {
+                for port in &ins {
+                    self.outside.insert((k, port.clone()), from.get(port).copied().unwrap_or(0));
+                }
+                for port in &outs {
+                    self.outside.insert((k, port.clone()), b.of[&(k, port.clone())]);
                 }
             }
             let at = self.done.cases.len();
@@ -669,6 +706,21 @@ impl Builder<'_> {
             return;
         }
         let c = self.number[&k];
+        if n.kind == "sequence" {
+            for t in &n.tunnels {
+                let port = |p: &str| format!("{}:{p}", t.id);
+                let (get, put) = if t.kind == TunnelKind::Shift { ("get", "put") } else { ("b", "a") };
+                if t.kind != TunnelKind::Out {
+                    let to = inside(b, port(get));
+                    self.done.cases[c].frames[frame].enter.push((self.outside[&(k, port(if get == "get" { "out" } else { "a" }))], to));
+                }
+                if t.kind != TunnelKind::In && let Some(s) = self.wired(b, k, &port(put), frame) {
+                    let to = self.outside[&(k, port(if put == "put" { "out" } else { "b" }))];
+                    self.done.cases[c].frames[frame].leave.push((s, to));
+                }
+            }
+            return;
+        }
         let (mut e, mut l) = (0, 0);
         for t in &n.tunnels {
             if t.kind == TunnelKind::In {

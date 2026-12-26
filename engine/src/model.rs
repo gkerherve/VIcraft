@@ -66,10 +66,13 @@ impl Node {
         self.kind == "while" || self.kind == "for"
     }
     pub fn is_structure(&self) -> bool {
-        self.is_loop() || self.kind == "case"
+        self.is_loop() || self.has_frames()
+    }
+    pub fn has_frames(&self) -> bool {
+        self.kind == "case" || self.kind == "sequence"
     }
     pub fn frames(&self) -> Vec<String> {
-        if self.kind != "case" {
+        if !self.has_frames() {
             return vec![String::new()];
         }
         let list = self.props.get("frames").and_then(|v| v.as_array());

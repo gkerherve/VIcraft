@@ -1,6 +1,6 @@
 import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as E from './edit'
-import { type Diagram as At, type Node, type Term, type Wire, frames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
+import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
 import { put } from './Toolbars'
 import { type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
 
@@ -198,7 +198,8 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   const menu = (e: React.MouseEvent) => {
     const y = toWorld(e.clientX, e.clientY).y - n.y
     openMenu(e, [
-      ...(isLoop(n) ? [{ text: 'Add shift register', do: () => edit((d) => E.addShift(d, n.id, y)) }] : [
+      ...(n.kind !== 'case' ? [{ text: isLoop(n) ? 'Add shift register' : 'Add register (carries a value to the next frames)', do: () => edit((d) => E.addShift(d, n.id, y)) }] : []),
+      ...(isLoop(n) ? [] : [
         { text: 'Add frame', do: () => edit((d) => E.addFrame(d, n.id)) },
         { text: 'Delete this frame', off: frames(n).length < 2, do: () => edit((d) => E.removeFrame(d, n.id, n.show ?? 0)) },
       ]),
@@ -220,11 +221,11 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
       {n.kind === 'for' && <div className="loop-n" style={{ left: n.x + 10, top: n.y + 9 }}>N</div>}
       {n.kind === 'while' && <div className="loop-stop" style={{ left: n.x + w - 32, top: n.y + h - 31 }} title="Stop if true"><span /></div>}
       {n.kind === 'case' && <div className="selector" style={{ left: n.x - 8, top: n.y + h / 2 - 8 }}>?</div>}
-      {n.kind === 'case' && (
+      {hasFrames(n) && (
         <div className="frame-bar" style={{ left: n.x + w / 2, top: n.y - 13 }} onPointerDown={(e) => e.stopPropagation()}>
           <button onClick={() => show(f - 1)}>‹</button>
-          <input value={list[f] ?? ''} size={Math.max(6, (list[f] ?? '').length)} onKeyDown={(e) => e.stopPropagation()} title="The values this frame is for: 1, 2, 5..9, Default"
-            onChange={(e) => { const v = e.target.value; edit((d) => E.setProps(d, n.id, { frames: list.map((q, k) => (k === f ? v : q)) }), `frame${n.id}${f}`) }} />
+          {n.kind === 'sequence' ? <span>{f} of 0..{list.length - 1}</span> : <input value={list[f] ?? ''} size={Math.max(6, (list[f] ?? '').length)} onKeyDown={(e) => e.stopPropagation()} title="The values this frame is for: 1, 2, 5..9, Default"
+            onChange={(e) => { const v = e.target.value; edit((d) => E.setProps(d, n.id, { frames: list.map((q, k) => (k === f ? v : q)) }), `frame${n.id}${f}`) }} />}
           <button onClick={() => show(f + 1)}>›</button>
         </div>
       )}
@@ -266,7 +267,7 @@ function Layer({ at, nodes, wires, grab }: { at: At; nodes: Node[]; wires: Wire[
     <>
       {own.filter(isStructure).map((n) => (
         <Structure key={n.id} n={n} grab={grab}>
-          <Layer at={{ parent: n.id, frame: n.kind === 'case' ? n.show ?? 0 : 0 }} nodes={nodes} wires={wires} grab={grab} />
+          <Layer at={{ parent: n.id, frame: hasFrames(n) ? n.show ?? 0 : 0 }} nodes={nodes} wires={wires} grab={grab} />
         </Structure>
       ))}
       <svg className="wires">

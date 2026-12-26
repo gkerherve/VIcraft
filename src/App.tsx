@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { DiagramView, brief, copySelected, deleteSelected } from './Diagram'
 import * as E from './edit'
 import { inApp, onMenu, role, send, title, windows } from './link'
-import { spec } from './model'
+import { hasFrames, spec } from './model'
 import { PanelView } from './Panel'
 import { LeftBar, RightBar } from './Toolbars'
 import { abort, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
@@ -57,7 +57,7 @@ function reveal(id: string | null) {
   let q: { parent: string | null; frame: number } | undefined = d.nodes.find((n) => n.id === id) ?? d.wires.find((w) => w.id === id)
   while (q?.parent) {
     const { parent, frame } = q
-    quietly((x) => E.change(x, parent, (n) => (n.kind === 'case' ? { show: frame } : {})))
+    quietly((x) => E.change(x, parent, (n) => (hasFrames(n) ? { show: frame } : {})))
     q = d.nodes.find((n) => n.id === parent)
   }
 }

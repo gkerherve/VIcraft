@@ -1,0 +1,401 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Arduino: ultrasonic distance meter",
+ "nodes": [
+  {
+   "id": "o",
+   "kind": "arduino_open",
+   "x": 30,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "l",
+   "kind": "while",
+   "x": 150,
+   "y": 40,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 600,
+   "h": 380,
+   "tunnels": [
+    {
+     "id": "b",
+     "kind": "in",
+     "y": 60,
+     "index": false
+    },
+    {
+     "id": "e",
+     "kind": "in",
+     "y": 110,
+     "index": false
+    },
+    {
+     "id": "bo",
+     "kind": "out",
+     "y": 60,
+     "index": false
+    },
+    {
+     "id": "eo",
+     "kind": "out",
+     "y": 110,
+     "index": false
+    }
+   ]
+  },
+  {
+   "id": "d",
+   "kind": "arduino_distance",
+   "x": 230,
+   "y": 90,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "trigger pin": 7,
+    "echo pin": 8
+   }
+  },
+  {
+   "id": "g",
+   "kind": "num_indicator",
+   "x": 630,
+   "y": 170,
+   "parent": "l",
+   "frame": 0,
+   "label": "Distance (cm)",
+   "props": {
+    "style": "gauge",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 60
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 170,
+    "h": 180
+   }
+  },
+  {
+   "id": "ch",
+   "kind": "chart",
+   "x": 630,
+   "y": 230,
+   "parent": "l",
+   "frame": 0,
+   "label": "History",
+   "props": {
+    "history": 300,
+    "auto": false,
+    "min": 0,
+    "max": 60,
+    "ylabel": "cm"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 210,
+    "y": 20,
+    "w": 480,
+    "h": 280
+   }
+  },
+  {
+   "id": "near",
+   "kind": "num_control",
+   "x": 230,
+   "y": 290,
+   "parent": "l",
+   "frame": 0,
+   "label": "Alarm below (cm)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 20,
+    "min": 0,
+    "max": 60
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 220,
+    "w": 170,
+    "h": 80
+   }
+  },
+  {
+   "id": "lt",
+   "kind": "lt",
+   "x": 420,
+   "y": 270,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "al",
+   "kind": "bool_indicator",
+   "x": 630,
+   "y": 290,
+   "parent": "l",
+   "frame": 0,
+   "label": "Too close",
+   "props": {
+    "style": "led"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 310,
+    "w": 110,
+    "h": 90
+   }
+  },
+  {
+   "id": "t",
+   "kind": "wait",
+   "x": 330,
+   "y": 360,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 60
+   }
+  },
+  {
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 580,
+   "y": 360,
+   "parent": "l",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "panel": {
+    "x": 210,
+    "y": 320,
+    "w": 130,
+    "h": 80
+   }
+  },
+  {
+   "id": "cl",
+   "kind": "arduino_close",
+   "x": 810,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "board"
+   },
+   "to": {
+    "node": "l",
+    "port": "b:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "error out"
+   },
+   "to": {
+    "node": "l",
+    "port": "e:a"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "bo:b"
+   },
+   "to": {
+    "node": "cl",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "eo:b"
+   },
+   "to": {
+    "node": "cl",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "b:b"
+   },
+   "to": {
+    "node": "d",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "e:b"
+   },
+   "to": {
+    "node": "d",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "board"
+   },
+   "to": {
+    "node": "l",
+    "port": "bo:a"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "error out"
+   },
+   "to": {
+    "node": "l",
+    "port": "eo:a"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "cm (NaN: none)"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "cm (NaN: none)"
+   },
+   "to": {
+    "node": "ch",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "cm (NaN: none)"
+   },
+   "to": {
+    "node": "lt",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "near",
+    "port": "value"
+   },
+   "to": {
+    "node": "lt",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "lt",
+    "port": "result"
+   },
+   "to": {
+    "node": "al",
+    "port": "value"
+   }
+  }
+ ]
+}
