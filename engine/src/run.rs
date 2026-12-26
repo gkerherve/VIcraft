@@ -512,7 +512,7 @@ impl Run {
         let out = match st.op {
             Op::Fun(f) => {
                 // Single numbers, by far the most common, take a short way.
-                if let (2, [Value::Num(a), Value::Num(b)]) = (st.ins.len(), [v(0), v(st.ins.len() - 1)]) {
+                if let (2, Some(Value::Num(a)), Some(Value::Num(b))) = (st.ins.len(), st.ins.first().map(|&k| &s[k as usize]), st.ins.last().map(|&k| &s[k as usize])) {
                     let (a, b) = (*a, *b);
                     let quick = match f {
                         Fun::Add => Value::Num(a + b),

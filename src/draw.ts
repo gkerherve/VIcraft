@@ -224,7 +224,7 @@ function axes(c: Ctx, top: number, sx: Scale, sy: Scale, sr?: Scale | null, o: {
     o.xs.forEach((s, k) => { if (k % each === 0) g.fillText(s, X(k), T + ph + 5) })
   } else {
     const at = marks(sx, Math.max(2, pw / (size * 7))), room = at.length > 1 ? Math.abs(X(at[1]) - X(at[0])) : pw, skip = Math.max(1, Math.ceil((Math.max(...at.map((v) => g.measureText(lx(v)).width)) + 8) / room))
-    at.forEach((v, k) => { const x = Math.round(X(v)) + 0.5; if (p.xgrid !== false) { g.moveTo(x, T); g.lineTo(x, T + ph) } if (sx.log || k % skip === 0) g.fillText(lx(v), x, T + ph + 5) })
+    at.forEach((v, k) => { const x = Math.round(X(v)) + 0.5; if (p.xgrid !== false) { g.moveTo(x, T); g.lineTo(x, T + ph) } const s = lx(v); if (sx.log || k % skip === 0) g.fillText(s, Math.min(x, W - g.measureText(s).width / 2 - 2), T + ph + 5) })
   }
   if (p.xgrid === false) { g.moveTo(L, T + ph + 0.5); g.lineTo(L + pw, T + ph + 0.5) }
   if (p.ygrid === false) { g.moveTo(L + 0.5, T); g.lineTo(L + 0.5, T + ph) }
@@ -651,7 +651,7 @@ function groups(c: Ctx, v: Groups | undefined): Seen {
     const per = Math.max(1, all.length), top = legend(c, series) + 4
     if (view === 'columns') {
       const s = axes(c, top, { lo: -0.5, hi: count - 0.5 }, { lo: a, hi: b }, null, { xs: Array.from({ length: count }, (_, k) => cat(k)) }), wide = (s.pw / count) * 0.8, z = s.Y(Math.max(a, Math.min(b, 0)))
-      all.forEach((q, k) => q.data.forEach((x, j) => { if (!ok(x)) return; const y = s.Y(Math.max(a, Math.min(b, x))), left = s.X(j) - wide / 2 + (k * wide) / per, w = Math.max(1, wide / per - 1.5); g.fillStyle = colour(k); g.beginPath(); g.roundRect(left, Math.min(y, z), w, Math.abs(z - y), y <= z ? [3, 3, 0, 0] : [0, 0, 3, 3]); g.fill(); if (p.numbers && w > size * 1.6) { g.fillStyle = t.strong; g.textAlign = 'center'; g.textBaseline = y <= z ? 'bottom' : 'top'; g.fillText(say(x), left + w / 2, y + (y <= z ? -2 : 2)) } }))
+      all.forEach((q, k) => q.data.forEach((x, j) => { if (!ok(x)) return; const y = s.Y(Math.max(a, Math.min(b, x))), left = s.X(j) - wide / 2 + (k * wide) / per, w = Math.max(1, wide / per - 1.5); g.fillStyle = colour(k); g.beginPath(); g.roundRect(left, Math.min(y, z), w, Math.abs(z - y), y <= z ? [3, 3, 0, 0] : [0, 0, 3, 3]); g.fill(); if (p.numbers && w > size * 1.6) { const up = y <= z, inside = up ? y - size - 3 < s.T : y + size + 3 > s.T + s.ph; g.fillStyle = inside ? '#fff' : t.strong; g.textAlign = 'center'; g.textBaseline = up !== inside ? 'bottom' : 'top'; g.fillText(say(x), left + w / 2, y + (up !== inside ? -2 : 3)) } }))
       return { ...area, L: s.L, T: s.T, pw: s.pw, ph: s.ph }
     }
     const names = Array.from({ length: count }, (_, k) => cat(k)), L = Math.max(...names.map((s) => g.measureText(s).width)) + 14, B = size + 12, pw = Math.max(10, W - L - 14), ph = Math.max(10, H - top - B)

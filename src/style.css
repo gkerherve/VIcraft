@@ -95,7 +95,7 @@ header .name { font-weight: 500; } header .name b { font-weight: 700; }
 .bar.tank .level { border-radius: 0; background: var(--tone, light-dark(#2f8fd8, #61a1d1)); }
 .bar.thermometer .level { background: var(--tone, light-dark(#d23b3b, #cc6666)); }
 .bar.thermometer .rail::after { content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--tone, light-dark(#d23b3b, #cc6666)); left: -5px; bottom: -8px; }
-.led { width: 32px; height: 32px; border-radius: 50%; background: #2b4b36; border: 3px solid #a9b4c0; }
+.led { width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--tone, #35e06b) 22%, #252b30); border: 3px solid #a9b4c0; }
 .led.on { background: var(--tone, #35e06b); box-shadow: 0 0 12px var(--tone, #35e06bb0); }
 .switch { width: 56px; height: 26px; border-radius: 14px; border: 1px solid light-dark(#97a3b0, #59636d); background: light-dark(#bcc6d1, #464e56); position: relative; }
 .switch i { position: absolute; top: 2px; left: 2px; width: 28px; height: 20px; border-radius: 11px; background: light-dark(#fff, #1d1f23); box-shadow: 0 1px 2px #0004; transition: left .1s; }

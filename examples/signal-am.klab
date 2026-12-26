@@ -1,0 +1,505 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Signals: AM radio",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 1035.4,
+   "h": 341,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Carrier (Hz)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 200,
+    "min": 50,
+    "max": 400
+   },
+   "inputs": {},
+   "id": "fc",
+   "kind": "num_control",
+   "x": 90,
+   "y": 230,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Tone (Hz)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 10,
+    "min": 1,
+    "max": 40
+   },
+   "inputs": {},
+   "id": "fm",
+   "kind": "num_control",
+   "x": 90,
+   "y": 97,
+   "panel": {
+    "x": 240,
+    "y": 20,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Depth",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0.8,
+    "min": 0,
+    "max": 1
+   },
+   "inputs": {},
+   "id": "d",
+   "kind": "num_control",
+   "x": 209,
+   "y": 172,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 1000,
+    "amplitude": 1,
+    "rate Hz": 1000
+   },
+   "id": "n5",
+   "kind": "sig_sine",
+   "x": 213,
+   "y": 85
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "mul",
+   "x": 328,
+   "y": 101
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "add",
+   "x": 416,
+   "y": 109
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "num_const",
+   "x": 329,
+   "y": 203
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 1000,
+    "amplitude": 1,
+    "rate Hz": 1000
+   },
+   "id": "n9",
+   "kind": "sig_sine",
+   "x": 213,
+   "y": 218
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "mul",
+   "x": 495,
+   "y": 117
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "array_build",
+   "x": 574,
+   "y": 80
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "On the air",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Radio wave, Tone",
+    "xlabel": "ms"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 675,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 116,
+    "w": 700,
+    "h": 250
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 1000
+   },
+   "id": "n13",
+   "kind": "sig_fft",
+   "x": 574,
+   "y": 140
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "bundle",
+   "x": 684,
+   "y": 140
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Spectrum: the carrier and its two sides",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "Hz"
+   },
+   "inputs": {},
+   "id": "sp",
+   "kind": "xy_graph",
+   "x": 776,
+   "y": 147,
+   "panel": {
+    "x": 20,
+    "y": 376,
+    "w": 700,
+    "h": 230
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 60
+   },
+   "id": "n16",
+   "kind": "wait",
+   "x": 90,
+   "y": 305
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 917.4000000000001,
+   "y": 305,
+   "panel": {
+    "x": 670,
+    "y": 25,
+    "w": 130,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "fm",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "frequency Hz"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "signal"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "fc",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "frequency Hz"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "signal"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   },
+   "bend": [
+    461
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 1"
+   },
+   "bend": [
+    490,
+    108,
+    566
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n13",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "frequency"
+   },
+   "to": {
+    "node": "n14",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "amplitude"
+   },
+   "to": {
+    "node": "n14",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "sp",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

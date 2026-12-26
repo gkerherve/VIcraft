@@ -18,7 +18,7 @@
    "id": "n",
    "kind": "num_control",
    "x": 40,
-   "y": 57,
+   "y": 60,
    "panel": {
     "x": 20,
     "y": 20,
@@ -35,20 +35,20 @@
    "id": "loop2",
    "kind": "for",
    "x": 141,
-   "y": 50,
+   "y": 53,
    "w": 316,
-   "h": 344,
+   "h": 249,
    "tunnels": [
     {
      "id": "t0",
      "kind": "out",
-     "y": 292,
+     "y": 197,
      "index": false
     },
     {
      "id": "t1",
      "kind": "out",
-     "y": 308,
+     "y": 213,
      "index": true
     },
     {
@@ -61,7 +61,7 @@
     {
      "id": "t3",
      "kind": "out",
-     "y": 276,
+     "y": 181,
      "index": false,
      "join": true
     },
@@ -83,7 +83,7 @@
    "id": "n3",
    "kind": "quotient",
    "x": 279,
-   "y": 84
+   "y": 87
   },
   {
    "parent": "loop2",
@@ -97,7 +97,7 @@
    "id": "n4",
    "kind": "num_const",
    "x": 192,
-   "y": 108
+   "y": 111
   },
   {
    "parent": "loop2",
@@ -108,7 +108,7 @@
    "id": "n5",
    "kind": "eq",
    "x": 371,
-   "y": 80
+   "y": 83
   },
   {
    "parent": "loop2",
@@ -122,7 +122,7 @@
    "id": "n6",
    "kind": "num_const",
    "x": 282,
-   "y": 144
+   "y": 147
   },
   {
    "parent": "loop2",
@@ -133,7 +133,7 @@
    "id": "n7",
    "kind": "square",
    "x": 191,
-   "y": 324
+   "y": 232
   },
   {
    "parent": "loop2",
@@ -146,7 +146,7 @@
    "id": "n8",
    "kind": "array_build",
    "x": 279,
-   "y": 306
+   "y": 214
   },
   {
    "parent": null,
@@ -163,7 +163,7 @@
    "id": "last",
    "kind": "num_indicator",
    "x": 536,
-   "y": 329,
+   "y": 246,
    "panel": {
     "x": 20,
     "y": 110,
@@ -186,7 +186,7 @@
    "id": "final",
    "kind": "num_indicator",
    "x": 536,
-   "y": 131,
+   "y": 120,
    "panel": {
     "x": 20,
     "y": 190,
@@ -203,7 +203,7 @@
    "id": "each",
    "kind": "array_indicator",
    "x": 536,
-   "y": 392,
+   "y": 309,
    "panel": {
     "x": 270,
     "y": 20,
@@ -220,7 +220,7 @@
    "id": "some",
    "kind": "array_indicator",
    "x": 536,
-   "y": 68,
+   "y": 57,
    "panel": {
     "x": 500,
     "y": 20,
@@ -237,7 +237,7 @@
    "id": "joined",
    "kind": "array_indicator",
    "x": 536,
-   "y": 266,
+   "y": 183,
    "panel": {
     "x": 730,
     "y": 20,
@@ -372,8 +372,8 @@
     "port": "t0:a"
    },
    "bend": [
-    253,
-    354,
+    265,
+    262,
     444
    ],
    "auto": true
@@ -391,7 +391,7 @@
     "port": "t1:a"
    },
    "bend": [
-    275
+    265
    ],
    "auto": true
   },
@@ -408,8 +408,8 @@
     "port": "t2:a"
    },
    "bend": [
-    253,
-    354,
+    265,
+    262,
     444
    ],
    "auto": true
@@ -453,8 +453,8 @@
     "port": "t4:a"
    },
    "bend": [
-    253,
-    354,
+    265,
+    262,
     444
    ],
    "auto": true
@@ -509,7 +509,11 @@
    "to": {
     "node": "each",
     "port": "value"
-   }
+   },
+   "bend": [
+    468
+   ],
+   "auto": true
   },
   {
    "id": "w19",

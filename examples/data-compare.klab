@@ -15,7 +15,7 @@
    "id": "file",
    "kind": "str_control",
    "x": 40,
-   "y": 457,
+   "y": 343,
    "panel": {
     "x": 20,
     "y": 20,
@@ -32,7 +32,7 @@
    "id": "n2",
    "kind": "file_table",
    "x": 141,
-   "y": 465
+   "y": 351
   },
   {
    "parent": null,
@@ -43,7 +43,7 @@
    "id": "n3",
    "kind": "table_transpose",
    "x": 224,
-   "y": 450
+   "y": 336
   },
   {
    "parent": null,
@@ -54,7 +54,7 @@
    "id": "loop4",
    "kind": "for",
    "x": 307,
-   "y": 328,
+   "y": 214,
    "w": 140,
    "h": 106,
    "tunnels": [
@@ -87,7 +87,7 @@
    "id": "n5",
    "kind": "sig_stats",
    "x": 357,
-   "y": 358
+   "y": 244
   },
   {
    "parent": null,
@@ -105,7 +105,7 @@
    "id": "g0",
    "kind": "stat_graph",
    "x": 348,
-   "y": 471,
+   "y": 357,
    "panel": {
     "x": 20,
     "y": 90,
@@ -129,7 +129,7 @@
    "id": "g1",
    "kind": "stat_graph",
    "x": 348,
-   "y": 534,
+   "y": 420,
    "panel": {
     "x": 420,
     "y": 90,
@@ -154,7 +154,7 @@
    "id": "m",
    "kind": "stat_graph",
    "x": 499,
-   "y": 358,
+   "y": 244,
    "panel": {
     "x": 20,
     "y": 370,
@@ -179,7 +179,7 @@
    "id": "s",
    "kind": "stat_graph",
    "x": 499,
-   "y": 421,
+   "y": 307,
    "panel": {
     "x": 420,
     "y": 370,
@@ -196,7 +196,7 @@
    "id": "n10",
    "kind": "array_maxmin",
    "x": 508,
-   "y": 281
+   "y": 167
   },
   {
    "parent": null,

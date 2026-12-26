@@ -229,4 +229,4 @@ with p.loop("while") as l:
     for k, ((s, t, w, h, src), at) in enumerate(rows([("lcd", "LCD", 200, 84, 0), ("badge", "Badge", 120, 58, 1), ("bubble", "Bubble", 220, 100, 2), ("paper", "Paper", 220, 150, 3), ("banner", "Banner", 280, 66, 0), ("terminal", "Terminal", 280, 120, 3), ("headline", "Headline", 240, 70, 0)], y=530)): p.words(a[src], f"s{k}", t, at, s)
     p.stop(l, (850, 20, 110, 64))
 p.save()
-subprocess.run(["node", os.path.join(HERE, "neat.mjs"), *made], cwd=os.path.join(HERE, ".."), check=True)
+def neat(): subprocess.run(["node", os.path.join(HERE, "neat.mjs"), *made], cwd=os.path.join(HERE, ".."), check=True)

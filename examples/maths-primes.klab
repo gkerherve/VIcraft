@@ -1,0 +1,694 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Maths: prime numbers",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Up to",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 200,
+    "min": 2,
+    "max": 5000
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_control",
+   "x": 40,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "for",
+   "x": 141,
+   "y": 50,
+   "w": 989,
+   "h": 223,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "out",
+     "y": 90,
+     "index": true,
+     "when": true
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n3",
+   "kind": "sqrt",
+   "x": 191,
+   "y": 80
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "floor",
+   "x": 279,
+   "y": 80
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "sub",
+   "x": 376,
+   "y": 88
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "num_const",
+   "x": 280,
+   "y": 134
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop7",
+   "kind": "for",
+   "x": 455,
+   "y": 85,
+   "w": 384,
+   "h": 152,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 39,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 47,
+     "index": true
+    }
+   ]
+  },
+  {
+   "parent": "loop7",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "add",
+   "x": 582,
+   "y": 137
+  },
+  {
+   "parent": "loop7",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 2,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 505,
+   "y": 152
+  },
+  {
+   "parent": "loop7",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "quotient",
+   "x": 661,
+   "y": 119
+  },
+  {
+   "parent": "loop7",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "eq",
+   "x": 753,
+   "y": 115
+  },
+  {
+   "parent": "loop7",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "num_const",
+   "x": 664,
+   "y": 179
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "any",
+   "x": 882,
+   "y": 112
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "not",
+   "x": 965,
+   "y": 115
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n15",
+   "kind": "ge",
+   "x": 279,
+   "y": 176
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 2,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "num_const",
+   "x": 192,
+   "y": 191
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "and",
+   "x": 1044,
+   "y": 123
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n18",
+   "kind": "array_size",
+   "x": 1182,
+   "y": 52
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "How many",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "count",
+   "kind": "num_indicator",
+   "x": 1289,
+   "y": 59,
+   "panel": {
+    "x": 210,
+    "y": 20,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "The primes",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "list",
+   "kind": "array_indicator",
+   "x": 1173,
+   "y": 129,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 170,
+    "h": 340
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "How they grow",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "Which one",
+    "ylabel": "Prime",
+    "look": "stairs"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 1173,
+   "y": 192,
+   "panel": {
+    "x": 210,
+    "y": 104,
+    "w": 480,
+    "h": 340
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n3",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "√x"
+   },
+   "to": {
+    "node": "n4",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "floor"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "loop7",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "loop7",
+    "port": "t0:a"
+   },
+   "bend": [
+    443
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "loop7",
+    "port": "i"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   },
+   "bend": [
+    493
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "loop7",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "remainder"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop7",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "result"
+   },
+   "to": {
+    "node": "loop7",
+    "port": "t1:a"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop7",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n13",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "any"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n15",
+    "port": "x"
+   },
+   "bend": [
+    269
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "not x"
+   },
+   "to": {
+    "node": "n17",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "result"
+   },
+   "to": {
+    "node": "n17",
+    "port": "y"
+   },
+   "bend": [
+    323,
+    246,
+    1036
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:a"
+   },
+   "bend": [
+    1115
+   ],
+   "auto": true
+  },
+  {
+   "id": "w22",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "result"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:when"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n18",
+    "port": "array"
+   },
+   "bend": [
+    1154
+   ],
+   "auto": true
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "size"
+   },
+   "to": {
+    "node": "count",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "list",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  }
+ ]
+}

@@ -1,0 +1,1013 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Simulation: throw a ball",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 1475.5,
+   "h": 501,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Speed (m/s)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 25,
+    "min": 1,
+    "max": 40
+   },
+   "inputs": {},
+   "id": "v",
+   "kind": "num_control",
+   "x": 451,
+   "y": 171,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 130,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Angle (°)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 45,
+    "min": 0,
+    "max": 90
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "num_control",
+   "x": 132,
+   "y": 219,
+   "panel": {
+    "x": 20,
+    "y": 180,
+    "w": 130,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "mul",
+   "x": 284,
+   "y": 223
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 3.141592653589793,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 90,
+   "y": 265
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "div",
+   "x": 372,
+   "y": 231
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 180,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "num_const",
+   "x": 284,
+   "y": 290
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "cos",
+   "x": 460,
+   "y": 217
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "mul",
+   "x": 572,
+   "y": 148
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "sin",
+   "x": 460,
+   "y": 277
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "mul",
+   "x": 572,
+   "y": 202
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "mul",
+   "x": 677,
+   "y": 229
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 2,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "num_const",
+   "x": 573,
+   "y": 286
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "div",
+   "x": 791,
+   "y": 237
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 9.81,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "num_const",
+   "x": 673,
+   "y": 325
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 100,
+    "start": 0
+   },
+   "id": "n16",
+   "kind": "sig_ramp",
+   "x": 888,
+   "y": 218
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "mul",
+   "x": 1047,
+   "y": 133
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n18",
+   "kind": "mul",
+   "x": 1047,
+   "y": 187
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "mul",
+   "x": 1047,
+   "y": 241
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n20",
+   "kind": "mul",
+   "x": 1167,
+   "y": 249
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 4.905,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n21",
+   "kind": "num_const",
+   "x": 1039,
+   "y": 406
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n22",
+   "kind": "sub",
+   "x": 1246,
+   "y": 195
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n23",
+   "kind": "bundle",
+   "x": 1325,
+   "y": 145
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Path",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 90,
+    "xauto": false,
+    "xmin": 0,
+    "xmax": 170,
+    "xlabel": "m",
+    "ylabel": "m"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1408,
+   "y": 152,
+   "panel": {
+    "x": 170,
+    "y": 20,
+    "w": 560,
+    "h": 310
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n25",
+   "kind": "mul",
+   "x": 890,
+   "y": 101
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "How far (m)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "far",
+   "kind": "num_indicator",
+   "x": 1036,
+   "y": 87,
+   "panel": {
+    "x": 170,
+    "y": 340,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n27",
+   "kind": "mul",
+   "x": 677,
+   "y": 175
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n28",
+   "kind": "div",
+   "x": 791,
+   "y": 183
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 19.62,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n29",
+   "kind": "num_const",
+   "x": 669,
+   "y": 392
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "How high (m)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "high",
+   "kind": "num_indicator",
+   "x": 879,
+   "y": 172,
+   "panel": {
+    "x": 350,
+    "y": 340,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Seconds in the air",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "time",
+   "kind": "num_indicator",
+   "x": 879,
+   "y": 295,
+   "panel": {
+    "x": 530,
+    "y": 340,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 40
+   },
+   "id": "n32",
+   "kind": "wait",
+   "x": 90,
+   "y": 465
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1357.5,
+   "y": 465,
+   "panel": {
+    "x": 20,
+    "y": 345,
+    "w": 130,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "v",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "cos x"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y"
+   },
+   "bend": [
+    548
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "v",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "sin x"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   },
+   "bend": [
+    554
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n12",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n16",
+    "port": "end"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "n17",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n17",
+    "port": "y"
+   },
+   "bend": [
+    646,
+    151,
+    1039
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "n18",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n18",
+    "port": "y"
+   },
+   "bend": [
+    634,
+    356,
+    1039
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "n19",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "n19",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n20",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n21",
+    "port": "value"
+   },
+   "to": {
+    "node": "n20",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n22",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n22",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n23",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w27",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n22",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n23",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w28",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n23",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w29",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n25",
+    "port": "x"
+   },
+   "bend": [
+    845
+   ],
+   "auto": true
+  },
+  {
+   "id": "w30",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n25",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w31",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n25",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "far",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w32",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n27",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w33",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n27",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w34",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n27",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n28",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w35",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n29",
+    "port": "value"
+   },
+   "to": {
+    "node": "n28",
+    "port": "y"
+   },
+   "bend": [
+    726.5
+   ],
+   "auto": true
+  },
+  {
+   "id": "w36",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n28",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "high",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w37",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "time",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w38",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

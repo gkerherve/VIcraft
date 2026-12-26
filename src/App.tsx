@@ -15,7 +15,7 @@ import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
 import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
 
-const groups = ['Basics', 'Gallery', 'Data', 'Arduino', 'Serial']
+const groups = ['Basics', 'Gallery', 'Data', 'Signals', 'Simulation', 'Maths', 'Electronics', 'Arduino', 'Serial', 'Text', 'Game']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
 const examples = Object.entries(import.meta.glob('../examples/*.klab', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
   .map(([, text]) => ({ name: E.read(text).name, text })).sort((a, b) => a.name.localeCompare(b.name))

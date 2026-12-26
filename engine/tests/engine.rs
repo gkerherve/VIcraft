@@ -326,6 +326,43 @@ fn data_examples_give_the_right_answers() {
 
 
 #[test]
+fn more_examples_give_the_right_answers() {
+    let run = |name: &str| {
+        let f = format!("{}/../examples/{name}.klab", env!("CARGO_MANIFEST_DIR"));
+        let s = finish(serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap());
+        assert_eq!(s["failure"], json!(null), "{name}");
+        s["values"].clone()
+    };
+    for (name, id, want, by) in [
+        ("maths-pi", "pi", 3.1416, 0.2), ("maths-primes", "count", 46.0, 0.1), ("maths-fibonacci", "phi", 1.618034, 1e-5), ("maths-solve", "x", 1.5213797, 1e-6),
+        ("sim-walks", "sd", 200f64.sqrt(), 2.5), ("signal-average", "hz", 125.0, 0.1), ("signal-motion", "far", 900.0, 3.0), ("signal-motion", "top", 108.0, 0.1), ("electro-rc", "fc", 1591.5, 0.5),
+        ("text-numbers", "sum", 110.5, 1e-6), ("text-numbers", "mean", 22.1, 1e-6), ("arduino-info", "v0", 6.0, 0.1), ("serial-instrument", "mean", 5.1, 0.5),
+    ] {
+        let v = run(name);
+        assert!((v[id].as_f64().unwrap_or(f64::NAN) - want).abs() < by, "{name}: {id} is {}, not {want}", v[id]);
+    }
+    let v = run("text-cipher");
+    assert_eq!((&v["code"], &v["back"]), (&json!("KHOOR ZRUOG, PHHW PH DW QRRQ"), &json!("HELLO WORLD, MEET ME AT NOON")));
+    let v = run("text-letters");
+    assert_eq!((&v["top"], &v["times"]), (&json!("T"), &json!(12.0)));
+    let v = run("basics-error");
+    assert_eq!(v["bad"], json!(true));
+    assert!(v["why"].as_str().unwrap().len() > 10);
+}
+
+#[test]
+fn dates_as_text() {
+    // 86,400 s times 44,000 days after 1 January 1904, at noon: 19 June 2024 in every zone.
+    let p = program(&[("s", "num_const", "", json!({"value": 44000.5 * 86400.0})), ("f", "str_const", "", json!({"value": "%Y-%m-%d"})), ("d", "date_text", "", json!({})), ("o", "str_indicator", "", json!({})),
+        ("bad", "str_const", "", json!({"value": "%Q"})), ("e", "date_text", "", json!({})), ("q", "str_indicator", "", json!({})), ("n", "date_time", "", json!({})), ("m", "num_indicator", "", json!({}))],
+        &["s.value>d.time stamp", "f.value>d.time format string", "d.date/time string>o.value", "bad.value>e.time format string", "e.date/time string>q.value", "n.current time>m.value"]);
+    let v = finish(p)["values"].clone();
+    assert_eq!((&v["o"], &v["q"]), (&json!("2024-06-19"), &json!("%Q")));
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() + 2_082_844_800.0;
+    assert!((v["m"].as_f64().unwrap() - now).abs() < 5.0);
+}
+
+#[test]
 fn a_sequence_runs_its_frames_in_order() {
     let frame = |f: usize, mut v: Value| {
         v["frame"] = json!(f);

@@ -13,7 +13,7 @@ pub enum Fun {
     Eq, Ne, Gt, Lt, Ge, Le, Eq0, Gt0, Lt0, Select, MaxMin, InRange,
     ArraySize, ArrayIndex, ArrayBuild, ArrayInit, ArrayAppend, ArrayConcat, ArraySubset, ArrayReplace, ArraySum, ArrayMaxMin, ArraySort, ArrayReverse,
     Bundle, Unbundle,
-    StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr,
+    StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr, DateTime, DateText,
     ErrorStatus, MergeErrors,
     SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, PeakFit, TableColumn, TableTranspose,
 }
@@ -34,7 +34,7 @@ pub fn named(kind: &str) -> Option<Fun> {
         "bundle" => Bundle, "unbundle" => Unbundle,
         "str_len" => StrLen, "str_concat" => StrConcat, "str_subset" => StrSubset, "str_find" => StrFind, "str_split" => StrSplit,
         "str_replace" => StrReplace, "str_upper" => StrUpper, "str_lower" => StrLower, "str_trim" => StrTrim,
-        "num_to_str" => NumToStr, "str_to_num" => StrToNum, "str_to_bytes" => StrToBytes, "bytes_to_str" => BytesToStr,
+        "date_time" => DateTime, "date_text" => DateText, "num_to_str" => NumToStr, "str_to_num" => StrToNum, "str_to_bytes" => StrToBytes, "bytes_to_str" => BytesToStr,
         "error_status" => ErrorStatus, "merge_errors" => MergeErrors,
         "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
         "sig_low" => SigLow, "sig_high" => SigHigh, "sig_diff" => SigDiff, "sig_int" => SigInt, "sig_rms" => SigRms,
@@ -258,6 +258,8 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
         StrTrim => Value::text(x[0].str().trim()),
         NumToStr => Value::text(format!("{:.*}", x[1].int().clamp(0, 40) as usize, x[0].num())),
         StrToNum => Value::Num(leading_number(x[0].str()).unwrap_or(x[1].num())),
+        DateTime => Value::Num(chrono::Utc::now().timestamp_micros() as f64 / 1e6 + SINCE_1904),
+        DateText => Value::text(date_text(x[0].str(), x[1].num())),
         StrToBytes => Value::Ints(Arc::new(bytes(x[0].str()).iter().map(|b| *b as i32).collect())),
         BytesToStr => Value::text(x[0].items().iter().map(|v| v.int() as u8 as char).collect::<String>()),
         ErrorStatus => {
@@ -413,4 +415,19 @@ pub fn random() -> f64 {
         c.set(x);
         (x.wrapping_mul(0x2545F4914F6CDD1D) >> 11) as f64 / (1u64 << 53) as f64
     })
+}
+
+/// Seconds from 1904, where LabVIEW's time begins, to 1970, where the computer's does.
+const SINCE_1904: f64 = 2_082_844_800.0;
+/// A date and time as text, on this computer's clock; the present one for 0.
+fn date_text(how: &str, at: f64) -> String {
+    use chrono::{Local, TimeZone};
+    use std::fmt::Write;
+    let t = if at == 0.0 { Some(Local::now()) } else { Local.timestamp_micros(((at - SINCE_1904) * 1e6) as i64).single() };
+    let mut out = String::new();
+    // A format that says nothing sensible comes back as it is.
+    match t {
+        Some(t) if write!(out, "{}", t.format(how)).is_ok() => out,
+        _ => how.to_string(),
+    }
 }

@@ -71,7 +71,8 @@ export function layWires(d: Doc): Doc {
       else free.push([w, e[0], e[1]])
     }
     const far = ([, a, b]: [Wire, Term, Term]) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
-    for (const [w, a, b] of free.sort((p, q) => far(p) - far(q))) {
+    const fixed = [...taken], mine = new Map<string, Line[]>(), short = free.sort((p, q) => far(p) - far(q)), again: typeof free = []
+    const find = ([w, a, b]: [Wire, Term, Term]) => {
       let best = Infinity, bend: number[] = []
       const see = (v: number[], less = 0) => {
         const p = lines(source(w), route(a, b, v)), c = cost(p, w, all, taken, room) - less
@@ -86,12 +87,21 @@ export function layWires(d: Doc): Doc {
       if (best > far([w, a, b]) + 120) {
         const ys = new Set<number>()
         for (const q of all) for (const g of [9, 16, 23]) { ys.add(Math.round(q.y0 - g)); ys.add(Math.round(q.y1 + g)) }
-        for (const y of ys) for (const p of [8, 14, 20, 26]) for (const q of [8, 14, 20, 26]) see([a.x + p, y, b.x - q])
+        for (const y of ys) for (const p of [8, 14, 20, 26, 32, 38]) for (const q of [8, 14, 20, 26, 32]) see([a.x + p, y, b.x - q])
       }
-      const p = route(a, b, bend)
-      taken.push(...lines(source(w), p))
+      mine.set(w.id, lines(source(w), route(a, b, bend)))
+      taken.push(...mine.get(w.id)!)
+      if (best > far([w, a, b]) + 240) again.push([w, a, b])
       const own = bendsOf(a, b)
       done.set(w.id, bend.length === own.length && bend.every((v, k) => v === own[k]) ? undefined : bend)
+    }
+    short.forEach(find)
+    // Those that found no good way try once more, now that all the others lie.
+    for (const f of again.splice(0)) {
+      taken.length = 0
+      taken.push(...fixed)
+      for (const [id, l] of mine) if (id !== f[0].id) taken.push(...l)
+      find(f)
     }
   }
   return { ...d, wires: d.wires.map((w) => {
@@ -183,6 +193,14 @@ export function cleanUp(doc: Doc): Doc {
     }
     cols.forEach((c, i) => i && settle(c, 'from'))
     const placed = cols.flat()
+    // Parts that have nothing to do with each other come together: no wide empty level.
+    let end = -Infinity, up = 0
+    for (const n of [...placed].sort((a, b) => a.y - above(a) - (b.y - above(b)))) {
+      const from = n.y - above(n)
+      if (from - end > 45 && end > -Infinity) up += from - end - 45
+      end = Math.max(end, n.y + heightOf(n))
+      if (up) move(n, 0, -up)
+    }
     const top = Math.min(...placed.map((n) => n.y - above(n)))
     if (placed.length) for (const n of placed) move(n, 0, y0 - top)
     let bottom = Math.max(y0, ...placed.map((n) => n.y + heightOf(n)))
@@ -216,15 +234,17 @@ export function cleanUp(doc: Doc): Doc {
       })
       return { t, y: ys.length ? Math.min(...ys) : t.y }
     })
-    for (const left of [true, false]) {
-      let y = 0
-      for (const q of list.filter((q) => q.t.kind === 'shift' || (q.t.kind === 'in') === left).sort((a, b) => a.y - b.y)) {
-        q.t.y = Math.round(Math.max(q.y, y))
-        // (A case's selector is halfway down.)
-        if (left && n.kind === 'case' && Math.abs(q.t.y - n.h / 2) < 18) q.t.y = Math.round(n.h / 2) + (q.t.y < n.h / 2 && n.h / 2 - 18 >= y ? -18 : 18)
-        y = q.t.y + 16 + tunnelLow(q.t)
-      }
-      n.h = Math.max(n.h, y + 12)
+    // A shift register needs room on both sides, the others on their own.
+    let left = 0, right = 0
+    for (const { t, y: want } of list.sort((a, b) => a.y - b.y)) {
+      const y = Math.max(t.kind === 'out' ? 0 : left, t.kind === 'in' ? 0 : right)
+      t.y = Math.round(Math.max(want, y))
+      // (A case's selector is halfway down.)
+      if (t.kind !== 'out' && n.kind === 'case' && Math.abs(t.y - n.h / 2) < 18) t.y = Math.round(n.h / 2) + (t.y < n.h / 2 && n.h / 2 - 18 >= y ? -18 : 18)
+      const next = t.y + 16 + tunnelLow(t)
+      if (t.kind !== 'out') left = next
+      if (t.kind !== 'in') right = next
+      n.h = Math.max(n.h, next + 12)
     }
   }
   lay({ parent: null, frame: 0 }, 40, 40)

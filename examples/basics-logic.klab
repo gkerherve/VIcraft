@@ -1,0 +1,539 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Basics: logic gates",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 392,
+   "h": 501,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "A",
+   "props": {
+    "style": "lever",
+    "action": "switch",
+    "value": true
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "bool_control",
+   "x": 90,
+   "y": 237,
+   "panel": {
+    "x": 20,
+    "y": 40,
+    "w": 100,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "B",
+   "props": {
+    "style": "lever",
+    "action": "switch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "bool_control",
+   "x": 90,
+   "y": 317,
+   "panel": {
+    "x": 20,
+    "y": 190,
+    "w": 100,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "and",
+   "x": 200,
+   "y": 159
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "A AND B",
+   "props": {
+    "style": "jewel",
+    "tone": "#35c45f"
+   },
+   "inputs": {},
+   "id": "and",
+   "kind": "bool_indicator",
+   "x": 324,
+   "y": 150,
+   "panel": {
+    "x": 150,
+    "y": 40,
+    "w": 100,
+    "h": 96
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "or",
+   "x": 200,
+   "y": 213
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "A OR B",
+   "props": {
+    "style": "jewel",
+    "tone": "#35c45f"
+   },
+   "inputs": {},
+   "id": "or",
+   "kind": "bool_indicator",
+   "x": 324,
+   "y": 213,
+   "panel": {
+    "x": 260,
+    "y": 40,
+    "w": 100,
+    "h": 96
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "xor",
+   "x": 200,
+   "y": 267
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "A XOR B",
+   "props": {
+    "style": "jewel",
+    "tone": "#35c45f"
+   },
+   "inputs": {},
+   "id": "xor",
+   "kind": "bool_indicator",
+   "x": 324,
+   "y": 276,
+   "panel": {
+    "x": 370,
+    "y": 40,
+    "w": 100,
+    "h": 96
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "nand",
+   "x": 200,
+   "y": 321
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "A NAND B",
+   "props": {
+    "style": "jewel",
+    "tone": "#35c45f"
+   },
+   "inputs": {},
+   "id": "nand",
+   "kind": "bool_indicator",
+   "x": 324,
+   "y": 339,
+   "panel": {
+    "x": 150,
+    "y": 150,
+    "w": 100,
+    "h": 96
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "nor",
+   "x": 200,
+   "y": 375
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "A NOR B",
+   "props": {
+    "style": "jewel",
+    "tone": "#35c45f"
+   },
+   "inputs": {},
+   "id": "nor",
+   "kind": "bool_indicator",
+   "x": 324,
+   "y": 402,
+   "panel": {
+    "x": 260,
+    "y": 150,
+    "w": 100,
+    "h": 96
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "not",
+   "x": 200,
+   "y": 105
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "NOT A",
+   "props": {
+    "style": "jewel",
+    "tone": "#35c45f"
+   },
+   "inputs": {},
+   "id": "not",
+   "kind": "bool_indicator",
+   "x": 324,
+   "y": 87,
+   "panel": {
+    "x": 370,
+    "y": 150,
+    "w": 100,
+    "h": 96
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n16",
+   "kind": "wait",
+   "x": 90,
+   "y": 465
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 274,
+   "y": 465,
+   "panel": {
+    "x": 340,
+    "y": 256,
+    "w": 130,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "y"
+   },
+   "bend": [
+    174,
+    284,
+    192
+   ],
+   "auto": true
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "result"
+   },
+   "to": {
+    "node": "and",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   },
+   "bend": [
+    174,
+    284,
+    192
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "result"
+   },
+   "to": {
+    "node": "or",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "result"
+   },
+   "to": {
+    "node": "xor",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   },
+   "bend": [
+    184
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "result"
+   },
+   "to": {
+    "node": "nand",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "x"
+   },
+   "bend": [
+    184
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "result"
+   },
+   "to": {
+    "node": "nor",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "not x"
+   },
+   "to": {
+    "node": "not",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}
