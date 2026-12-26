@@ -19,6 +19,7 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - On this Mac Rust is in `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin`, which is not on the PATH.
 
 ## Shape
+- Mathematics (and what else is a plain function of its inputs) is a table in `engine/src/maths.rs`; its catalogue rows, with help texts, are written by `scripts/blocks.py`, never by hand. A block with no picture of its own gets its sign under a band with the group's name (`bands` in `src/pictures.tsx`). `engine/tests/maths.rs` compares with known values.
 - `engine/catalogue.json`: the one list of nodes, with their ports and types; engine and editor both read it. A new function = a line here, a name and an arm in `ops.rs` (or an `Op` in `compile.rs` and `run.rs`), a test.
 - `engine/src/`: `model` (the file), `types` (what each wire carries), `compile` (graph to ordered steps), `run` (threads, loops, devices), `ops` (functions), `board` (Arduino), `serial`, `panel` (values shared with the front panel), `api` (what the interface calls).
 - Wires never cross a structure's border: they end at its tunnels (`<id>:a` where data goes in, `<id>:b` where it comes out). `src/edit.ts` makes the tunnels when the user draws one wire across.

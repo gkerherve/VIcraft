@@ -1,4 +1,5 @@
 //! What the functions of the palette do to values.
+use crate::maths::{self, Rule};
 use crate::{fit, signal};
 use crate::value::*;
 use std::cell::Cell;
@@ -16,6 +17,31 @@ pub enum Fun {
     StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr, DateTime, DateText,
     ErrorStatus, MergeErrors,
     SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, PeakFit, TableColumn, TableTranspose,
+    /// One of `tables()`, by its place.
+    More(u16, u16),
+}
+
+/// Blocks that are kept as tables from name to function.
+fn tables() -> [&'static [(&'static str, Rule)]; 1] {
+    [maths::ALL]
+}
+fn listed(kind: &str) -> Option<Fun> {
+    tables().iter().enumerate().find_map(|(t, l)| Some(Fun::More(t as u16, l.iter().position(|b| b.0 == kind)? as u16)))
+}
+/// Works one of them out. It fails with words for the user.
+pub fn more(t: u16, k: u16, x: &[&Value], out: &mut [Value]) -> Result<(), String> {
+    match tables()[t as usize][k as usize].1 {
+        Rule::One(f) => out[0] = floats(x[0], f),
+        Rule::Two(f) => out[0] = pairwise(x[0], x[1], f),
+        Rule::Do(f) => {
+            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(x))).unwrap_or(Err("This block cannot deal with these values. Is an array empty or too short?".into()))?;
+            out.iter_mut().zip(made).for_each(|(o, v)| *o = v);
+        }
+    }
+    Ok(())
+}
+pub fn pairwise(a: &Value, b: &Value, f: fn(f64, f64) -> f64) -> Value {
+    zip(a, b, &|a, b| Value::Num(f(a.num(), b.num())))
 }
 
 pub fn named(kind: &str) -> Option<Fun> {
@@ -39,7 +65,7 @@ pub fn named(kind: &str) -> Option<Fun> {
         "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
         "sig_low" => SigLow, "sig_high" => SigHigh, "sig_diff" => SigDiff, "sig_int" => SigInt, "sig_rms" => SigRms,
         "sig_fit" => SigFit, "sig_peaks" => SigPeaks, "sig_hist" => SigHist, "sig_stats" => SigStats, "peak_fit" => PeakFit, "table_column" => TableColumn, "table_transpose" => TableTranspose,
-        _ => return None,
+        _ => return listed(kind),
     })
 }
 
@@ -341,6 +367,8 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             out[1] = Value::nums(n);
             Value::nums(c)
         }
+        // Those can fail, so `more` works them out.
+        More(..) => return,
         MergeErrors => x.iter().find(|v| matches!(v, Value::Err(Some(_)))).map_or(Value::Err(None), |v| (*v).clone()),
     };
 }

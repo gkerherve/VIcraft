@@ -41,11 +41,14 @@ function help(e: Entry) {
 export const matches = (q: string) => {
   return among(entries, q)
 }
+/** The blocks of mathematics, group by group. */
+const maths = ['Trigonometric', 'Hyperbolic', 'Exponential', 'Discrete Math', 'Special Functions', 'Constants', 'Formula', 'Linear Algebra', 'Fitting', 'Interpolation', 'Integration & Differentiation', 'Statistics', 'Probability', 'Polynomial', 'Geometry']
 type Group = [name: string, sign: string, colour?: string]
 const left: Group[] = [
-  ['Structures', '↻'], ['Numeric', '1+2', colours.dbl], ['Mathematics', 'ƒ(x)', colours.dbl], ['Boolean', '&|', colours.bool],
+  ['Structures', '↻'], ['Numeric', '1+2', colours.dbl], ['Boolean', '&|', colours.bool],
   ['Comparison', '≥', colours.bool], ['Array', '[ ]', colours.dbl], ['Cluster', '⊞', '#8a5a2b'], ['String', 'abc', colours.str],
   ['Timing', '⏱', colours.i32], ['Signal Processing', '∿', colours.dbl], ['Sub-VIs', '▣', '#4a5160'],
+  ...maths.map((name): Group => [name, 'ƒ', colours.dbl]),
 ]
 const right: Group[] = [
   ['Numeric controls', '1.2', colours.dbl], ['Knobs and sliders', '◴', colours.dbl], ['Choices', '☰', colours.i32], ['Gauges and bars', '◔', colours.dbl], ['Time and colour', '◷', colours.dbl], ['Stop buttons', '■', '#cf2e2e'], ['Boolean controls', '◉', colours.bool], ['Lamps and signs', '●', colours.bool], ['String controls', 'abc', colours.str], ['Paths', '%/', colours.str], ['Array controls', '[ ]', colours.dbl], ['Lists and tables', '▤', colours.str], ['Decorations', '▭', '#5a6472'], ['Graph controls', '∿', colours.dbl],
@@ -55,7 +58,8 @@ const right: Group[] = [
 /** The palette's headings, as in LabVIEW, with the groups under each. */
 const sections: [string, string[]][] = [
   ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'File I/O', 'Dialog & Error', 'Sub-VIs']],
-  ['Mathematics and signals', ['Mathematics', 'Signal Processing']],
+  ['Mathematics', maths],
+  ['Signals', ['Signal Processing']],
   ['Instruments', ['Arduino', 'Serial']],
   ['Controls and indicators', ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Time and colour', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Paths', 'Array controls', 'Lists and tables', 'Graph controls', 'Decorations']],
 ]

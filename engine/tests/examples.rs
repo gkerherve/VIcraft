@@ -36,11 +36,14 @@ fn every_block_runs_by_itself() {
     let mut tried = 0;
     for s in list {
         let kind = s["kind"].as_str().unwrap();
+        let table = s["in"].as_array().unwrap().iter().any(|p| p["type"] == "[[dbl]]");
         let feed = |t: &str| Some(match t {
             "N" | "dbl" | "E" | "T" | "rep" => ("num_const", json!({"value": 2.5, "rep": "dbl"})),
             "i32" => ("num_const", json!({"value": 2, "rep": "i32"})),
             "L" | "bool" => ("bool_const", json!({"value": true})),
             "str" => ("str_const", json!({"value": "a,b"})),
+            "[[dbl]]" => ("array_const", json!({"type": "[[dbl]]", "value": [[4, 1, 2], [1, 3, 0], [2, 0, 5]]})),
+            "[dbl]" if table || ["cross", "rotate_3d"].contains(&kind) => ("array_const", json!({"type": "[dbl]", "value": [3.0, 1.0, 2.0]})),
             "[dbl]" | "[T]" => ("array_const", json!({"type": "[dbl]", "value": [3.0, 1.0, 2.0, 5.0, 4.0]})),
             "[i32]" => ("array_const", json!({"type": "[i32]", "value": [65, 66]})),
             "[bool]" => ("array_const", json!({"type": "[bool]", "value": [true, false]})),
@@ -53,7 +56,15 @@ fn every_block_runs_by_itself() {
         let mut nodes = vec![node("it".into(), kind, if s["props"].is_null() { json!({}) } else { s["props"].clone() })];
         let mut wires = Vec::new();
         for (k, p) in ins.iter().enumerate() {
-            let (from, props) = feed(p["type"].as_str().unwrap()).unwrap();
+            // Left open, an input has its own value; a formula knows its names.
+            if p["type"] == "str" && !p["default"].is_null() { continue; }
+            let (from, props) = match p["name"].as_str().unwrap() {
+                "formulas" => ("array_const", json!({"type": "[str]", "value": ["y1", "-y0"]})),
+                "start values" | "start" if p["type"] == "[dbl]" => ("array_const", json!({"type": "[dbl]", "value": [1, 0]})),
+                "first guess" => ("array_const", json!({"type": "[dbl]", "value": [1, 1, 1]})),
+                "end" if kind == "find_zero" => ("num_const", json!({"value": 0, "rep": "dbl"})),
+                _ => feed(p["type"].as_str().unwrap()).unwrap(),
+            };
             nodes.push(node(format!("c{k}"), from, props));
             wires.push(json!({"id": format!("w{k}"), "parent": null, "frame": 0, "from": {"node": format!("c{k}"), "port": "value"}, "to": {"node": "it", "port": p["name"]}}));
         }
@@ -67,5 +78,5 @@ fn every_block_runs_by_itself() {
         assert_eq!(s["failure"], json!(null), "{kind}");
         tried += 1;
     }
-    assert!(tried > 80, "only {tried} blocks tried");
+    assert!(tried > 280, "only {tried} blocks tried");
 }

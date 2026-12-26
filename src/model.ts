@@ -38,7 +38,7 @@ export interface Part { name: string; nodes: Node[]; wires: Wire[]; /** What it 
 export interface Doc extends Part { subs?: Record<string, Part> }
 
 export interface Port { name: string; /** If it is not the name. */ label?: string; type: string; default?: any; /** A whole number that stands for one of these. */ choices?: string[] }
-export interface Spec { kind: string; title: string; group: string; symbol?: string; in: Port[]; out: Port[]; props?: Props; panel?: 'control' | 'indicator'; grow?: string }
+export interface Spec { kind: string; title: string; group: string; symbol?: string; in: Port[]; out: Port[]; props?: Props; panel?: 'control' | 'indicator'; grow?: string; /** What it does, where `about` does not say. */ help?: string }
 
 export const catalogue = list as unknown as Spec[]
 const byKind = new Map(catalogue.map((s) => [s.kind, s]))

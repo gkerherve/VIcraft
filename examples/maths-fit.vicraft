@@ -1,0 +1,700 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Maths: fit your own formula to data",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Noise",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0.4,
+    "min": 0,
+    "max": 2
+   },
+   "inputs": {},
+   "id": "noise",
+   "kind": "num_control",
+   "x": 121,
+   "y": 148,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 220,
+    "h": 86
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "from": 0,
+    "to": 10,
+    "step": 0.1
+   },
+   "id": "n2",
+   "kind": "range",
+   "x": 130,
+   "y": 194
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 101,
+    "mean": 0
+   },
+   "id": "n3",
+   "kind": "rand_normal",
+   "x": 326,
+   "y": 126
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "8*exp(-x/2) + 3 + 2*sin(3*x)*exp(-x/4)"
+   },
+   "inputs": {},
+   "id": "n4",
+   "kind": "str_const",
+   "x": 40,
+   "y": 254
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "formula",
+   "x": 321,
+   "y": 198
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "add",
+   "x": 434,
+   "y": 137
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Formula with the unknowns a, b, c, d, f (g, h, k)",
+   "props": {
+    "style": "line",
+    "value": "a*exp(-x/b) + c + d*sin(f*x)*exp(-x/4)"
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "str_control",
+   "x": 423,
+   "y": 278,
+   "panel": {
+    "x": 260,
+    "y": 20,
+    "w": 420,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "First guess",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     5,
+     1,
+     1,
+     1,
+     2.9
+    ]
+   },
+   "inputs": {},
+   "id": "guess",
+   "kind": "array_control",
+   "x": 423,
+   "y": 341,
+   "panel": {
+    "x": 600,
+    "y": 116,
+    "w": 100,
+    "h": 190
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "fit_formula",
+   "x": 788,
+   "y": 209
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "sub",
+   "x": 918,
+   "y": 70
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "bundle",
+   "x": 788,
+   "y": 119
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "bundle",
+   "x": 916,
+   "y": 124
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "array_build",
+   "x": 1032,
+   "y": 111
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data and fit",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Data, Fit",
+    "looks": "points, line",
+    "xlabel": "x"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1124,
+   "y": 120,
+   "panel": {
+    "x": 20,
+    "y": 116,
+    "w": 560,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "bundle",
+   "x": 1032,
+   "y": 51
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "What is left",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "look": "bars",
+    "xlabel": "x"
+   },
+   "inputs": {},
+   "id": "rest",
+   "kind": "xy_graph",
+   "x": 1124,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 426,
+    "w": 560,
+    "h": 150
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "a, b, c, d, f",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "v",
+   "kind": "array_indicator",
+   "x": 907,
+   "y": 201,
+   "panel": {
+    "x": 710,
+    "y": 116,
+    "w": 120,
+    "h": 190
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Errors",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "e",
+   "kind": "array_indicator",
+   "x": 907,
+   "y": 264,
+   "panel": {
+    "x": 840,
+    "y": 116,
+    "w": 120,
+    "h": 190
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "R²",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 5
+   },
+   "inputs": {},
+   "id": "r",
+   "kind": "num_indicator",
+   "x": 907,
+   "y": 327,
+   "panel": {
+    "x": 600,
+    "y": 320,
+    "w": 200,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "noise",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "std dev"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "formula"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "y"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n9",
+    "port": "X"
+   },
+   "bend": [
+    208,
+    194,
+    774
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "Y"
+   },
+   "bend": [
+    782
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "formula"
+   },
+   "bend": [
+    745
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "guess",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "first guess"
+   },
+   "bend": [
+    751
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   },
+   "bend": [
+    782
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "fit"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   },
+   "bend": [
+    846
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 0"
+   },
+   "bend": [
+    208,
+    194,
+    774
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 0"
+   },
+   "bend": [
+    208,
+    194,
+    902
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "fit"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 1"
+   },
+   "bend": [
+    834
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   },
+   "bend": [
+    834
+   ],
+   "auto": true
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 0"
+   },
+   "bend": [
+    284
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "rest",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "values"
+   },
+   "to": {
+    "node": "v",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "errors"
+   },
+   "to": {
+    "node": "e",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "R²"
+   },
+   "to": {
+    "node": "r",
+    "port": "value"
+   },
+   "bend": [
+    834
+   ],
+   "auto": true
+  }
+ ]
+}

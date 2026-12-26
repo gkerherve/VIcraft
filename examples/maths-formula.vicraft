@@ -1,0 +1,515 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Maths: plot any formula",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 705.2,
+   "h": 462,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Formula of x, a, b and c (type, then Enter)",
+   "props": {
+    "style": "line",
+    "value": "a*sin(b*x) + c*exp(-x^2)"
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "str_control",
+   "x": 90,
+   "y": 174,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "a",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 1,
+    "min": -5,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "num_control",
+   "x": 90,
+   "y": 237,
+   "panel": {
+    "x": 460,
+    "y": 10,
+    "w": 120,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "b",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 2,
+    "min": -5,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "num_control",
+   "x": 90,
+   "y": 300,
+   "panel": {
+    "x": 590,
+    "y": 10,
+    "w": 120,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "c",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 3,
+    "min": -5,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "num_control",
+   "x": 90,
+   "y": 363,
+   "panel": {
+    "x": 720,
+    "y": 10,
+    "w": 120,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "from": -10,
+    "to": 10,
+    "step": 0.02
+   },
+   "id": "n6",
+   "kind": "range",
+   "x": 99,
+   "y": 97
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "formula",
+   "x": 434,
+   "y": 225
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "bundle",
+   "x": 527,
+   "y": 82
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "y",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "x"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 637,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 150,
+    "w": 560,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "spread",
+   "x": 527,
+   "y": 230
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Lowest",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "lo",
+   "kind": "num_indicator",
+   "x": 637,
+   "y": 213,
+   "panel": {
+    "x": 600,
+    "y": 150,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Highest",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "hi",
+   "kind": "num_indicator",
+   "x": 637,
+   "y": 276,
+   "panel": {
+    "x": 600,
+    "y": 234,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "area_xy",
+   "x": 527,
+   "y": 142
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Area",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "area",
+   "kind": "num_indicator",
+   "x": 637,
+   "y": 150,
+   "panel": {
+    "x": 600,
+    "y": 318,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n15",
+   "kind": "wait",
+   "x": 90,
+   "y": 426
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 587.2,
+   "y": 426,
+   "panel": {
+    "x": 600,
+    "y": 410,
+    "w": 130,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "formula"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   },
+   "bend": [
+    373
+   ],
+   "auto": true
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "a"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "b"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "c"
+   },
+   "bend": [
+    298
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 1"
+   },
+   "bend": [
+    520
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "min"
+   },
+   "to": {
+    "node": "lo",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "max"
+   },
+   "to": {
+    "node": "hi",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n13",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "y"
+   },
+   "to": {
+    "node": "n13",
+    "port": "Y"
+   },
+   "bend": [
+    520
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "area"
+   },
+   "to": {
+    "node": "area",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

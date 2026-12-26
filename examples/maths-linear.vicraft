@@ -1,0 +1,581 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Maths: linear equations and matrices",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "A",
+   "props": {
+    "type": "[[dbl]]",
+    "value": [
+     [
+      4,
+      1,
+      2
+     ],
+     [
+      1,
+      3,
+      0
+     ],
+     [
+      2,
+      0,
+      5
+     ]
+    ]
+   },
+   "inputs": {},
+   "id": "A",
+   "kind": "array_const",
+   "x": 40,
+   "y": 264
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "b",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     7,
+     4,
+     7
+    ]
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "array_control",
+   "x": 93,
+   "y": 337,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n3",
+   "kind": "solve",
+   "x": 266,
+   "y": 438
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "eigen",
+   "x": 266,
+   "y": 75
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "x, so that A·x = b",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "x",
+   "kind": "array_indicator",
+   "x": 403,
+   "y": 445,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 170,
+    "h": 150
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "mat_vec",
+   "x": 412,
+   "y": 292
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "A·x, to check",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "check",
+   "kind": "array_indicator",
+   "x": 551,
+   "y": 299,
+   "panel": {
+    "x": 380,
+    "y": 20,
+    "w": 170,
+    "h": 150
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Eigenvalues",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "l",
+   "kind": "array_indicator",
+   "x": 403,
+   "y": 57,
+   "panel": {
+    "x": 570,
+    "y": 20,
+    "w": 170,
+    "h": 150
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "det",
+   "x": 266,
+   "y": 135
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Determinant",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "d",
+   "kind": "num_indicator",
+   "x": 403,
+   "y": 120,
+   "panel": {
+    "x": 20,
+    "y": 190,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "mat_cond",
+   "x": 266,
+   "y": 195
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Condition number",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "num_indicator",
+   "x": 403,
+   "y": 183,
+   "panel": {
+    "x": 210,
+    "y": 190,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "mat_rank",
+   "x": 266,
+   "y": 255
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Rank",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "r",
+   "kind": "num_indicator",
+   "x": 403,
+   "y": 246,
+   "panel": {
+    "x": 400,
+    "y": 190,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "A",
+   "props": {
+    "auto": true,
+    "view": "heat",
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "ga",
+   "kind": "intensity_graph",
+   "x": 257,
+   "y": 392,
+   "panel": {
+    "x": 20,
+    "y": 285,
+    "w": 350,
+    "h": 260
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n16",
+   "kind": "inverse",
+   "x": 266,
+   "y": 315
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Inverse of A",
+   "props": {
+    "auto": true,
+    "view": "heat",
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "gi",
+   "kind": "intensity_graph",
+   "x": 403,
+   "y": 369,
+   "panel": {
+    "x": 390,
+    "y": 285,
+    "w": 350,
+    "h": 260
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "A"
+   },
+   "bend": [
+    246.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "b"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "A"
+   },
+   "bend": [
+    258.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "x"
+   },
+   "to": {
+    "node": "x",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "A"
+   },
+   "bend": [
+    236.8,
+    299,
+    404
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "x"
+   },
+   "to": {
+    "node": "n6",
+    "port": "v"
+   },
+   "bend": [
+    396
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "A×v"
+   },
+   "to": {
+    "node": "check",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "l",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "A"
+   },
+   "bend": [
+    258.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "det A"
+   },
+   "to": {
+    "node": "d",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "A"
+   },
+   "bend": [
+    258.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "condition"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "A"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "rank"
+   },
+   "to": {
+    "node": "r",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "ga",
+    "port": "value"
+   },
+   "bend": [
+    246.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "A",
+    "port": "value"
+   },
+   "to": {
+    "node": "n16",
+    "port": "A"
+   },
+   "bend": [
+    258.8
+   ],
+   "auto": true
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "A⁻¹"
+   },
+   "to": {
+    "node": "gi",
+    "port": "value"
+   }
+  }
+ ]
+}

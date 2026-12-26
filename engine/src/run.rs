@@ -664,7 +664,11 @@ impl Run {
             more = st.ins.iter().map(|&i| &s[i as usize]).collect();
             &more
         };
-        ops::apply(f, x, &st.blank, out);
+        if let Fun::More(t, k) = f {
+            ops::more(t, k, x, out).map_err(|e| self.fail(Some(st.node), e))?;
+        } else {
+            ops::apply(f, x, &st.blank, out);
+        }
         for (o, v) in st.out.iter().zip(out) {
             s[*o as usize] = std::mem::replace(v, Value::Empty);
         }

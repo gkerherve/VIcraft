@@ -4,6 +4,7 @@
 import { memo } from 'react'
 import { allShapes, undress } from './faces'
 import { small } from './art'
+import list from '../engine/catalogue.json'
 
 const K = '#1d232b', Y = '#fff6bf', W = '#ffffff', DBL = '#e2700a', INT = '#1b5fd0', BOOL = '#138a3c', STR = '#cf3595', ERR = '#94821a', BOARD = '#0a8790', SERIAL = '#7b41b3', GREY = '#8a94a1'
 const t = (s: string, x: number, y: number, size = 12, c = K) => `<text x="${x}" y="${y}" font-size="${size}" fill="${c}">${s}</text>`
@@ -141,6 +142,20 @@ drawn['Line and points'] = screen(p('M5 21L11 11L18 18L27 8', C, 1.5) + [[5, 21]
 drawn['Smooth line'] = screen(p('M4 22C10 4 14 4 18 16S26 20 28 8', A, 1.8))
 drawn['Filled to the next curve'] = screen(p('M4 18Q12 8 18 13T28 9V17Q22 17 18 21T4 25z', A, 1.2, '#4da3ff88'))
 export const menuPicture = (text: string) => (menu[text] ? menu[text] : allShapes.some((q) => q.title === text) ? text : ['Line and points', 'Smooth line', 'Filled to the next curve'].includes(text) ? text : undefined)
+
+// Blocks with no drawing of their own: their sign under a band with the name of
+// their group, as LabVIEW does with its many functions.
+const bands: Record<string, [string, string]> = {
+  Numeric: ['NUM', DBL], Trigonometric: ['TRIG', '#2f6fb7'], Hyperbolic: ['HYP', '#2f6fb7'], Exponential: ['EXP', '#2f6fb7'], 'Discrete Math': ['DISCRETE', '#5b6bb5'], 'Special Functions': ['SPECIAL', '#7b41b3'], Formula: ['FORMULA', '#b3421f'],
+  'Linear Algebra': ['LIN ALG', '#0a7d6c'], Fitting: ['FIT', '#138a3c'], Interpolation: ['INTERP', '#138a3c'], 'Integration & Differentiation': ['CALCULUS', '#2f6fb7'], Statistics: ['STAT', '#a0521b'], Probability: ['PROB', '#a0521b'], Polynomial: ['POLY', '#5b6bb5'], Geometry: ['GEOM', '#0a7d6c'], Array: ['ARRAY', DBL],
+}
+const sized = (s: string) => { const n = [...s].filter((c) => !/\p{M}/u.test(c)).length; return n < 3 ? 15 : n === 3 ? 12 : n === 4 ? 10 : n === 5 ? 8.500 : n < 8 ? 7 : 5.800 }
+for (const s of list as { kind: string; group: string; symbol?: string; help?: string }[]) if (s.help && !drawn[s.kind]) {
+  const sign = (s.symbol ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;'), q = sized(s.symbol ?? '')
+  const [name, c] = bands[s.group] ?? ['', K]
+  drawn[s.kind] = s.group === 'Constants' ? tag(sign, DBL, Math.min(13, q)) : vi(name, c, t(sign, 16, 19.5 + q * 0.35, q))
+}
+Object.assign(drawn, { Constants: drawn.c_pi, 'Discrete Math': drawn.gcd, 'Special Functions': drawn.gamma, Formula: drawn.formula, 'Linear Algebra': drawn.mat_mul, Trigonometric: drawn.sin, Hyperbolic: drawn.sinh, Exponential: drawn.exp, Fitting: drawn.fit_poly, Interpolation: drawn.interpolate, 'Integration & Differentiation': drawn.area_steps, Statistics: drawn.mean, Probability: drawn.normal_cdf, Polynomial: drawn.poly_value, Geometry: drawn.to_polar })
 
 export const hasPicture = (name: string) => name in drawn
 /** Shapes that are the whole block; the others are drawn in a frame. */

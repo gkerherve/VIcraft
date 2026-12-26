@@ -1,5 +1,7 @@
+import { catalogue } from './model'
+
 // What each thing does, in a line, for the help window and the tooltips.
-export const about: Record<string, string> = {
+const own: Record<string, string> = {
   while: 'Repeats what is inside until its stop terminal gets True. Click that terminal to turn it round: then it goes on while it gets True.', for: 'Repeats what is inside N times.', case: 'Runs one of its frames, chosen by the value at “?”.', sequence: 'Runs its frames one after the other.', event: 'Waits until you change a control, press a button or a key, move the mouse, or time runs out, then runs the frame for that. Needs no time while it waits.',
   wire_in: 'In a sub-VI: an input for arrays, connections and errors. Controls are inputs too.', wire_out: 'In a sub-VI: an output of any type. Indicators are outputs too.', subvi: 'A block with a program of its own. Double-click it on the diagram to open it.',
   num_control: 'A number you set on the Front Panel.', bool_control: 'A switch or button on the Front Panel.', str_control: 'Text you type on the Front Panel.', array_control: 'A list you type or paste on the Front Panel.',
@@ -23,3 +25,4 @@ export const about: Record<string, string> = {
   peak_fit: 'Finds the peaks of a spectrum and fits them all together, with a background. Wire “curves” to an XY graph.',
   file_write: 'Writes text to a file, or adds to it.', file_read: 'Reads a whole file as text.', file_row: 'Adds one row to a table on disk.', file_table: 'Reads a table of numbers.', file_vamas: 'Reads the spectra of a VAMAS file (.vms): XPS, UPS, AES. Wire “spectra” to an XY graph for all, or to Index Array for one.',
 }
+export const about: Record<string, string> = { ...Object.fromEntries(catalogue.filter((s) => s.help).map((s) => [s.kind, s.help!])), ...own }
