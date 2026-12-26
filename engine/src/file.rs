@@ -19,9 +19,19 @@ pub fn write(path: &str, text: &str, append: bool) -> Result<(), String> {
 }
 
 /// Data that comes with kLab, for the examples: `example:spectrum.csv`.
-const SAMPLES: [(&str, &str); 3] = [
+const SAMPLES: [(&str, &str); 13] = [
     ("spectrum.csv", include_str!("../../examples/data/spectrum.csv")),
     ("calibration.csv", include_str!("../../examples/data/calibration.csv")),
+    ("chromatogram.csv", include_str!("../../examples/data/chromatogram.csv")),
+    ("decay.csv", include_str!("../../examples/data/decay.csv")),
+    ("ecg.csv", include_str!("../../examples/data/ecg.csv")),
+    ("pairs.csv", include_str!("../../examples/data/pairs.csv")),
+    ("power.csv", include_str!("../../examples/data/power.csv")),
+    ("samples.csv", include_str!("../../examples/data/samples.csv")),
+    ("sensor.csv", include_str!("../../examples/data/sensor.csv")),
+    ("thermal.csv", include_str!("../../examples/data/thermal.csv")),
+    ("vibration.csv", include_str!("../../examples/data/vibration.csv")),
+    ("weather.csv", include_str!("../../examples/data/weather.csv")),
     ("temperature.csv", include_str!("../../examples/data/temperature.csv")),
 ];
 

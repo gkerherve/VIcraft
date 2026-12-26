@@ -343,3 +343,5 @@ q.bytes("pin.value"); q.n("rev", "array_reverse", 510, 110); q.n("zero", "num_co
 q.n("f", "for", 580, 90, w=220, h=130, tunnels=[("b", "in", 40, 1), ("s", "shift", 95)]); q.n("k256", "num_const", 620, 195, "f", props=i32(256)); q.n("up", "mul", 680, 170, "f"); q.n("sum", "add", 740, 140, "f")
 q.w(None, "cmd.answer>rev.array", "rev.reversed>f.b:a", "zero.value>f.s:init"); q.w("f", "f.s:get>up.x", "k256.value>up.y", "f.b:b>sum.x", "up.x×y>sum.y", "sum.x+y>f.s:put"); q.end(870, "f.s:out", "count", props=num(rep="i32"))
 json.dump(insides, open(os.path.join(HERE, "..", "src", "insides.json"), "w"), indent=1, ensure_ascii=False)
+
+import data_examples  # writes the rest

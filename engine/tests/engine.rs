@@ -307,6 +307,18 @@ fn data_examples_give_the_right_answers() {
     near(&s["values"]["s0"], 21.0, 0.1);
     let n: f64 = s["values"]["hg"]["xy"][0][1].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).sum();
     assert_eq!(n, 1440.0);
+    // What the other data were made with.
+    for (name, id, want, by) in [("data-half-life", "half", 12.5, 0.3), ("data-heart-rate", "bpm", 72.0, 0.3), ("data-outliers", "n", 8.0, 0.1), ("data-chromatogram", "r2", 1.0, 0.01), ("data-correlation", "s", 2.1, 0.15), ("data-vibration", "hz", 49.0, 0.6), ("data-vibration", "rpm", 2940.0, 30.0), ("data-electricity", "kwh", 200.0, 120.0), ("data-weather", "hot", 22.0, 4.0)] {
+        let s = run(name);
+        assert_eq!(s["failure"], json!(null), "{name}");
+        near(&s["values"][id], want, by);
+    }
+    let v = run("data-chromatogram")["values"]["part"].clone();
+    for (k, want) in [20.0, 35.0, 30.0, 15.0].into_iter().enumerate() {
+        near(&v[k], want, 1.5);
+    }
+    assert_eq!(run("data-compare")["values"]["best"], json!("Best: sample D"));
+    assert!(run("data-report")["values"]["say"].as_str().unwrap().contains("Pieces: 40"));
 }
 
 

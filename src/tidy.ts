@@ -162,15 +162,20 @@ export function cleanUp(doc: Doc): Doc {
         return [n.id, pulls.length ? pulls[Math.floor((pulls.length - 1) / 2)] : n.y]
       }))
       c.sort((a, b) => want.get(a.id)! - want.get(b.id)!)
-      // Down from the top, then as far back up as there is room.
-      let y = -Infinity
-      for (const n of c) {
-        const to = Math.max(want.get(n.id)!, y + above(n))
-        move(n, 0, Math.round(to) - n.y)
-        y = n.y + heightOf(n) + gapY
-      }
-      const over = c.reduce((s, n) => s + n.y - want.get(n.id)!, 0) / c.length
-      for (const n of c) move(n, 0, -Math.round(over))
+      // Each where it wants to be. Only those that would touch share the room
+      // between them, as a block; the others stay out of it, or they drift away.
+      const down: number[] = [], blocks: { sum: number; n: number }[] = []
+      c.forEach((n, k) => {
+        down.push(k ? down[k - 1] + heightOf(c[k - 1]) + gapY + above(n) : 0)
+        blocks.push({ sum: want.get(n.id)! - down[k], n: 1 })
+        for (let b = blocks.length - 1; b > 0 && blocks[b - 1].sum / blocks[b - 1].n > blocks[b].sum / blocks[b].n; b--) {
+          const q = blocks.pop()!
+          blocks[b - 1].sum += q.sum
+          blocks[b - 1].n += q.n
+        }
+      })
+      let k = 0
+      for (const b of blocks) for (let m = 0; m < b.n; m++, k++) move(c[k], 0, Math.round(b.sum / b.n) + down[k] - c[k].y)
     }
     for (let k = 0; k < 6; k++) {
       cols.forEach((c, i) => i && settle(c, 'from'))

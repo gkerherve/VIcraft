@@ -1,0 +1,814 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Data: weather station, played back live",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:weather.csv",
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 316,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 324
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 224,
+   "y": 40,
+   "w": 775,
+   "h": 608,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 289,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "array_size",
+   "x": 283,
+   "y": 369
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "quotient",
+   "x": 431,
+   "y": 354
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "array_index",
+   "x": 514,
+   "y": 324
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 0
+   },
+   "id": "n7",
+   "kind": "array_index",
+   "x": 597,
+   "y": 211
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 1
+   },
+   "id": "n8",
+   "kind": "array_index",
+   "x": 597,
+   "y": 271
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 2
+   },
+   "id": "n9",
+   "kind": "array_index",
+   "x": 597,
+   "y": 331
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 3
+   },
+   "id": "n10",
+   "kind": "array_index",
+   "x": 597,
+   "y": 391
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 4
+   },
+   "id": "n11",
+   "kind": "array_index",
+   "x": 597,
+   "y": 451
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Temperature (°C)",
+   "props": {
+    "style": "thermometer",
+    "rep": "dbl",
+    "value": 0,
+    "min": -10,
+    "max": 40,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "t",
+   "kind": "num_indicator",
+   "x": 734,
+   "y": 217,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 120,
+    "h": 240
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Rain (mm)",
+   "props": {
+    "style": "tank",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 15,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "r",
+   "kind": "num_indicator",
+   "x": 734,
+   "y": 343,
+   "panel": {
+    "x": 150,
+    "y": 90,
+    "w": 120,
+    "h": 240
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Wind (km/h)",
+   "props": {
+    "style": "gauge",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 40,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "w",
+   "kind": "num_indicator",
+   "x": 734,
+   "y": 406,
+   "panel": {
+    "x": 280,
+    "y": 90,
+    "w": 180,
+    "h": 180
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Humidity (%)",
+   "props": {
+    "style": "meter",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 100,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "num_indicator",
+   "x": 734,
+   "y": 523,
+   "panel": {
+    "x": 470,
+    "y": 90,
+    "w": 200,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Day",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "d",
+   "kind": "num_indicator",
+   "x": 734,
+   "y": 154,
+   "panel": {
+    "x": 470,
+    "y": 250,
+    "w": 200,
+    "h": 80
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Temperature",
+   "props": {
+    "history": 360,
+    "auto": false,
+    "min": -10,
+    "max": 30,
+    "xlabel": "Day",
+    "ylabel": "°C",
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "chart",
+   "x": 734,
+   "y": 280,
+   "panel": {
+    "x": 20,
+    "y": 340,
+    "w": 650,
+    "h": 230
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n18",
+   "kind": "lt",
+   "x": 745,
+   "y": 83
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 4,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n19",
+   "kind": "num_const",
+   "x": 600,
+   "y": 101
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Ice",
+   "props": {
+    "style": "led",
+    "tone": "#4aa8ff",
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "ice",
+   "kind": "bool_indicator",
+   "x": 879,
+   "y": 87,
+   "panel": {
+    "x": 280,
+    "y": 275,
+    "w": 85,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n21",
+   "kind": "gt",
+   "x": 745,
+   "y": 452
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 25,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n22",
+   "kind": "num_const",
+   "x": 600,
+   "y": 511
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Strong wind",
+   "props": {
+    "style": "led",
+    "tone": "#ff9f1a",
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "gale",
+   "kind": "bool_indicator",
+   "x": 879,
+   "y": 456,
+   "panel": {
+    "x": 370,
+    "y": 275,
+    "w": 95,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Milliseconds a day",
+   "props": {
+    "style": "slider",
+    "rep": "i32",
+    "value": 60,
+    "min": 10,
+    "max": 500,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "ms",
+   "kind": "num_control",
+   "x": 274,
+   "y": 455,
+   "panel": {
+    "x": 460,
+    "y": 2,
+    "w": 230,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n25",
+   "kind": "wait",
+   "x": 431,
+   "y": 448
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false,
+    "skin": "modern"
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 841,
+   "y": 586,
+   "panel": {
+    "x": 700,
+    "y": 10,
+    "w": 130,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n4",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "i"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   },
+   "bend": [
+    262
+   ],
+   "auto": true
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "size"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n6",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "remainder"
+   },
+   "to": {
+    "node": "n6",
+    "port": "index"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "element"
+   },
+   "to": {
+    "node": "n7",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "element"
+   },
+   "to": {
+    "node": "n8",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "element"
+   },
+   "to": {
+    "node": "n9",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "element"
+   },
+   "to": {
+    "node": "n10",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "element"
+   },
+   "to": {
+    "node": "n11",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "element"
+   },
+   "to": {
+    "node": "t",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "element"
+   },
+   "to": {
+    "node": "r",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "element"
+   },
+   "to": {
+    "node": "w",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "element"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   },
+   "bend": [
+    643
+   ],
+   "auto": true
+  },
+  {
+   "id": "w17",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "element"
+   },
+   "to": {
+    "node": "d",
+    "port": "value"
+   },
+   "bend": [
+    643
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "element"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "element"
+   },
+   "to": {
+    "node": "n18",
+    "port": "x"
+   },
+   "bend": [
+    673
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "value"
+   },
+   "to": {
+    "node": "n18",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "result"
+   },
+   "to": {
+    "node": "ice",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "element"
+   },
+   "to": {
+    "node": "n21",
+    "port": "x"
+   },
+   "bend": [
+    686
+   ],
+   "auto": true
+  },
+  {
+   "id": "w23",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n22",
+    "port": "value"
+   },
+   "to": {
+    "node": "n21",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n21",
+    "port": "result"
+   },
+   "to": {
+    "node": "gale",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "ms",
+    "port": "value"
+   },
+   "to": {
+    "node": "n25",
+    "port": "milliseconds"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

@@ -33,6 +33,10 @@ test.each(Object.keys(texts))('%s is neat, also after Clean Up Diagram', (f) => 
   expect(mess(layWires(d))).toEqual([])
   const c = cleanUp(d)
   expect(mess(c)).toEqual([])
+  // Nothing is thrown far from the rest: no level of the diagram is empty.
+  const rows = c.nodes.filter((n) => !n.parent).map((n) => [n.y, n.y + size(n).h]).sort((a, b) => a[0] - b[0])
+  let low = rows[0][1]
+  for (const [y, end] of rows) { expect(y - low).toBeLessThan(250); low = Math.max(low, end) }
   // The same program: nothing is lost or wired otherwise.
   expect(c.wires.map((w) => [w.id, w.parent, w.frame, w.from, w.to])).toEqual(d.wires.map((w) => [w.id, w.parent, w.frame, w.from, w.to]))
   expect(c.nodes.map((n) => [n.id, n.parent, n.props])).toEqual(d.nodes.map((n) => [n.id, n.parent, n.props]))

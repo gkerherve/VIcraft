@@ -1,0 +1,601 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Data: do two things go together?",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:pairs.csv"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 194,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 202
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "column": 0
+   },
+   "id": "n3",
+   "kind": "table_column",
+   "x": 224,
+   "y": 172
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "column": 1
+   },
+   "id": "n4",
+   "kind": "table_column",
+   "x": 224,
+   "y": 232
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "sig_fit",
+   "x": 316,
+   "y": 165
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "std",
+   "x": 316,
+   "y": 105
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "std",
+   "x": 316,
+   "y": 285
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "div",
+   "x": 446,
+   "y": 62
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "mul",
+   "x": 599,
+   "y": 53
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "bundle",
+   "x": 316,
+   "y": 225
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "bundle",
+   "x": 444,
+   "y": 179
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "array_build",
+   "x": 597,
+   "y": 164
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Force and thickness",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Measured, Line",
+    "looks": "points, line",
+    "xlabel": "Thickness (mm)",
+    "ylabel": "Force (N)"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 790,
+   "y": 171,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 480,
+    "h": 330
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "sub",
+   "x": 446,
+   "y": 239
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "What the line leaves over",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "histogram",
+    "bins": 14,
+    "normal": true,
+    "xlabel": "N",
+    "ylabel": "Pieces"
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "stat_graph",
+   "x": 588,
+   "y": 243,
+   "panel": {
+    "x": 510,
+    "y": 90,
+    "w": 400,
+    "h": 330
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Correlation: 1 is a perfect line",
+   "props": {
+    "style": "meter",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 1
+   },
+   "inputs": {},
+   "id": "r",
+   "kind": "num_indicator",
+   "x": 790,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 430,
+    "w": 260,
+    "h": 150
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Slope (N per mm)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "s",
+   "kind": "num_indicator",
+   "x": 435,
+   "y": 133,
+   "panel": {
+    "x": 300,
+    "y": 430,
+    "w": 160,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "n3",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "n4",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n5",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "n5",
+    "port": "Y"
+   },
+   "bend": [
+    282
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n6",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "n7",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "σ"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "σ"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   },
+   "bend": [
+    410
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "slope"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   },
+   "bend": [
+    382,
+    53,
+    591
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 0"
+   },
+   "bend": [
+    290,
+    161,
+    430
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "fit"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 0"
+   },
+   "bend": [
+    416
+   ],
+   "auto": true
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   },
+   "bend": [
+    290,
+    274,
+    438
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "fit"
+   },
+   "to": {
+    "node": "n14",
+    "port": "y"
+   },
+   "bend": [
+    400
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "r",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "slope"
+   },
+   "to": {
+    "node": "s",
+    "port": "value"
+   }
+  }
+ ]
+}
