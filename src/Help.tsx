@@ -21,7 +21,7 @@ const WIDTH = 330
 export function Help() {
   const [at, setAt] = useState<At>({})
   // From the right and the bottom, so that it stays at the side when the window changes.
-  const [spot, setSpot] = useState<{ r: number; b: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { r: 14, b: 78 } } catch { return { r: 14, b: 78 } } })
+  const [spot, setSpot] = useState<{ r: number; b: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { r: role === 'diagram' ? 214 : 14, b: 78 } } catch { return { r: role === 'diagram' ? 214 : 14, b: 78 } } })
   const doc = use((s) => s.doc), types = use((s) => s.types), problems = use((s) => s.problems)
   const live = useLive((l) => l.wires)
   useEffect(() => {

@@ -376,7 +376,9 @@ export function DiagramView() {
     if (!all.length || !r.width) return setView({ x: 20, y: 20, k: 1 })
     const x0 = Math.min(...all.map((n) => n.x)), y0 = Math.min(...all.map((n) => n.y)) - 20
     const x1 = Math.max(...all.map((n) => n.x + size(n).w)), y1 = Math.max(...all.map((n) => n.y + size(n).h)) + 20
-    const k = Math.min(1, (r.width - 40) / (x1 - x0), (r.height - 40) / (y1 - y0))
+    // Not under the palette, if that is at the right.
+    const p = document.querySelector('.palette:not(.helper)')?.getBoundingClientRect(), room = p && p.left > r.left + r.width / 2 ? p.left - r.left + 10 : r.width
+    const k = Math.min(1, (room - 40) / (x1 - x0), (r.height - 40) / (y1 - y0))
     setView({ k, x: 20 - x0 * k, y: 20 - y0 * k })
   }
   /** About the middle of the window; 0 shows all of the program. */

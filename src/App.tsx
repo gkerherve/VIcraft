@@ -12,7 +12,7 @@ import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
 import { StatusBar } from './StatusBar'
 import { Palette, findTool } from './Toolbars'
-import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, undo, use, useLive } from './store'
+import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
@@ -40,7 +40,7 @@ function Toolbar() {
       <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}</select>
       <span className="name"><b>{product}</b> · {around.map((l, k) => <span key={l.key}><button className="way" onClick={() => closeSub(k)} data-tip={`Back to ${l.doc.name}`}>{l.doc.name}</button> › </span>)}{name}{changed ? ' *' : ''}</span>
       <button onClick={() => windows('switch')} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
-      <button onClick={() => windows('tile')} data-tip="Both windows side by side|Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
+      <button onClick={fitWindows} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
   )
 }
@@ -100,7 +100,7 @@ const acts: Record<string, () => void> = {
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
   grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
-  switch: () => windows('switch'), tile: () => windows('tile'),
+  switch: () => windows('switch'), tile: fitWindows,
 }
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
 let last = { name: '', at: 0 }

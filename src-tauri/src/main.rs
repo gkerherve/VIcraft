@@ -33,30 +33,52 @@ async fn write_program(path: String, text: String) -> Result<(), String> {
     std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, p)).map_err(|e| format!("Could not save {path}: {e}"))
 }
 
-/// Front panel at the left, block diagram at the right, filling the screen.
-fn tile(app: &AppHandle) -> tauri::Result<()> {
+/// Front panel at the left, block diagram beside it, each only as large as what
+/// is in it. They stay where the panel is; the first time, in the middle.
+fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> tauri::Result<()> {
+    const GAP: f64 = 8.0;
     let (Some(panel), Some(main)) = (app.get_webview_window("panel"), app.get_webview_window("main")) else { return Ok(()) };
-    let Some(m) = main.current_monitor()?.or(app.primary_monitor()?) else { return Ok(()) };
+    // A window that fills the screen was made so by hand.
+    if main.is_fullscreen()? || panel.is_fullscreen()? {
+        return Ok(());
+    }
+    let fresh = !panel.is_visible()?;
+    let Some(m) = (if fresh { &main } else { &panel }).current_monitor()?.or(app.primary_monitor()?) else { return Ok(()) };
     let area = m.work_area();
     let (at, size): (LogicalPosition<f64>, LogicalSize<f64>) = (area.position.to_logical(m.scale_factor()), area.size.to_logical(m.scale_factor()));
-    let left = (size.width * 0.42).round();
     // Sizes are without the title bar.
     let bar = main.outer_size()?.height.saturating_sub(main.inner_size()?.height) as f64 / m.scale_factor();
     let bar = if bar > 0.0 { bar } else { 28.0 };
-    let place = |w: &WebviewWindow, x: f64, width: f64| {
+    // Never the whole screen: nine tenths of it at most.
+    let (most_w, most_h) = (size.width * 0.9, size.height * 0.9 - bar);
+    let fit = |(w, h): (f64, f64)| (w.min(most_w), h.min(most_h));
+    let ((pw, ph), (mw, mh)) = (fit(panel_size), fit(main_size));
+    // Side by side; where there is no room for that, one partly over the other,
+    // the diagram further to the right and lower down.
+    let beside = pw + GAP + mw <= most_w;
+    let dx = if beside { pw + GAP } else { most_w - mw };
+    let dy = if beside { 0.0 } else { (most_h - mh).clamp(0.0, ph) };
+    let (over, under) = (size.width - pw.max(dx + mw), size.height - bar - ph.max(dy + mh));
+    let (x, y) = if fresh {
+        (at.x + over / 2.0, at.y + under / 3.0)
+    } else {
+        let now: LogicalPosition<f64> = panel.outer_position()?.to_logical(m.scale_factor());
+        (now.x.min(at.x + over).max(at.x), now.y.min(at.y + under).max(at.y))
+    };
+    let place = |w: &WebviewWindow, x: f64, y: f64, width: f64, height: f64| {
         w.unmaximize()?;
-        w.set_position(LogicalPosition::new(x, at.y))?;
-        w.set_size(LogicalSize::new(width, size.height - bar))?;
+        w.set_size(LogicalSize::new(width, height))?;
+        w.set_position(LogicalPosition::new(x, y))?;
         w.show()
     };
-    place(&panel, at.x, left)?;
-    place(&main, at.x + left, size.width - left)
+    place(&panel, x, y, pw, ph)?;
+    place(&main, x + dx, y + dy, mw, mh)
 }
 
 #[tauri::command]
-async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<App>>, what: String) -> Result<(), String> {
+async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<App>>, what: String, panel: Option<(f64, f64)>, diagram: Option<(f64, f64)>) -> Result<(), String> {
     match what.as_str() {
-        "tile" => tile(&app),
+        "tile" => arrange(&app, panel.unwrap_or((720.0, 600.0)), diagram.unwrap_or((900.0, 600.0))).and_then(|_| window.set_focus()),
         "quit" => {
             // Lets go of the serial ports in good order.
             let _ = engine.call("abort", Value::Null);
@@ -102,7 +124,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?, &line()?, &item("palette", "Floating Palette", "CmdOrCtrl+K")?, &item("help", "Help Window", "Ctrl+H")?, &item("grid", "Snap to Grid", "CmdOrCtrl+G")?,
     ])?;
     let window = Submenu::with_items(app, "Window", true, &[
-        &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Tile Left and Right", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
+        &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Fit Both Windows, Side by Side", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
     ])?;
     Menu::with_items(app, &[&own, &file, &edit, &view, &operate, &window])
 }
@@ -125,8 +147,15 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows])
         .setup(|app| {
-            tile(app.handle())?;
-            app.get_webview_window("main").unwrap().set_focus()?;
+            // The page shows the windows, once it knows how large they must be.
+            // Should it fail, they still have to come.
+            let app = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(4));
+                if app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(false)) {
+                    let _ = arrange(&app, (720.0, 600.0), (900.0, 600.0));
+                }
+            });
             Ok(())
         })
         .on_window_event(|w, e| {

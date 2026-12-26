@@ -76,6 +76,13 @@ const right: Group[] = [
   ['Arduino', '∞', colours.board], ['Serial', '⇄', colours.serial], ['File I/O', '🗎', '#5a6472'], ['Dialog & Error', '!', colours.err],
 ]
 
+/** The palette's headings, as in LabVIEW, with the groups under each. */
+const sections: [string, string[]][] = [
+  ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'File I/O', 'Dialog & Error', 'Sub-VIs']],
+  ['Mathematics and signals', ['Mathematics', 'Signal Processing']],
+  ['Instruments', ['Arduino', 'Serial']],
+  ['Controls and indicators', ['Numeric controls', 'Boolean controls', 'String controls', 'Array controls', 'Graph controls']],
+]
 const of = (group: string) => entries.filter((e) => e.group === group)
 /** A picture; a sub-VI of one's own shows its name. */
 const Face = ({ e }: { e: Entry }) => (e.props?.sub ? <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
@@ -112,7 +119,9 @@ export function findTool() {
 export function Palette() {
   const [group, setGroup] = useState<string | null>(null)
   const [q, setQ] = useState('')
-  const [at, setAt] = useState<{ x: number; y: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { x: innerWidth - 212, y: 52 } } catch { return { x: innerWidth - 212, y: 52 } } })
+  const [shut, setShut] = useState<string[]>([])
+  const [over, setOver] = useState('')
+  const [at, setAt] = useState<{ x: number; y: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { x: 1e5, y: 52 } } catch { return { x: 1e5, y: 52 } } })
   const box = useRef<HTMLElement>(null), find = useRef<HTMLInputElement>(null)
   const panel = role === 'panel'
   useEffect(() => {
@@ -122,11 +131,14 @@ export function Palette() {
     addEventListener('klab-find', go)
     return () => removeEventListener('klab-find', go)
   }, [])
+  // It stays at the edge when the window changes.
+  const [, again] = useState(0)
+  useEffect(() => { const f = () => again((k) => k + 1); f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
   // Always so that its title can be taken hold of.
   const inside = (p: { x: number; y: number }) => ({ x: Math.max(0, Math.min(innerWidth - (box.current?.offsetWidth ?? 200) - 2, p.x)), y: Math.max(36, Math.min(innerHeight - (box.current?.offsetHeight ?? 330) - 26, p.y)) })
   const drag = (e: RPointer<HTMLElement>) => {
     if (e.button !== 0 || (e.target as Element).closest('button')) return
-    const el = e.currentTarget, dx = e.clientX - at.x, dy = e.clientY - at.y
+    const el = e.currentTarget, dx = e.clientX - inside(at).x, dy = e.clientY - inside(at).y
     el.setPointerCapture(e.pointerId)
     el.onpointermove = (m) => setAt(inside({ x: m.clientX - dx, y: m.clientY - dy }))
     el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; setAt((p) => (localStorage.setItem(placeKey, JSON.stringify(p)), p)) }
@@ -141,24 +153,31 @@ export function Palette() {
   return (
     <aside className="palette" ref={box} style={{ left: p.x, top: p.y }} aria-label="Palette" onPointerDown={(e) => e.stopPropagation()}>
       <div className="top" onPointerDown={drag}>
-        {group && !q && <button aria-label="Back" onClick={() => setGroup(null)}>‹</button>}
-        <b>{q ? 'Found' : group ?? (panel ? 'Controls' : 'Functions')}</b>
+        <b>{panel ? 'Controls' : 'Functions'}</b>
         <button aria-label="Close the palette" onClick={togglePalette}>✕</button>
       </div>
+      <div className="search">
+        <button aria-label="Up to all groups" data-tip="Up to all groups" disabled={!group && !q} onClick={() => { setGroup(null); setQ('') }}><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2.500 13.500 8H10v5.500H6V8H2.500z" fill="currentColor" /></svg></button>
       <input ref={find} placeholder="Find" aria-label="Find in the palette" value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } if (e.key === 'Enter' && list?.[0]) { place(list[0]); e.currentTarget.blur() } }} />
-      <fieldset className="tiles" disabled={panel && running}>
-        {list ? <>
+      </div>
+      <fieldset className="shelf" disabled={panel && running} onPointerOver={(e) => setOver((e.target as Element).closest('.tile')?.getAttribute('aria-label') ?? '')} onPointerLeave={() => setOver('')}>
+        {list ? <><h5>{q ? 'Found' : group}</h5><div className="tiles">
           {group === 'Sub-VIs' && !q && !panel && <>
-            <button className="tile" disabled={!some} onClick={createSub} data-tip="Create from the selection|Turns the selected blocks into one block."><i>▣+</i><span>From selection</span></button>
-            <button className="tile" onClick={fromFile} data-tip="From a file|Puts a saved program in as a block."><i><Icon name="open" /></i><span>From a file</span></button>
+            <button className="tile" aria-label="Create from the selection" disabled={!some} onClick={createSub} data-tip="Create from the selection|Turns the selected blocks into one block."><i>▣+</i><span>From selection</span></button>
+            <button className="tile" aria-label="From a file" onClick={fromFile} data-tip="From a file|Puts a saved program in as a block."><i><Icon name="open" /></i><span>From a file</span></button>
           </>}
           {list.map((e) => <Tile key={e.title + (e.props?.sub ?? '')} e={e} pick={place} />)}
           {!list.length && <p>Nothing of that name.</p>}
-        </> : [...left, ...right].filter(([name]) => name === 'Sub-VIs' ? !panel : of(name).some(ok)).map(([name]) => (
-          <button key={name} className="tile group" onClick={() => setGroup(name)} aria-label={name} data-tip={name}><Picture kind={name} /><span>{name}</span></button>
-        ))}
+        </div></> : sections.map(([title, names]) => {
+          const here = names.filter((name) => (name === 'Sub-VIs' ? !panel : of(name).some(ok))), closed = shut.includes(title)
+          return here.length > 0 && <section key={title}>
+            <h5><button aria-expanded={!closed} onClick={() => setShut(closed ? shut.filter((t) => t !== title) : [...shut, title])}><u className={closed ? 'closed' : ''} />{title}</button></h5>
+            {!closed && <div className="tiles">{here.map((name) => <button key={name} className="tile group" onClick={() => { setGroup(name); setOver('') }} aria-label={name}><Picture kind={name} /></button>)}</div>}
+          </section>
+        })}
       </fieldset>
+      <output>{over || (list ? 'Click a tool, then the place for it' : 'Click a group to open it')}</output>
     </aside>
   )
 }

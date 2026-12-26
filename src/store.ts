@@ -7,6 +7,7 @@ import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
 import type { Doc, Part, Term } from './model'
 import * as S from './subvi'
+import { sizes } from './windowSize'
 import type { Entry } from './Toolbars'
 
 export interface Problem { node: string | null; wire: string | null; message: string }
@@ -401,6 +402,12 @@ export async function insertSub(): Promise<string | null> {
     return null
   }
 }
+/** Both windows just large enough for the program, side by side. */
+export async function fitWindows() {
+  await windows('tile', sizes(state.doc, role === 'panel' || state.palette))
+  // Once the page has its new size.
+  setTimeout(() => dispatchEvent(new CustomEvent('klab-zoom', { detail: 0 })), 150)
+}
 export async function load(doc: Doc, path: string | null) {
   if (state.running) await abort()
   joined = ''
@@ -408,6 +415,7 @@ export async function load(doc: Doc, path: string | null) {
   set({ around: [], doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
   setLive(nothing)
   check()
+  if (inApp) await fitWindows()
 }
 async function mayLeave() {
   if (!dirty(state)) return true
