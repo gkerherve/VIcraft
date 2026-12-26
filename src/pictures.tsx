@@ -89,7 +89,7 @@ export const drawn: Record<string, string> = {
 }
 const same = (names: Record<string, string>) => { for (const [k, v] of Object.entries(names)) drawn[k] = drawn[v] }
 // The groups of the palette wear the picture of one of their tools.
-same({ Structures: 'while', Numeric: 'add', Mathematics: 'sin', Boolean: 'and', Comparison: 'gt', Array: 'array_build', Cluster: 'bundle', String: 'str_const', Timing: 'wait', 'Signal Processing': 'sig_sine', 'Sub-VIs': 'subvi', 'Numeric controls': 'Knob', 'Boolean controls': 'Switch', 'String controls': 'String Control', 'Lamps and signs': 'Round LED', 'Stop buttons': 'Stop Button', 'Knobs and sliders': 'Knob', 'Gauges and bars': 'Gauge', 'Array controls': 'Numeric Array Control', 'Graph controls': 'Waveform Graph', Arduino: 'arduino_open', Serial: 'serial_open', 'File I/O': 'file_write', 'Dialog & Error': 'error_status',
+same({ Structures: 'while', Numeric: 'add', Mathematics: 'sin', Boolean: 'and', Comparison: 'gt', Array: 'array_build', Cluster: 'bundle', String: 'str_const', Timing: 'wait', 'Sub-VIs': 'subvi', 'Numeric controls': 'Knob', 'Boolean controls': 'Switch', 'String controls': 'String Control', 'Lamps and signs': 'Round LED', 'Stop buttons': 'Stop Button', 'Knobs and sliders': 'Knob', 'Gauges and bars': 'Gauge', 'Array controls': 'Numeric Array Control', 'Graph controls': 'Waveform Graph', Arduino: 'arduino_open', Serial: 'serial_open', 'File I/O': 'file_write', 'Dialog & Error': 'error_status',
   num_control: 'Numeric Control', num_indicator: 'Numeric Indicator', bool_control: 'Switch', bool_indicator: 'Round LED', str_control: 'String Control', array_control: 'Numeric Array Control', graph: 'Waveform Graph', xy_graph: 'XY Graph', intensity_graph: 'Intensity Graph', stat_graph: 'Histogram Graph' })
 
 const hs = (inside: string) => inside + p('M4 25V28M12 25V28M20 25V28M28 25V28', K, 1), vs = (inside: string) => inside + p('M25 4H28M25 12H28M25 20H28M25 28H28', K, 1), G = '#dfe5ec', S = '#5c6773', ON = '#36c25f'
@@ -148,6 +148,7 @@ export const menuPicture = (text: string) => (menu[text] ? menu[text] : allShape
 const bands: Record<string, [string, string]> = {
   Numeric: ['NUM', DBL], Trigonometric: ['TRIG', '#2f6fb7'], Hyperbolic: ['HYP', '#2f6fb7'], Exponential: ['EXP', '#2f6fb7'], 'Discrete Math': ['DISCRETE', '#5b6bb5'], 'Special Functions': ['SPECIAL', '#7b41b3'], Formula: ['FORMULA', '#b3421f'],
   'Linear Algebra': ['LIN ALG', '#0a7d6c'], Fitting: ['FIT', '#138a3c'], Interpolation: ['INTERP', '#138a3c'], 'Integration & Differentiation': ['CALCULUS', '#2f6fb7'], Statistics: ['STAT', '#a0521b'], Probability: ['PROB', '#a0521b'], Polynomial: ['POLY', '#5b6bb5'], Geometry: ['GEOM', '#0a7d6c'], Array: ['ARRAY', DBL],
+  'Signal Generation': ['GENERATE', '#c2560a'], 'Signal Operation': ['SIGNAL', '#c2560a'], Windows: ['WINDOW', '#8a6a00'], Filters: ['FILTER', '#7b41b3'], 'Spectral Analysis': ['SPECTRUM', '#0a6f9c'], Transforms: ['TRANSF.', '#0a6f9c'], 'Signal Measurement': ['MEASURE', '#138a3c'],
 }
 const sized = (s: string) => { const n = [...s].filter((c) => !/\p{M}/u.test(c)).length; return n < 3 ? 15 : n === 3 ? 12 : n === 4 ? 10 : n === 5 ? 8.500 : n < 8 ? 7 : 5.800 }
 for (const s of list as { kind: string; group: string; symbol?: string; help?: string }[]) if (s.help && !drawn[s.kind]) {
@@ -155,7 +156,8 @@ for (const s of list as { kind: string; group: string; symbol?: string; help?: s
   const [name, c] = bands[s.group] ?? ['', K]
   drawn[s.kind] = s.group === 'Constants' ? tag(sign, DBL, Math.min(13, q)) : vi(name, c, t(sign, 16, 19.5 + q * 0.35, q))
 }
-Object.assign(drawn, { Constants: drawn.c_pi, 'Discrete Math': drawn.gcd, 'Special Functions': drawn.gamma, Formula: drawn.formula, 'Linear Algebra': drawn.mat_mul, Trigonometric: drawn.sin, Hyperbolic: drawn.sinh, Exponential: drawn.exp, Fitting: drawn.fit_poly, Interpolation: drawn.interpolate, 'Integration & Differentiation': drawn.area_steps, Statistics: drawn.mean, Probability: drawn.normal_cdf, Polynomial: drawn.poly_value, Geometry: drawn.to_polar })
+Object.assign(drawn, { Constants: drawn.c_pi, 'Discrete Math': drawn.gcd, 'Special Functions': drawn.gamma, Formula: drawn.formula, 'Linear Algebra': drawn.mat_mul, Trigonometric: drawn.sin, Hyperbolic: drawn.sinh, Exponential: drawn.exp, Fitting: drawn.fit_poly, Interpolation: drawn.interpolate, 'Integration & Differentiation': drawn.area_steps, Statistics: drawn.mean, Probability: drawn.normal_cdf, Polynomial: drawn.poly_value, Geometry: drawn.to_polar,
+  'Signal Generation': drawn.sig_sine, 'Signal Operation': drawn.sig_convolve, Windows: drawn.sig_window_make, Filters: drawn.sig_low, 'Spectral Analysis': drawn.sig_fft, Transforms: drawn.sig_fft_complex, 'Signal Measurement': drawn.sig_transitions })
 
 export const hasPicture = (name: string) => name in drawn
 /** Shapes that are the whole block; the others are drawn in a frame. */

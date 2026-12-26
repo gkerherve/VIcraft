@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 54, title: 'Signals', points: ['75 new blocks: waves, pulses and noise, convolution, correlation, windows, spectra, spectrograms, wavelets, and measurements of tones and pulses.', 'Digital filters: Butterworth, Chebyshev, Bessel, elliptic, FIR, notch, median, Savitzky-Golay, Kalman and more.', 'Seven new examples under Signals.'] },
   { version: 53, title: 'Closing, as in LabVIEW', points: ['Closing the Block Diagram only puts it away; Ctrl+E brings it back. Closing the Front Panel closes the program.', 'After that you are back at Getting Started, with all that you have opened, also the examples.', 'A changed program asks: Save, Don’t Save or Cancel.'] },
   { version: 52, title: 'Mathematics', points: ['More than 200 new blocks: trigonometry, special functions, matrices, curve fitting, interpolation, integrals, differential equations, statistics and tests, probability, polynomials, geometry and constants.', 'The Formula block works out what you write, such as a*sin(x)+b.', 'New examples: Formula, Curve fitting, Pendulum, Linear equations and Statistics.'] },
   { version: 51, title: 'All the events', points: ['An Event Structure also waits for the mouse, the wheel, keys, the focus, the panel’s size, and events of your own.', 'Five new examples under “Events”.'] },

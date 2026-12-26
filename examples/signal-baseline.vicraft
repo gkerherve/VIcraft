@@ -1,0 +1,536 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Signals: peaks on a sloping ground",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "from": 0,
+    "to": 100,
+    "step": 0.1
+   },
+   "id": "n1",
+   "kind": "range",
+   "x": 130,
+   "y": 149
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Stiffness (power of ten)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 6,
+    "min": 2,
+    "max": 9
+   },
+   "inputs": {},
+   "id": "stiff",
+   "kind": "num_control",
+   "x": 414,
+   "y": 232,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 240,
+    "h": 86
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "20 + 30*exp(-x/40) + 40*exp(-(x-30)^2/4) + 25*exp(-(x-55)^2/8) + 15*exp(-(x-75)^2/3)"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "str_const",
+   "x": 40,
+   "y": 107
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "formula",
+   "x": 312,
+   "y": 112
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 1001,
+    "std dev": 0.5
+   },
+   "id": "n5",
+   "kind": "sig_gnoise",
+   "x": 317,
+   "y": 191
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "add",
+   "x": 425,
+   "y": 128
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "asymmetry": 0.005
+   },
+   "id": "n7",
+   "kind": "sig_baseline",
+   "x": 610,
+   "y": 155
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "bundle",
+   "x": 610,
+   "y": 95
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "bundle",
+   "x": 716,
+   "y": 216
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "array_build",
+   "x": 831,
+   "y": 103
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Measured, and the ground found",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Measured, Ground"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1011,
+   "y": 109,
+   "panel": {
+    "x": 20,
+    "y": 116,
+    "w": 640,
+    "h": 230
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width": 15
+   },
+   "id": "n12",
+   "kind": "sig_savgol",
+   "x": 711,
+   "y": 146
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 831,
+   "y": 163
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Without the ground, smoothed",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "xy_graph",
+   "x": 1011,
+   "y": 172,
+   "panel": {
+    "x": 20,
+    "y": 356,
+    "w": 640,
+    "h": 230
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n15",
+   "kind": "array_maxmin",
+   "x": 716,
+   "y": 86
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Highest peak (true: 40)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "num_indicator",
+   "x": 822,
+   "y": 57,
+   "panel": {
+    "x": 280,
+    "y": 20,
+    "w": 200,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "formula"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n4",
+    "port": "x"
+   },
+   "bend": [
+    266
+   ],
+   "auto": true
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "y"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "noise"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n7",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "stiff",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "stiffness (log)"
+   },
+   "bend": [
+    574
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 0"
+   },
+   "bend": [
+    266
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n9",
+    "port": "element 0"
+   },
+   "bend": [
+    584
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "baseline"
+   },
+   "to": {
+    "node": "n9",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 0"
+   },
+   "bend": [
+    658,
+    130,
+    823
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 1"
+   },
+   "bend": [
+    768
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "flat"
+   },
+   "to": {
+    "node": "n12",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   },
+   "bend": [
+    208,
+    265,
+    823
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "filtered"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "f",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "flat"
+   },
+   "to": {
+    "node": "n15",
+    "port": "array"
+   },
+   "bend": [
+    681
+   ],
+   "auto": true
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "max"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  }
+ ]
+}

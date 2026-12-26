@@ -31,6 +31,7 @@ fn every_example_runs_without_an_error() {
 /// engine down. What needs a board, a port, a file or a cluster is tested elsewhere.
 #[test]
 fn every_block_runs_by_itself() {
+    let mut bad: Vec<String> = vec![];
     let list: Value = serde_json::from_str(include_str!("../catalogue.json")).unwrap();
     let list = list.as_array().or(list["nodes"].as_array()).unwrap();
     let mut tried = 0;
@@ -44,6 +45,7 @@ fn every_block_runs_by_itself() {
             "str" => ("str_const", json!({"value": "a,b"})),
             "[[dbl]]" => ("array_const", json!({"type": "[[dbl]]", "value": [[4, 1, 2], [1, 3, 0], [2, 0, 5]]})),
             "[dbl]" if table || ["cross", "rotate_3d"].contains(&kind) => ("array_const", json!({"type": "[dbl]", "value": [3.0, 1.0, 2.0]})),
+            "[dbl]" if kind.starts_with("sig_") => ("array_const", json!({"type": "[dbl]", "value": (0..200).map(|k| (k as f64 * 0.31).sin() + (k % 7) as f64 + 1.5).collect::<Vec<_>>()})),
             "[dbl]" | "[T]" => ("array_const", json!({"type": "[dbl]", "value": [3.0, 1.0, 2.0, 5.0, 4.0]})),
             "[i32]" => ("array_const", json!({"type": "[i32]", "value": [65, 66]})),
             "[bool]" => ("array_const", json!({"type": "[bool]", "value": [true, false]})),
@@ -51,13 +53,13 @@ fn every_block_runs_by_itself() {
             _ => return None,
         });
         let ins = s["in"].as_array().unwrap();
-        if s["out"].as_array().unwrap().is_empty() || kind.starts_with("file_") || ["array_build", "bundle", "str_concat", "wire_in", "subvi"].contains(&kind) || ins.iter().any(|p| feed(p["type"].as_str().unwrap()).is_none()) { continue; }
+        if s["out"].as_array().unwrap().is_empty() || kind.starts_with("file_") || kind == "sig_wavelet_back" /* takes only what Wavelet Transform gives */ || ["array_build", "bundle", "str_concat", "wire_in", "subvi"].contains(&kind) || ins.iter().any(|p| feed(p["type"].as_str().unwrap()).is_none()) { continue; }
         let node = |id: String, kind: &str, props: Value| json!({"id": id, "kind": kind, "x": 0, "y": 0, "parent": null, "frame": 0, "label": "", "props": props, "inputs": {}});
         let mut nodes = vec![node("it".into(), kind, if s["props"].is_null() { json!({}) } else { s["props"].clone() })];
         let mut wires = Vec::new();
         for (k, p) in ins.iter().enumerate() {
             // Left open, an input has its own value; a formula knows its names.
-            if p["type"] == "str" && !p["default"].is_null() { continue; }
+            if (p["type"] == "str" || kind.starts_with("sig_")) && !p["default"].is_null() { continue; }
             let (from, props) = match p["name"].as_str().unwrap() {
                 "formulas" => ("array_const", json!({"type": "[str]", "value": ["y1", "-y0"]})),
                 "start values" | "start" if p["type"] == "[dbl]" => ("array_const", json!({"type": "[dbl]", "value": [1, 0]})),
@@ -75,8 +77,9 @@ fn every_block_runs_by_itself() {
             if s["running"] == false { break s; }
             std::thread::sleep(Duration::from_millis(1));
         };
-        assert_eq!(s["failure"], json!(null), "{kind}");
+        if !s["failure"].is_null() { bad.push(format!("{kind}: {}", s["failure"]["message"])); }
         tried += 1;
     }
-    assert!(tried > 280, "only {tried} blocks tried");
+    assert!(bad.is_empty(), "{bad:#?}");
+    assert!(tried > 350, "only {tried} blocks tried");
 }

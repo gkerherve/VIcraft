@@ -1,0 +1,428 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Signals: spectrogram of a siren",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 1048.8,
+   "h": 322,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Highest tone (Hz)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 700,
+    "min": 100,
+    "max": 900
+   },
+   "inputs": {},
+   "id": "top",
+   "kind": "num_control",
+   "x": 90,
+   "y": 96,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 220,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Samples in a piece",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 256,
+    "min": 32,
+    "max": 1024
+   },
+   "inputs": {},
+   "id": "size",
+   "kind": "num_control",
+   "x": 436,
+   "y": 223,
+   "panel": {
+    "x": 260,
+    "y": 20,
+    "w": 190,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 8000,
+    "amplitude": 1,
+    "from Hz": 50,
+    "rate Hz": 2000
+   },
+   "id": "n4",
+   "kind": "sig_chirp",
+   "x": 232,
+   "y": 74
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 8000,
+    "amplitude": 1,
+    "frequency Hz": 300,
+    "rate Hz": 2000,
+    "decay s": 1.5
+   },
+   "id": "n5",
+   "kind": "sig_damped",
+   "x": 237,
+   "y": 154
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "add",
+   "x": 346,
+   "y": 95
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 8000,
+    "std dev": 0.3
+   },
+   "id": "n7",
+   "kind": "sig_gnoise",
+   "x": 344,
+   "y": 178
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "add",
+   "x": 447,
+   "y": 103
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 2000
+   },
+   "id": "n9",
+   "kind": "sig_spectrogram",
+   "x": 593,
+   "y": 133
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "The sound",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "x",
+   "kind": "graph",
+   "x": 594,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 116,
+    "w": 700,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Frequency against time (dB)",
+   "props": {
+    "auto": false,
+    "min": -60,
+    "max": 0,
+    "map": "inferno",
+    "xlabel": "Piece",
+    "ylabel": "Frequency line"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "intensity_graph",
+   "x": 705,
+   "y": 128,
+   "panel": {
+    "x": 20,
+    "y": 276,
+    "w": 700,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 1
+   },
+   "id": "n12",
+   "kind": "array_index",
+   "x": 714,
+   "y": 181
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Hz from line to line",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "df",
+   "kind": "num_indicator",
+   "x": 911,
+   "y": 188,
+   "panel": {
+    "x": 470,
+    "y": 20,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 200
+   },
+   "id": "n14",
+   "kind": "wait",
+   "x": 90,
+   "y": 286
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 930.8,
+   "y": 286,
+   "panel": {
+    "x": 660,
+    "y": 25,
+    "w": 60,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "top",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "to Hz"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "chirp"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "wave"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "noise"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "size",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "segment"
+   },
+   "bend": [
+    560
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "x",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "picture"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "frequencies"
+   },
+   "to": {
+    "node": "n12",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "element"
+   },
+   "to": {
+    "node": "df",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

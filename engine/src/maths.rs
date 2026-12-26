@@ -128,7 +128,7 @@ fn pairs(x: &[&Value]) -> (Vec<f64>, Vec<f64>) {
     (a, b)
 }
 /// Any formula (Levenberg and Marquardt): the numbers and their errors.
-fn nonlinear(f: &dyn Fn(f64, &[f64]) -> f64, x: &[f64], y: &[f64], start: &[f64]) -> Result<(Vec<f64>, Vec<f64>), String> {
+pub fn nonlinear(f: &dyn Fn(f64, &[f64]) -> f64, x: &[f64], y: &[f64], start: &[f64]) -> Result<(Vec<f64>, Vec<f64>), String> {
     let p = start.len();
     need(x.len() >= p && p > 0, "There are fewer points than numbers to find.")?;
     let miss = |a: &[f64]| x.iter().zip(y).map(|(x, y)| (y - f(*x, a)).powi(2)).sum::<f64>();

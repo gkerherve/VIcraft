@@ -220,3 +220,132 @@ fn odd_values_do_no_harm() {
         }
     }
 }
+
+#[test]
+fn signals_are_made_and_measured() {
+    let near1 = |a: &Json, b: f64, by: f64| assert!((a.as_f64().unwrap() - b).abs() <= by, "{a} instead of {b}");
+    // The strongest tone, between two lines of the FFT.
+    let v: Vec<f64> = (0..1000).map(|k| 2.5 * (std::f64::consts::TAU * 50.37 * k as f64 / 1000.0 + 0.5).sin() + 1.0).collect();
+    is_by("sig_tone", json!([v, 1000]), json!([50.37, 2.5, 0.5f64.to_degrees(), 1]), 1e-9);
+    let v: Vec<f64> = (0..4000).map(|k| { let t = std::f64::consts::TAU * 100.0 * k as f64 / 4000.0; t.sin() + 0.03 * (2.0 * t).sin() + 0.04 * (3.0 * t).sin() }).collect();
+    let d = run("sig_distortion", json!([v, 4000]));
+    near1(&d[0], 100.0, 1e-3); near1(&d[1], 5.0, 1e-3);
+    assert!(d[2].as_f64().unwrap() > 90.0); near1(&d[3], 26.02, 0.01);
+    let s = run("sig_square", json!([200, 2, 10, 1000, 0, 25]))[0].clone();
+    assert!(s[0] == 2.0 && s[24] == 2.0 && s[25] == -2.0 && s[99] == -2.0 && s[100] == 2.0);
+    let up: Vec<f64> = (0..400).map(|k| match k % 100 { t @ 0..=9 => t as f64 / 10.0, 10..=39 => 1.0, t @ 40..=49 => 1.0 - (t - 40) as f64 / 10.0, _ => 0.0 }).collect();
+    is_by("sig_transitions", json!([up, 1000]), json!([0, 1, 0.1, 10, 40, 0.04, 0.008, 0.008]), 1e-9);
+    is("sig_crossings", json!([[-1, 1, -1, 1], 0]), json!([[0.5, 2.5], 2]));
+    is("sig_trigger", json!([[0, 0, 1, 2], 0.5]), json!([[1, 2], true, 1.5]));
+    is("sig_limits", json!([[1, 5, 2], [0], [4]]), json!([false, [1]]));
+    is("sig_triangle", json!([4, 1, 1, 4]), json!([[0, 1, 0, -1]]));
+    // Between samples it goes by the shape of the top, so not to the last digit.
+    is_by("sig_find_delay", json!([[0, 1, 3, 1, 0, 0, 0, 0], [0, 0, 0, 0, 1, 3, 1, 0], 10]), json!([0.3]), 0.02);
+}
+
+#[test]
+fn signals_are_changed_and_come_back() {
+    is("sig_convolve", json!([[1, 2, 3], [0, 1, 0.5]]), json!([[0, 1, 2.5, 4, 1.5]]));
+    // Long ones go through the FFT; the same must come out.
+    let (a, b): (Vec<f64>, Vec<f64>) = ((0..90).map(|k| ((k * k) % 17) as f64).collect(), (0..60).map(|k| ((k * 7) % 11) as f64).collect());
+    let c = run("sig_convolve", json!([a, b]))[0].clone();
+    let want: f64 = (0..60).map(|j| a[70 - j] * b[j]).sum();
+    assert!(near(&c[70], &json!(want), 1e-10));
+    is_by("sig_deconvolve", json!([c, b]), json!([a]), 1e-6);
+    let x = json!([1, 4, -2, 0.5, 3, 7, -1, 2, 2, 0, 5, 1, 1, 9, 3, 4]);
+    let f = run("sig_fft_complex", json!([x]));
+    is("sig_ifft", json!([f[0], f[1]]), json!([x]));
+    is("sig_dct", json!([[1, 2, 3]]), json!([[6.0 / 3f64.sqrt(), -2f64.sqrt(), 0]]));
+    is("sig_idct", json!([run("sig_dct", json!([x]))[0]]), json!([x]));
+    for k in 0..3 { is("sig_wavelet_back", json!([run("sig_wavelet", json!([x, k, 2]))[0], k]), json!([x])); }
+    is("sig_walsh", json!([[1, 1, -1, -1]]), json!([[0, 0, 1, 0]]));
+    is("sig_unwrap", json!([[170, -170, -150, 170], 1]), json!([[170, 190, 210, 170]]));
+    is("sig_shift", json!([[1, 2, 3], 1]), json!([[0, 1, 2]]));
+    is("sig_shift", json!([[1, 2, 3], -1, true]), json!([[2, 3, 1]]));
+    is("sig_detrend", json!([[1, 3, 5]]), json!([[0, 0, 0], 2, 1]));
+    let slow: Vec<f64> = (0..200).map(|k| (std::f64::consts::TAU * 3.0 * k as f64 / 200.0).sin()).collect();
+    let r = run("sig_resample", json!([slow, 200, 100]))[0].clone();
+    assert!((20..80).all(|k| (r[k].as_f64().unwrap() - slow[2 * k]).abs() < 1e-3));
+    let h = run("sig_hilbert", json!([slow, 200]));
+    assert!(near(&h[0][100], &json!(1), 1e-9) && near(&h[2][100], &json!(3), 1e-9));
+}
+
+#[test]
+fn filters_have_the_shape_they_are_named_for() {
+    // The gain at a frequency, with half the rate at point 500.
+    let gain = |band: i32, design: i32, lo: f64, hi: f64, order: i32, at: &[f64]| -> Vec<f64> {
+        at.iter().map(|f| { let f = f.max(1e-9); let points = 1001.0; let _ = points; let s = vicraft_engine::filters::design(&vicraft_engine::filters::Ask { band, design, order: order as usize, low: lo / 1000.0, high: hi / 1000.0, ripple: 1.0, stop: 50.0 }).unwrap(); 20.0 * vicraft_engine::filters::answer(&s, f / 1000.0).norm().log10() }).collect()
+    };
+    let about = |v: f64, want: f64, by: f64, what: &str| assert!((v - want).abs() < by, "{what}: {v} dB instead of {want}");
+    for order in 1..=9 {
+        for design in [0, 3] {
+            let g = gain(0, design, 100.0, 0.0, order, &[0.0, 100.0, 400.0]);
+            about(g[0], 0.0, 1e-6, "low-pass at 0"); about(g[1], -3.0103, 1e-3, "low-pass at its edge");
+            let g = gain(1, design, 100.0, 0.0, order, &[500.0, 100.0]);
+            about(g[0], 0.0, 1e-6, "high-pass at the top"); about(g[1], -3.0103, 1e-3, "high-pass at its edge");
+            let g = gain(2, design, 100.0, 200.0, order, &[100.0, 200.0]);
+            about(g[0], -3.0103, 1e-3, "band-pass, low edge"); about(g[1], -3.0103, 1e-3, "band-pass, high edge");
+            let g = gain(3, design, 100.0, 200.0, order, &[0.0, 100.0, 200.0]);
+            about(g[0], 0.0, 1e-6, "band-stop at 0"); about(g[1], -3.0103, 1e-3, "band-stop, low edge"); about(g[2], -3.0103, 1e-3, "band-stop, high edge");
+        }
+        // Chebyshev and elliptic: 1 dB at the edge and never more before it; 50 dB beyond.
+        let inside: Vec<f64> = (0..=200).map(|k| k as f64 / 2.0).collect();
+        for design in [1, 4] {
+            about(gain(0, design, 100.0, 0.0, order, &[100.0])[0], -1.0, 1e-3, "ripple at the edge");
+            assert!(gain(0, design, 100.0, 0.0, order, &inside).iter().all(|g| *g < 1e-6 && *g > -1.0 - 1e-6), "{design} of order {order} leaves its band");
+        }
+        if order > 1 {
+            let out: Vec<f64> = (100..500).map(f64::from).collect();
+            let g = gain(0, 2, 100.0, 0.0, order, &out);
+            about(g[0], -50.0, 1e-3, "inverse Chebyshev at its edge");
+            assert!(g.iter().all(|g| *g < -50.0 + 1e-3));
+        }
+    }
+    // The elliptic one of order 5 is beyond 50 dB soon after its edge; Butterworth is not.
+    let far: Vec<f64> = (150..500).map(f64::from).collect();
+    assert!(gain(0, 4, 100.0, 0.0, 5, &far).iter().all(|g| *g < -49.9) && gain(0, 0, 100.0, 0.0, 5, &[150.0])[0] > -25.0);
+    // On a real signal: 5 Hz stays, 200 Hz goes, and nothing is delayed.
+    let tone = |f: f64| (0..200).map(|k| (std::f64::consts::TAU * f * k as f64 / 1000.0).sin()).collect::<Vec<_>>();
+    let mix: Vec<f64> = tone(10.0).iter().zip(tone(200.0)).map(|(a, b)| a + b).collect();
+    for (kind, given) in [("sig_iir", json!([mix, 0, 0, 1000, 50, 100, 4, 0.5, 60, true])), ("sig_fir", json!([mix, 0, 1000, 50])), ("sig_band", json!([mix, 1000, 0, 50]))] {
+        let y = run(kind, given)[0].clone();
+        assert!((60..140).all(|k| (y[k].as_f64().unwrap() - tone(10.0)[k]).abs() < 0.02), "{kind} does not give the slow tone back");
+    }
+    is("sig_iir_apply", json!([[1, 0, 0, 0], [1], [1, -0.5]]), json!([[1, 0.5, 0.25, 0.125]]));
+    is("sig_median", json!([[1, 1, 9, 1, 1], 3]), json!([[1, 1, 1, 1, 1]]));
+    let cubic: Vec<f64> = (0..20).map(|k| (k as f64).powi(3)).collect();
+    is_by("sig_savgol", json!([cubic, 7, 3]), json!([cubic]), 1e-9);
+    is_by("sig_savgol", json!([cubic, 7, 3, 1]), json!([(0..20).map(|k| 3.0 * (k as f64).powi(2)).collect::<Vec<_>>()]), 1e-9);
+    is("sig_hampel", json!([[1, 1.1, 0.9, 50, 1, 1.1, 0.9], 7, 3]), json!([[1, 1.1, 0.9, 1, 1, 1.1, 0.9], 1]));
+    let hill: Vec<f64> = (0..200).map(|k| 5.0 + 0.02 * k as f64 + 10.0 * (-0.5 * ((k as f64 - 100.0) / 4.0f64).powi(2)).exp()).collect();
+    let flat = run("sig_baseline", json!([hill, 5, 0.001]))[0].clone();
+    assert!(near(&flat[100], &json!(10), 0.02) && flat[20].as_f64().unwrap().abs() < 0.1);
+}
+
+#[test]
+fn spectra_have_the_right_size() {
+    let v: Vec<f64> = (0..1024).map(|k| 3.0 * (std::f64::consts::TAU * 128.0 * k as f64 / 1024.0).cos()).collect();
+    let a = run("sig_amp_phase", json!([v, 1024, 5]));
+    assert!(near(&a[0][128], &json!(128), 1e-12) && near(&a[1][128], &json!(3), 1e-9) && a[2][128].as_f64().unwrap().abs() < 1e-6);
+    is("sig_goertzel", json!([v, 1024, 128]), json!([3, 0]));
+    is_by("sig_zoom", json!([v, 1024, 127, 129, 3]), json!([null, [1.5, 3, 1.5]]), 1e-9);
+    // The area under the density is the mean square.
+    let ask = |kind: &str, x: Vec<Value>, outs: usize| { let Some(Fun::More(t, k)) = ops::named(kind) else { panic!() }; let mut out = vec![Value::Empty; outs]; ops::more(t, k, &x.iter().collect::<Vec<_>>(), &mut out).unwrap(); out };
+    let noise = ask("sig_gnoise", vec![Value::Int(100_000), Value::Num(2.0)], 1).remove(0);
+    let p = ask("sig_power", vec![noise.clone(), Value::Num(1000.0), Value::Int(1000), Value::Int(1)], 3);
+    let sum: f64 = p[1].floats().iter().sum();
+    assert!((sum - 4.0).abs() < 0.15, "{sum}");
+    let pink = ask("sig_pink", vec![Value::Int(100_000), Value::Num(1.0), Value::Num(1.0)], 1).remove(0);
+    let p = ask("sig_power", vec![pink, Value::Num(1000.0), Value::Int(1000), Value::Int(1)], 3)[1].floats().into_owned();
+    let mean = |a: usize, b: usize| p[a..b].iter().sum::<f64>() / (b - a) as f64;
+    assert!((mean(10, 20) / mean(100, 200) - 10.0).abs() < 2.0);
+    // A system that halves and turns round.
+    let y = Value::nums(noise.floats().iter().map(|v| -0.5 * v).collect());
+    let h = ask("sig_transfer", vec![noise, y, Value::Num(1000.0), Value::Int(256), Value::Int(1)], 4);
+    assert!((h[1].floats()[50] + 6.0206).abs() < 1e-3 && (h[2].floats()[50].abs() - 180.0).abs() < 1e-6 && (h[3].floats()[50] - 1.0).abs() < 1e-9);
+    let s = run("sig_spectrogram", json!([v, 1024, 128, 50, 1, false]));
+    assert!(near(&s[0][16][3], &json!(3), 1e-9) && s[0].as_array().unwrap().len() == 65);
+    let o = ask("sig_octaves", vec![Value::nums((0..44100).map(|k| (std::f64::consts::TAU * 1000.0 * k as f64 / 44100.0).sin()).collect()), Value::Num(44100.0), Value::Int(1)], 2);
+    let k = o[0].floats().iter().position(|f| *f == 1000.0).unwrap();
+    assert!((o[1].floats()[k] + 3.01).abs() < 0.02);
+}

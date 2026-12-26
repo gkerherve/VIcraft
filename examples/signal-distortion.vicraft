@@ -1,0 +1,582 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Signals: a tone and its distortion",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 954,
+   "h": 443,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Loudness",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 1.2,
+    "min": 0.1,
+    "max": 3
+   },
+   "inputs": {},
+   "id": "drive",
+   "kind": "num_control",
+   "x": 90,
+   "y": 281,
+   "panel": {
+    "x": 20,
+    "y": 10,
+    "w": 140,
+    "h": 140
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Noise",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 0.002,
+    "min": 0,
+    "max": 0.1
+   },
+   "inputs": {},
+   "id": "noise",
+   "kind": "num_control",
+   "x": 90,
+   "y": 344,
+   "panel": {
+    "x": 170,
+    "y": 10,
+    "w": 140,
+    "h": 140
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 4096,
+    "amplitude": 1,
+    "frequency Hz": 440,
+    "rate Hz": 20000
+   },
+   "id": "n4",
+   "kind": "sig_sine",
+   "x": 94,
+   "y": 194
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "mul",
+   "x": 211,
+   "y": 210
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "tanh",
+   "x": 301,
+   "y": 207
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 4096
+   },
+   "id": "n7",
+   "kind": "sig_gnoise",
+   "x": 209,
+   "y": 322
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "add",
+   "x": 384,
+   "y": 218
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 20000
+   },
+   "id": "n9",
+   "kind": "sig_distortion",
+   "x": 463,
+   "y": 170
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 20000,
+    "segment (0 = all)": 0,
+    "window": 4
+   },
+   "id": "n10",
+   "kind": "sig_power",
+   "x": 463,
+   "y": 230
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 0,
+    "length": 200
+   },
+   "id": "n11",
+   "kind": "array_subset",
+   "x": 463,
+   "y": 290
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "An amplifier that is driven hard",
+   "props": {
+    "auto": false,
+    "min": -1.2,
+    "max": 1.2
+   },
+   "inputs": {},
+   "id": "x",
+   "kind": "graph",
+   "x": 591,
+   "y": 336,
+   "panel": {
+    "x": 330,
+    "y": 10,
+    "w": 480,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 600,
+   "y": 259
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Its overtones (dB)",
+   "props": {
+    "auto": false,
+    "min": -140,
+    "max": 0,
+    "xauto": false,
+    "xmin": 0,
+    "xmax": 5000,
+    "xlabel": "Hz"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 829,
+   "y": 266,
+   "panel": {
+    "x": 330,
+    "y": 210,
+    "w": 480,
+    "h": 270
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Tone (Hz)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "m0",
+   "kind": "num_indicator",
+   "x": 591,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 160,
+    "w": 290,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Distortion, THD (%)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "m1",
+   "kind": "num_indicator",
+   "x": 591,
+   "y": 150,
+   "panel": {
+    "x": 20,
+    "y": 244,
+    "w": 290,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Signal to noise (dB)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "m2",
+   "kind": "num_indicator",
+   "x": 591,
+   "y": 213,
+   "panel": {
+    "x": 20,
+    "y": 328,
+    "w": 290,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 200
+   },
+   "id": "n18",
+   "kind": "wait",
+   "x": 90,
+   "y": 407
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 836,
+   "y": 407,
+   "panel": {
+    "x": 20,
+    "y": 416,
+    "w": 130,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "signal"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "drive",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "noise",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "std dev"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "tanh x"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "noise"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   },
+   "bend": [
+    345
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "X"
+   },
+   "bend": [
+    456
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n11",
+    "port": "array"
+   },
+   "bend": [
+    456
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "subarray"
+   },
+   "to": {
+    "node": "x",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "frequency"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "dB"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   },
+   "bend": [
+    509
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "frequency Hz"
+   },
+   "to": {
+    "node": "m0",
+    "port": "value"
+   },
+   "bend": [
+    509
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "THD %"
+   },
+   "to": {
+    "node": "m1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "SNR dB"
+   },
+   "to": {
+    "node": "m2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

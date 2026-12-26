@@ -4,7 +4,7 @@ name:type, with =default, and {A,B} for the names of its choices."""
 import json, os, re
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine", "catalogue.json")
 
-TEXT = """
+TEXT = r"""
 # Constants
 c_pi | Pi | π | | π:dbl | 3.14159…
 c_2pi | 2 Pi | 2π | | 2π:dbl | A full turn in radians.
@@ -234,6 +234,88 @@ inside_polygon | Point In Polygon? | ⬠? | X:[dbl], Y:[dbl], x:dbl, y:dbl | ins
 # Array
 range | Number Range | a:s:b | from:dbl=0, to:dbl=10, step:dbl=1 | numbers:[dbl] | From, to and every step between.
 logspace | Logarithmic Range | 1,10,… | from:dbl=1, to:dbl=1000, points:i32=50 | numbers:[dbl] | Each one the same factor larger.
+# Signal Generation
+sig_square | Square Wave | ⊓⊔ | samples:i32=1000, amplitude:dbl=1, frequency Hz:dbl=10, rate Hz:dbl=1000, phase °:dbl=0, duty %:dbl=50 | wave:[dbl] | High for so much of each turn, then low.
+sig_triangle | Triangle Wave | /\/ | samples:i32=1000, amplitude:dbl=1, frequency Hz:dbl=10, rate Hz:dbl=1000, phase °:dbl=0 | wave:[dbl] | Goes straight up and down.
+sig_sawtooth | Sawtooth Wave | /|/| | samples:i32=1000, amplitude:dbl=1, frequency Hz:dbl=10, rate Hz:dbl=1000, phase °:dbl=0 | wave:[dbl] | Rises, then falls at once.
+sig_formula | Formula Waveform | f(t) | formula:str=sin(2*pi*10*t), samples:i32=1000, rate Hz:dbl=1000 | t:[dbl], wave:[dbl] | Any formula of the time t in seconds.
+sig_chirp | Chirp | ∿∿ᵐ | samples:i32=1000, amplitude:dbl=1, from Hz:dbl=1, to Hz:dbl=50, rate Hz:dbl=1000, sweep:i32=0{Linear,Logarithmic} | chirp:[dbl] | A sine whose frequency goes from one to the other.
+sig_tones | Multitone | Σ∿ | samples:i32=1000, amplitudes:[dbl], frequencies Hz:[dbl], rate Hz:dbl=1000 | wave:[dbl] | Several sines at once.
+sig_damped | Damped Sine | ∿↘ | samples:i32=1000, amplitude:dbl=1, frequency Hz:dbl=20, rate Hz:dbl=1000, decay s:dbl=0.2 | wave:[dbl] | Dies away; after the decay time it has 37 % left.
+sig_impulse | Impulse | ⊥ | samples:i32=128, amplitude:dbl=1, at:i32=0 | impulse:[dbl] | One sample, all others 0.
+sig_step | Step | _⎾ | samples:i32=128, amplitude:dbl=1, at:i32=64 | step:[dbl] | 0 before, the amplitude from there on.
+sig_pulse | Pulse | ⊓ | samples:i32=128, amplitude:dbl=1, at:i32=32, width:i32=32 | pulse:[dbl] | High for so many samples.
+sig_sinc | Sinc Wave | sinc | samples:i32=128, amplitude:dbl=1, center:dbl=64, width:dbl=8 | wave:[dbl] | sin(πx)/(πx), with zeros at each width.
+sig_gauss_pulse | Gaussian Pulse | ∩ | samples:i32=128, amplitude:dbl=1, center:dbl=64, sigma:dbl=10 | pulse:[dbl] | A bell, in samples.
+sig_gnoise | Gaussian White Noise | noise∩ | samples:i32=1000, std dev:dbl=1 | noise:[dbl] | As strong at all frequencies.
+sig_pink | Pink Noise | 1/f | samples:i32=1000, std dev:dbl=1, exponent:dbl=1 | noise:[dbl] | Weaker at high frequencies: 1 is pink, 2 brown.
+sig_prbs | Random Binary Signal | 0110 | samples:i32=1000, amplitude:dbl=1, hold:i32=10 | signal:[dbl] | High or low by chance, each held for some samples.
+# Signal Operation
+sig_convolve | Convolution | X∗H | X:[dbl], H:[dbl], length:i32=0{Full,As X} | X∗H:[dbl] | X with the response H at every sample.
+sig_deconvolve | Deconvolution | ∗⁻¹ | X∗H:[dbl], H:[dbl], softness:dbl=0 | X:[dbl] | Undoes a convolution. With noise, a softness such as 0.001 helps.
+sig_correlate | Cross-Correlation | X⋆Y | X:[dbl], Y:[dbl], normalize:bool=true | lag:[dbl], correlation:[dbl] | How alike two signals are when one is shifted.
+sig_autocorrelate | Autocorrelation | X⋆X | X:[dbl] | correlation:[dbl] | How alike a signal is to itself later on; 1 at the start. Shows what repeats.
+sig_find_delay | Delay Between Signals | Δt | X:[dbl], Y:[dbl], rate Hz:dbl=1000 | delay s:dbl, likeness:dbl | How much later Y comes than X.
+sig_shift | Shift | →n | X:[dbl], samples:i32=1, turn round:bool=false | shifted:[dbl] | Later by so many samples; what falls out comes in again if it turns round.
+sig_pad | Zero Pad | …000 | X:[dbl], length (0 = power of 2):i32=0 | padded:[dbl] | Zeros at the end.
+sig_clip | Clip | ⎴⎵ | X:[dbl], lower:dbl=-1, upper:dbl=1 | clipped:[dbl], how many:i32 | Holds a signal between two limits.
+sig_detrend | Detrend | ⟋→_ | X:[dbl], take out:i32=1{Mean,Straight line} | flat:[dbl], slope:dbl, start:dbl | Takes the mean or the best line away.
+sig_decimate | Decimate | ↓n | X:[dbl], factor:i32=2, how:i32=2{Every n-th,Mean of n,Low-pass first} | fewer:[dbl] | Fewer samples.
+sig_resample | Change Sampling Rate | ⇅Hz | X:[dbl], rate Hz:dbl=1000, new rate Hz:dbl=500 | resampled:[dbl] | The same signal at another rate, without false tones.
+sig_unwrap | Unwrap Phase | 2π↗ | phase:[dbl], unit:i32=0{Radians,Degrees} | unwrapped:[dbl] | Takes out the jumps of whole turns.
+sig_quantize | Quantize | ⌗bits | X:[dbl], bits:i32=8, min:dbl=-1, max:dbl=1 | quantized:[dbl], step:dbl | As a converter with so many bits would give it.
+sig_segments | Cut Into Segments | ▤ | X:[dbl], length:i32=100, step:i32=100 | segments:[[dbl]] | One row for each piece.
+sig_average | Average of Rows | x̄▤ | rows:[[dbl]] | mean:[dbl], std dev:[dbl] | Many recordings of the same thing, averaged point by point.
+sig_envelope | Envelope Of Extremes | ⎴∿⎵ | X:[dbl], width:i32=21 | upper:[dbl], lower:[dbl] | Lines along the tops and the bottoms.
+# Windows
+sig_window | Apply Window | ∩× | X:[dbl], window:i32=1{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top,Triangle,Cosine,Kaiser,Gaussian,Tukey}, parameter (0 = usual):dbl=0 | windowed:[dbl], gain:dbl, noise bandwidth:dbl | Fades both ends, so that a spectrum gets clean peaks. The parameter is for Kaiser, Gaussian and Tukey.
+sig_window_make | Window | ∩ | samples:i32=128, window:i32=1{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top,Triangle,Cosine,Kaiser,Gaussian,Tukey}, parameter (0 = usual):dbl=0 | window:[dbl] | The window by itself.
+# Filters
+sig_iir | Digital Filter (IIR) | IIR | X:[dbl], type:i32=0{Low-pass,High-pass,Band-pass,Band-stop}, design:i32=0{Butterworth,Chebyshev,Inverse Chebyshev,Bessel,Elliptic}, rate Hz:dbl=1000, low cutoff Hz:dbl=50, high cutoff Hz:dbl=100, order:i32=4, ripple dB:dbl=0.5, attenuation dB:dbl=60, no delay:bool=false | filtered:[dbl] | The classical filters. Low-pass and high-pass use the low cutoff. “No delay” runs it forwards and backwards.
+sig_iir_response | Filter Response | dB(f) | type:i32=0{Low-pass,High-pass,Band-pass,Band-stop}, design:i32=0{Butterworth,Chebyshev,Inverse Chebyshev,Bessel,Elliptic}, rate Hz:dbl=1000, low cutoff Hz:dbl=50, high cutoff Hz:dbl=100, order:i32=4, ripple dB:dbl=0.5, attenuation dB:dbl=60, points:i32=500 | frequency:[dbl], gain dB:[dbl], phase °:[dbl] | What Digital Filter (IIR) does with each frequency.
+sig_fir | FIR Filter | FIR | X:[dbl], type:i32=0{Low-pass,High-pass,Band-pass,Band-stop}, rate Hz:dbl=1000, low cutoff Hz:dbl=50, high cutoff Hz:dbl=100, taps:i32=101, window:i32=2{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top,Triangle,Cosine} | filtered:[dbl], coefficients:[dbl] | Keeps the shape of a signal and does not delay it. More taps make it steeper.
+sig_fir_apply | FIR Filter With Coefficients | b | X:[dbl], coefficients:[dbl] | filtered:[dbl] | Your own weights, their middle on each sample.
+sig_iir_apply | IIR Filter With Coefficients | b/a | X:[dbl], forward:[dbl], reverse:[dbl] | filtered:[dbl] | a₀·yₖ = Σ b·x − Σ a·y, as in textbooks.
+sig_notch | Notch Filter | ⊔ Hz | X:[dbl], rate Hz:dbl=1000, frequency Hz:dbl=50, sharpness:dbl=30 | filtered:[dbl] | Takes one frequency out, such as mains hum.
+sig_band | FFT Filter | ⊓ Hz | X:[dbl], rate Hz:dbl=1000, from Hz:dbl=0, to Hz:dbl=50, take out:bool=false | filtered:[dbl] | Keeps exactly these frequencies, or takes them out.
+sig_median | Median Filter | med | X:[dbl], width:i32=5 | filtered:[dbl] | Removes spikes and keeps edges.
+sig_savgol | Savitzky-Golay Filter | SG | X:[dbl], width:i32=11, order:i32=3, derivative:i32=0{None,First,Second}, dt:dbl=1 | filtered:[dbl] | Smooths and keeps the height of peaks; also gives smooth derivatives.
+sig_gauss_smooth | Gaussian Smoothing | ∩avg | X:[dbl], sigma:dbl=2 | smoothed:[dbl] | A mean in which near samples count more.
+sig_exp_smooth | Exponential Smoothing | α | X:[dbl], alpha:dbl=0.2 | smoothed:[dbl] | Each new value counts so much, the past the rest.
+sig_kalman | Kalman Filter | Kal | X:[dbl], process noise:dbl=0.01, measurement noise:dbl=1 | estimate:[dbl] | The best guess of a value that drifts slowly under noise.
+sig_hampel | Remove Outliers | ⋅ₓ⋅ | X:[dbl], width:i32=11, limit:dbl=3 | cleaned:[dbl], how many:i32 | Puts the median in place of what lies too many standard deviations off (Hampel).
+sig_baseline | Remove Baseline | ∧_ | X:[dbl], stiffness (log):dbl=5, asymmetry:dbl=0.01 | flat:[dbl], baseline:[dbl] | Finds the slow ground under peaks and takes it away.
+# Spectral Analysis
+sig_power | Power Spectral Density | PSD | X:[dbl], rate Hz:dbl=1000, segment (0 = all):i32=0, window:i32=1{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top} | frequency:[dbl], density:[dbl], dB:[dbl] | Power per Hz (Welch). Shorter segments give less noise and coarser frequencies.
+sig_amp_phase | Amplitude and Phase Spectrum | A φ | X:[dbl], rate Hz:dbl=1000, window:i32=0{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top} | frequency:[dbl], amplitude:[dbl], phase °:[dbl] | Flat top gives the truest amplitudes.
+sig_spectrogram | Spectrogram | t f ▦ | X:[dbl], rate Hz:dbl=1000, segment:i32=256, overlap %:dbl=50, window:i32=1{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top}, in dB:bool=true | picture:[[dbl]], times:[dbl], frequencies:[dbl] | How the spectrum changes in time, for an intensity graph.
+sig_transfer | Frequency Response | Y/X | X in:[dbl], Y out:[dbl], rate Hz:dbl=1000, segment (0 = all):i32=256, window:i32=1{None,Hann,Hamming,Blackman,Blackman-Harris,Flat top} | frequency:[dbl], gain dB:[dbl], phase °:[dbl], coherence:[dbl] | What a system does with each frequency, from its input and output. Coherence near 1: to be trusted.
+sig_goertzel | Single Tone At Frequency | 1 Hz | X:[dbl], rate Hz:dbl=1000, frequency Hz:dbl=50 | amplitude:dbl, phase °:dbl | Only this one frequency, quickly.
+sig_zoom | Zoom Spectrum | 🔍︎Hz | X:[dbl], rate Hz:dbl=1000, from Hz:dbl=45, to Hz:dbl=55, points:i32=200 | frequency:[dbl], amplitude:[dbl] | A narrow band in fine steps.
+sig_lomb | Spectrum of Uneven Samples | L-S | t:[dbl], X:[dbl], from Hz:dbl=0.01, to Hz:dbl=1, points:i32=500 | frequency:[dbl], power:[dbl] | For measurements at any times (Lomb–Scargle).
+sig_cepstrum | Cepstrum | ceps | X:[dbl], rate Hz:dbl=1000 | quefrency s:[dbl], cepstrum:[dbl] | Shows echoes and the pitch of a voice.
+sig_octaves | Octave Analysis | ⅓oct | X:[dbl], rate Hz:dbl=44100, bands:i32=1{Octave,Third octave} | center Hz:[dbl], level dB:[dbl] | Levels in the bands of acoustics.
+# Transforms
+sig_fft_complex | FFT | FFT | real:[dbl], imaginary:[dbl] | real part:[dbl], imaginary part:[dbl] | The bare transform; leave “imaginary” open for real signals.
+sig_ifft | Inverse FFT | FFT⁻¹ | real:[dbl], imaginary:[dbl] | real part:[dbl], imaginary part:[dbl] | Back from the spectrum to the signal.
+sig_fft_2d | 2D FFT | FFT▦ | table:[[dbl]], in dB:bool=true | magnitude:[[dbl]] | Of an image; frequency 0 in the middle.
+sig_hilbert | Hilbert Transform | ℋ | X:[dbl], rate Hz:dbl=1000 | envelope:[dbl], phase °:[dbl], frequency Hz:[dbl], transform:[dbl] | Amplitude, phase and frequency at each moment, of a signal with one tone.
+sig_dct | DCT | DCT | X:[dbl] | DCT:[dbl] | Cosines only, as in JPEG.
+sig_idct | Inverse DCT | DCT⁻¹ | DCT:[dbl] | X:[dbl] | Back from the DCT.
+sig_wavelet | Wavelet Transform | WT | X:[dbl], wavelet:i32=1{Haar,Daubechies 4,Daubechies 8}, levels:i32=4 | levels:[[dbl]] | The details, finest first; the last row is what remains.
+sig_wavelet_back | Inverse Wavelet Transform | WT⁻¹ | levels:[[dbl]], wavelet:i32=1{Haar,Daubechies 4,Daubechies 8} | X:[dbl] | Back from the levels.
+sig_wavelet_denoise | Wavelet Denoise | WT ∿ | X:[dbl], wavelet:i32=2{Haar,Daubechies 4,Daubechies 8}, levels:i32=5, strength:dbl=1 | denoised:[dbl] | Takes noise out and keeps sudden changes.
+sig_scalogram | Continuous Wavelet (Morlet) | CWT▦ | X:[dbl], rate Hz:dbl=1000, from Hz:dbl=1, to Hz:dbl=100, rows:i32=100 | picture:[[dbl]], frequencies:[dbl] | Time and frequency, finer in time at high frequencies.
+sig_walsh | Walsh-Hadamard Transform | WHT | X:[dbl] | transform:[dbl] | With square waves in place of sines.
+# Signal Measurement
+sig_amplitude | Amplitude and Levels | ↕ | X:[dbl] | min:dbl, max:dbl, peak to peak:dbl, mean:dbl, rms:dbl, rms without mean:dbl, crest factor:dbl | All about the height of a signal.
+sig_tone | Extract Single Tone | f A φ | X:[dbl], rate Hz:dbl=1000 | frequency Hz:dbl, amplitude:dbl, phase °:dbl, offset:dbl | The strongest sine, far finer than the steps of an FFT.
+sig_distortion | Distortion (THD, SNR, SINAD) | THD | X:[dbl], rate Hz:dbl=1000, harmonics:i32=10 | frequency Hz:dbl, THD %:dbl, SNR dB:dbl, SINAD dB:dbl | How clean a tone is.
+sig_transitions | Pulse and Transition | ⊓ ms | X:[dbl], rate Hz:dbl=1000 | low:dbl, high:dbl, period s:dbl, frequency Hz:dbl, duty %:dbl, width s:dbl, rise time s:dbl, fall time s:dbl | Measures a square wave; rise and fall from 10 to 90 %.
+sig_crossings | Level Crossings | ⨯— | X:[dbl], level:dbl=0, direction:i32=0{Rising,Falling,Both}, hysteresis:dbl=0 | places:[dbl], how many:i32 | Where the signal crosses a level, with fractions of a sample.
+sig_trigger | Trigger | ⎍▸ | X:[dbl], level:dbl=0, edge:i32=0{Rising,Falling}, hysteresis:dbl=0, samples before:i32=0 | from trigger:[dbl], triggered?:bool, place:dbl | The signal from the first crossing on, as on an oscilloscope.
+sig_limits | Limit Test | ✓⎴⎵ | X:[dbl], lower:[dbl], upper:[dbl] | passed?:bool, failures:[dbl] | Whether each sample is within its limits; a single limit holds for all.
+sig_a_weight | A-Weighting | dB(A) | X:[dbl], rate Hz:dbl=44100 | weighted:[dbl] | As the ear hears it.
 """
 
 def spec(text, inputs):

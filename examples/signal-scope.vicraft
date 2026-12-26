@@ -1,0 +1,816 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Signals: a small oscilloscope",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 1285.4,
+   "h": 580,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Frequency (Hz)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 12,
+    "min": 5,
+    "max": 50
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "num_control",
+   "x": 182,
+   "y": 127,
+   "panel": {
+    "x": 20,
+    "y": 10,
+    "w": 140,
+    "h": 140
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Duty (%)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 40,
+    "min": 10,
+    "max": 90
+   },
+   "inputs": {},
+   "id": "duty",
+   "kind": "num_control",
+   "x": 182,
+   "y": 252,
+   "panel": {
+    "x": 170,
+    "y": 10,
+    "w": 140,
+    "h": 140
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Cable cutoff (Hz)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 200,
+    "min": 50,
+    "max": 1000
+   },
+   "inputs": {},
+   "id": "rc",
+   "kind": "num_control",
+   "x": 324,
+   "y": 260,
+   "panel": {
+    "x": 320,
+    "y": 10,
+    "w": 140,
+    "h": 140
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Trigger level",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0,
+    "min": -1,
+    "max": 1
+   },
+   "inputs": {},
+   "id": "level",
+   "kind": "num_control",
+   "x": 565,
+   "y": 397,
+   "panel": {
+    "x": 480,
+    "y": 20,
+    "w": 180,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Trigger",
+   "props": {
+    "style": "switch",
+    "action": "switch",
+    "value": true
+   },
+   "inputs": {},
+   "id": "on",
+   "kind": "bool_control",
+   "x": 702,
+   "y": 481,
+   "panel": {
+    "x": 680,
+    "y": 20,
+    "w": 110,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "random",
+   "x": 90,
+   "y": 153
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "mul",
+   "x": 193,
+   "y": 173
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 360,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 92,
+   "y": 213
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 3000,
+    "amplitude": 1,
+    "rate Hz": 5000
+   },
+   "id": "n10",
+   "kind": "sig_square",
+   "x": 323,
+   "y": 146
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 5000
+   },
+   "id": "n11",
+   "kind": "sig_low",
+   "x": 473,
+   "y": 171
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 3000,
+    "amplitude": 0.03
+   },
+   "id": "n12",
+   "kind": "sig_noise",
+   "x": 473,
+   "y": 273
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "add",
+   "x": 576,
+   "y": 182
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "edge": 0,
+    "hysteresis": 0.1,
+    "samples before": 100
+   },
+   "id": "n14",
+   "kind": "sig_trigger",
+   "x": 706,
+   "y": 279
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n15",
+   "kind": "select",
+   "x": 879,
+   "y": 313
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 0,
+    "length": 1000
+   },
+   "id": "n16",
+   "kind": "array_subset",
+   "x": 1008,
+   "y": 331
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Screen (0.2 ms a sample)",
+   "props": {
+    "auto": false,
+    "min": -1.5,
+    "max": 1.5
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 1122,
+   "y": 338,
+   "panel": {
+    "x": 20,
+    "y": 160,
+    "w": 640,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 5000
+   },
+   "id": "n18",
+   "kind": "sig_transitions",
+   "x": 691,
+   "y": 179
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "mul",
+   "x": 879,
+   "y": 259
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1000,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n20",
+   "kind": "num_const",
+   "x": 709,
+   "y": 352
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n21",
+   "kind": "sig_amplitude",
+   "x": 696,
+   "y": 89
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Frequency (Hz)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "m0",
+   "kind": "num_indicator",
+   "x": 868,
+   "y": 150,
+   "panel": {
+    "x": 680,
+    "y": 160,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Duty (%)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "m1",
+   "kind": "num_indicator",
+   "x": 868,
+   "y": 213,
+   "panel": {
+    "x": 680,
+    "y": 244,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Rise time (ms)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "m2",
+   "kind": "num_indicator",
+   "x": 999,
+   "y": 263,
+   "panel": {
+    "x": 680,
+    "y": 328,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Peak to peak",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "m3",
+   "kind": "num_indicator",
+   "x": 868,
+   "y": 87,
+   "panel": {
+    "x": 680,
+    "y": 412,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 120
+   },
+   "id": "n26",
+   "kind": "wait",
+   "x": 90,
+   "y": 544
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1167.4,
+   "y": 544,
+   "panel": {
+    "x": 480,
+    "y": 112,
+    "w": 130,
+    "h": 42
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "number"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "frequency Hz"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "phase °"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "duty",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "duty %"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "wave"
+   },
+   "to": {
+    "node": "n11",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "rc",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "cutoff Hz"
+   },
+   "bend": [
+    442
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "filtered"
+   },
+   "to": {
+    "node": "n13",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "noise"
+   },
+   "to": {
+    "node": "n13",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n14",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "level",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "level"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "from trigger"
+   },
+   "to": {
+    "node": "n15",
+    "port": "t"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "on",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "s"
+   },
+   "bend": [
+    838
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n15",
+    "port": "f"
+   },
+   "bend": [
+    650,
+    345,
+    871
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "n16",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "subarray"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n18",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "rise time s"
+   },
+   "to": {
+    "node": "n19",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "value"
+   },
+   "to": {
+    "node": "n19",
+    "port": "y"
+   },
+   "bend": [
+    831
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n21",
+    "port": "X"
+   },
+   "bend": [
+    652
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "frequency Hz"
+   },
+   "to": {
+    "node": "m0",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "duty %"
+   },
+   "to": {
+    "node": "m1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "m2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n21",
+    "port": "peak to peak"
+   },
+   "to": {
+    "node": "m3",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

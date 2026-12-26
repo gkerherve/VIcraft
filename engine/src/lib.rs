@@ -7,6 +7,8 @@ pub mod board;
 pub mod compile;
 pub mod expand;
 pub mod file;
+pub mod dsp;
+pub mod filters;
 pub mod fit;
 pub mod formula;
 pub mod linear;
