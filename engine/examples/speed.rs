@@ -1,5 +1,5 @@
 //! cargo run --release --example speed — turns per second of a bare loop.
-use klab_engine::{compile::compile, run::Run};
+use vicraft_engine::{compile::compile, run::Run};
 use serde_json::json;
 fn main() {
     let turns = 50_000_000;

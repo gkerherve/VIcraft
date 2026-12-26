@@ -1,6 +1,6 @@
 //! Runs every example for a moment. In a file of its own, so that the tests
 //! that measure time do not share the processor with it.
-use klab_engine::api::App;
+use vicraft_engine::api::App;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use std::time::Duration;
 #[test]
 fn every_example_runs_without_an_error() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples");
-    let all: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "klab"))
+    let all: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "vicraft"))
         // These write in the home folder.
         .filter(|f| !["data-log", "basics-file"].contains(&f.file_stem().unwrap().to_str().unwrap())).collect();
     let bad = &std::sync::atomic::AtomicUsize::new(0);
@@ -58,7 +58,7 @@ fn every_block_runs_by_itself() {
             wires.push(json!({"id": format!("w{k}"), "parent": null, "frame": 0, "from": {"node": format!("c{k}"), "port": "value"}, "to": {"node": "it", "port": p["name"]}}));
         }
         let app = App::default();
-        app.call("run", json!({"program": {"format": "klab", "version": 1, "name": kind, "nodes": nodes, "wires": wires}})).unwrap_or_else(|e| panic!("{kind}: {e}"));
+        app.call("run", json!({"program": {"format": "vicraft", "version": 1, "name": kind, "nodes": nodes, "wires": wires}})).unwrap_or_else(|e| panic!("{kind}: {e}"));
         let s = loop {
             let s = app.call("snapshot", json!({})).unwrap();
             if s["running"] == false { break s; }

@@ -114,7 +114,7 @@ impl Run {
         let t = thread::spawn(move || {
             let work = std::panic::AssertUnwindSafe(|| r.block(0, &mut lock(&r.slots[0])));
             if std::panic::catch_unwind(work).is_err() {
-                r.fail(None, "kLab's engine failed. This is a fault in kLab, not in the program.".into());
+                r.fail(None, "VIcraft's engine failed. This is a fault in VIcraft, not in the program.".into());
             }
             lock(&r.devices).clear(); // lets go of the ports
             let took = r.work();

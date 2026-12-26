@@ -388,7 +388,7 @@ output.number.when { max-width: none; white-space: nowrap; font-size: 13px; widt
 .tile.wears-modern .picture, .item.wears-modern .picture { filter: saturate(.55) drop-shadow(1px 1px #fff) drop-shadow(1.5px 1.5px 0 #0004); } .tile.wears-silver .picture { filter: brightness(1.08) saturate(.7) drop-shadow(0 1.5px 1px #0006); } .tile.wears-classic .picture { filter: saturate(.75) contrast(1.15); } .tile.wears-system .picture { filter: saturate(.5) brightness(1.05); } .tile.wears-night .picture { filter: invert(.88) hue-rotate(180deg); }
 .menu .pair.four { grid-template-columns: repeat(4, 1fr); }
 
-/* The start-up image and Getting Started: kLab's navy and orange in both themes. */
+/* The start-up image and Getting Started: VIcraft's navy and orange in both themes. */
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linejoin: round; stroke-linecap: round; } .scene .dots { opacity: .13; } .scene pattern circle { fill: #fff; }
 .scene .block { fill: #1b4263; stroke: #8fa6ba; stroke-width: 2; } .scene .sign { stroke: #fff; stroke-width: 3; } .scene .wire { stroke-width: 4; } .scene .a { stroke: #ff9d2e; } .scene .b { stroke: #4d9bea; } .scene .c { stroke: #35c26b; }
 .scene .flow { stroke: #fff; stroke-width: 4; stroke-dasharray: 1 45; animation: flow 1.1s linear infinite; } .scene .screen { fill: #0a1d2d; stroke: #8fa6ba; stroke-width: 2; } .scene .lines { stroke: #fff; opacity: .12; } .scene .lamp { fill: #35c26b; stroke: #8fa6ba; stroke-width: 2; animation: blink 1.1s ease-in-out infinite; }

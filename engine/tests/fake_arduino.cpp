@@ -53,5 +53,5 @@ struct {
   void write(uint8_t b) { write(&b, 1); }
   void write(const uint8_t *p, int n) { if (::write(1, p, n) != n) exit(1); }
 } Serial;
-#include "../../firmware/kLab_Arduino/kLab_Arduino.ino"
+#include "../../firmware/VIcraft_Arduino/VIcraft_Arduino.ino"
 int main() { setup(); for (;;) loop(); }

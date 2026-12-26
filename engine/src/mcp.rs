@@ -1,7 +1,7 @@
-//! kLab for an AI: the Model Context Protocol.
+//! VIcraft for an AI: the Model Context Protocol.
 //!
-//! The AI's program starts `klab --mcp`, which speaks MCP on its standard input
-//! and output (`relay`) and passes each tool call to the kLab that is open, over
+//! The AI's program starts `vicraft --mcp`, which speaks MCP on its standard input
+//! and output (`relay`) and passes each tool call to the VIcraft that is open, over
 //! a connection only this computer has (`serve`). There the diagram's page does
 //! it (`Door`, `src/mcp.ts`), with the same changes a person makes, so that all of
 //! it can be seen and undone.
@@ -48,7 +48,7 @@ impl Door {
             let waiting: Vec<u64> = w.asks.iter().filter_map(|a| a["id"].as_u64()).collect();
             let lost: Vec<u64> = w.answers.keys().copied().filter(|id| !waiting.contains(id)).collect();
             for id in lost {
-                let _ = w.answers.remove(&id).unwrap().send(Err("kLab’s window was loaded anew. Look with get_program at what is there.".into()));
+                let _ = w.answers.remove(&id).unwrap().send(Err("VIcraft’s window was loaded anew. Look with get_program at what is there.".into()));
             }
         }
         w.page = page.to_string();
@@ -95,7 +95,7 @@ impl Door {
                     if deaf || start.elapsed() > PATIENCE {
                         w.answers.remove(&id);
                         w.asks.retain(|a| a["id"] != id);
-                        return Err("kLab’s window does not answer.".into());
+                        return Err("VIcraft’s window does not answer.".into());
                     }
                 }
             }
@@ -103,18 +103,18 @@ impl Door {
     }
 }
 
-/// Where the open kLab tells how to reach it. Only this user can read it.
+/// Where the open VIcraft tells how to reach it. Only this user can read it.
 fn place() -> Option<PathBuf> {
-    if let Some(f) = std::env::var_os("KLAB_MCP") {
+    if let Some(f) = std::env::var_os("VICRAFT_MCP") {
         return Some(f.into());
     }
     let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let dir = if cfg!(target_os = "macos") {
-        var("HOME")?.join("Library/Application Support/kLab")
+        var("HOME")?.join("Library/Application Support/VIcraft")
     } else if cfg!(windows) {
-        var("APPDATA")?.join("kLab")
+        var("APPDATA")?.join("VIcraft")
     } else {
-        var("XDG_CONFIG_HOME").or(var("HOME").map(|h| h.join(".config")))?.join("klab")
+        var("XDG_CONFIG_HOME").or(var("HOME").map(|h| h.join(".config")))?.join("vicraft")
     };
     Some(dir.join("mcp.json"))
 }
@@ -163,29 +163,29 @@ fn talk(app: &App, key: &str, c: TcpStream) -> Option<()> {
     writeln!(&c, "{a}").ok()
 }
 
-/// One call to the open kLab.
+/// One call to the open VIcraft.
 fn pass(tool: &str, args: &Value) -> Result<Value, String> {
     let c = reach()?;
     let key = &c.1;
-    let bad = |_| "kLab was closed.".to_string();
+    let bad = |_| "VIcraft was closed.".to_string();
     writeln!(&c.0, "{}", json!({ "key": key, "tool": tool, "args": args })).map_err(bad)?;
     let mut line = String::new();
     BufReader::new(&c.0).read_line(&mut line).map_err(bad)?;
-    let a: Value = serde_json::from_str(&line).map_err(|_| "kLab was closed.".to_string())?;
+    let a: Value = serde_json::from_str(&line).map_err(|_| "VIcraft was closed.".to_string())?;
     a["error"].as_str().map_or_else(|| Ok(a["ok"].clone()), |e| Err(e.to_string()))
 }
 fn knock() -> Option<(TcpStream, String)> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(place()?).ok()?).ok()?;
     Some((TcpStream::connect(("127.0.0.1", v["port"].as_u64()? as u16)).ok()?, v["key"].as_str()?.to_string()))
 }
-/// Opens kLab if it is not.
+/// Opens VIcraft if it is not.
 fn reach() -> Result<(TcpStream, String), String> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap();
     if let Some(c) = knock() {
         return Ok(c);
     }
-    if std::env::var_os("KLAB_MCP").is_none() {
+    if std::env::var_os("VICRAFT_MCP").is_none() {
         let me = std::env::current_exe().map_err(|e| e.to_string())?;
         let bundle = me.ancestors().find(|p| p.extension().is_some_and(|e| e == "app"));
         let null = std::process::Stdio::null;
@@ -193,7 +193,7 @@ fn reach() -> Result<(TcpStream, String), String> {
             Some(b) => { let mut c = std::process::Command::new("open"); c.arg(b); c }
             None => std::process::Command::new(me),
         };
-        c.stdin(null()).stdout(null()).stderr(null()).spawn().map_err(|e| format!("Could not open kLab: {e}"))?;
+        c.stdin(null()).stdout(null()).stderr(null()).spawn().map_err(|e| format!("Could not open VIcraft: {e}"))?;
         for _ in 0..80 {
             std::thread::sleep(Duration::from_millis(250));
             if let Some(c) = knock() {
@@ -201,7 +201,7 @@ fn reach() -> Result<(TcpStream, String), String> {
             }
         }
     }
-    Err("kLab could not be reached. If an older kLab is open, ask the user to quit it and open it again.".into())
+    Err("VIcraft could not be reached. If an older VIcraft is open, ask the user to quit it and open it again.".into())
 }
 
 /// A chapter of the guide, or its beginning and the list of chapters.
@@ -232,15 +232,15 @@ pub fn reply(q: &Value, pass: &dyn Fn(&str, &Value) -> Result<Value, String>) ->
             good(json!({
                 "protocolVersion": VERSIONS.iter().find(|v| **v == asked).unwrap_or(&VERSIONS[0]),
                 "capabilities": { "tools": {}, "resources": {} },
-                "serverInfo": { "name": "klab", "title": "kLab", "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": "vicraft", "title": "VIcraft", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": guide(""),
             }))
         }
         "ping" => good(json!({})),
         "tools/list" => good(json!({ "tools": tools })),
-        "resources/list" => good(json!({ "resources": [{ "uri": "klab://guide", "name": "How to use kLab", "mimeType": "text/markdown" }] })),
+        "resources/list" => good(json!({ "resources": [{ "uri": "vicraft://guide", "name": "How to use VIcraft", "mimeType": "text/markdown" }] })),
         "resources/templates/list" => good(json!({ "resourceTemplates": [] })),
-        "resources/read" if p["uri"] == "klab://guide" => good(json!({ "contents": [{ "uri": "klab://guide", "mimeType": "text/markdown", "text": GUIDE }] })),
+        "resources/read" if p["uri"] == "vicraft://guide" => good(json!({ "contents": [{ "uri": "vicraft://guide", "mimeType": "text/markdown", "text": GUIDE }] })),
         "tools/call" => {
             let name = p["name"].as_str().unwrap_or("");
             if !tools.as_array().unwrap().iter().any(|t| t["name"] == name) {
@@ -255,11 +255,11 @@ pub fn reply(q: &Value, pass: &dyn Fn(&str, &Value) -> Result<Value, String>) ->
                 Err(e) => json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
             })
         }
-        _ => bad(-32601, "kLab does not know this request."),
+        _ => bad(-32601, "VIcraft does not know this request."),
     }
 }
 
-/// `klab --mcp`: one message a line, both ways, until the AI's program ends.
+/// `vicraft --mcp`: one message a line, both ways, until the AI's program ends.
 pub fn relay() {
     let say = |v: &Value| {
         let mut o = std::io::stdout().lock();

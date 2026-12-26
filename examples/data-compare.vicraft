@@ -1,0 +1,491 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Data: compare four samples",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:samples.csv"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 343,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 351
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n3",
+   "kind": "table_transpose",
+   "x": 224,
+   "y": 336
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop4",
+   "kind": "for",
+   "x": 307,
+   "y": 214,
+   "w": 140,
+   "h": 106,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 50,
+     "index": true
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 35,
+     "index": true
+    },
+    {
+     "id": "t2",
+     "kind": "out",
+     "y": 51,
+     "index": true
+    }
+   ]
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "sig_stats",
+   "x": 357,
+   "y": 244
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Box plot",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "box",
+    "names": "A, B, C, D",
+    "ylabel": "Strength (MPa)"
+   },
+   "inputs": {},
+   "id": "g0",
+   "kind": "stat_graph",
+   "x": 348,
+   "y": 357,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 390,
+    "h": 270
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Violin plot",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "violin",
+    "names": "A, B, C, D",
+    "ylabel": "Strength (MPa)"
+   },
+   "inputs": {},
+   "id": "g1",
+   "kind": "stat_graph",
+   "x": 348,
+   "y": 420,
+   "panel": {
+    "x": 420,
+    "y": 90,
+    "w": 390,
+    "h": 270
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Mean strength",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "columns",
+    "cats": "A, B, C, D",
+    "numbers": true,
+    "ylabel": "MPa"
+   },
+   "inputs": {},
+   "id": "m",
+   "kind": "stat_graph",
+   "x": 499,
+   "y": 244,
+   "panel": {
+    "x": 20,
+    "y": 370,
+    "w": 390,
+    "h": 230
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Spread (standard deviation)",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "columns",
+    "cats": "A, B, C, D",
+    "numbers": true,
+    "ylabel": "MPa"
+   },
+   "inputs": {},
+   "id": "s",
+   "kind": "stat_graph",
+   "x": 499,
+   "y": 307,
+   "panel": {
+    "x": 420,
+    "y": 370,
+    "w": 390,
+    "h": 230
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "array_maxmin",
+   "x": 508,
+   "y": 167
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Best: sample "
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "str_const",
+   "x": 714,
+   "y": 40
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "ABCD"
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "str_const",
+   "x": 504,
+   "y": 68
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "length": 1
+   },
+   "id": "n13",
+   "kind": "str_subset",
+   "x": 749,
+   "y": 82
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "str_concat",
+   "x": 875,
+   "y": 46
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "headline"
+   },
+   "inputs": {},
+   "id": "best",
+   "kind": "str_indicator",
+   "x": 958,
+   "y": 53,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 340,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "n3",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "transposed"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:a"
+   },
+   "bend": [
+    294
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n5",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "mean"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t1:a"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "std dev"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t2:a"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "transposed"
+   },
+   "to": {
+    "node": "g0",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "transposed"
+   },
+   "to": {
+    "node": "g1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "m",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "s",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n10",
+    "port": "array"
+   },
+   "bend": [
+    476
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "string"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "max index"
+   },
+   "to": {
+    "node": "n13",
+    "port": "offset"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "string 0"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "substring"
+   },
+   "to": {
+    "node": "n14",
+    "port": "string 1"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "string"
+   },
+   "to": {
+    "node": "best",
+    "port": "value"
+   }
+  }
+ ]
+}

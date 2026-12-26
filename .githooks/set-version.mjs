@@ -1,4 +1,4 @@
-// kLab — GPL-3.0-or-later. See LICENSE.
+// VIcraft — GPL-3.0-or-later. See LICENSE.
 // node .githooks/set-version.mjs N [DIR] — package.json and package-lock.json
 // (in DIR, else the current folder) get "version": "N.0.0", their
 // formatting kept (npm's two-space JSON).

@@ -1,20 +1,20 @@
 //! For development: the engine behind http://127.0.0.1:5197, so that the
 //! interface can be tried in a browser (`npm run dev`).
-use klab_engine::api::App;
+use vicraft_engine::api::App;
 use std::sync::Arc;
 use tiny_http::{Header, Response, Server};
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        return klab_engine::mcp::relay();
+        return vicraft_engine::mcp::relay();
     }
     let server = Server::http("127.0.0.1:5197").expect("port 5197 is taken");
     let app = Arc::new(App::default());
     // An AI reaches this one only when told where to write how.
-    if std::env::var_os("KLAB_MCP").is_some() {
-        klab_engine::mcp::serve(app.clone()).expect("no MCP");
+    if std::env::var_os("VICRAFT_MCP").is_some() {
+        vicraft_engine::mcp::serve(app.clone()).expect("no MCP");
     }
-    println!("kLab engine on 127.0.0.1:5197");
+    println!("VIcraft engine on 127.0.0.1:5197");
     // Each by itself: one of them waits for what an AI asks.
     for mut q in server.incoming_requests() {
         let app = app.clone();

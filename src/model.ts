@@ -31,7 +31,7 @@ export interface Node {
 }
 export interface End { node: string; port: string }
 /** `bend`: where the user has put its parts; see `route`. */
-export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[]; /** kLab chose the bends, and may choose again. */ auto?: boolean }
+export interface Wire { id: string; parent: string | null; frame: number; from: End; to: End; bend?: number[]; /** VIcraft chose the bends, and may choose again. */ auto?: boolean }
 /** What a sub-VI holds. */
 export interface Part { name: string; nodes: Node[]; wires: Wire[] }
 export interface Doc extends Part { subs?: Record<string, Part> }

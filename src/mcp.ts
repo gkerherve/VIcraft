@@ -1,4 +1,4 @@
-// What an AI can do in kLab. Its requests come through the engine
+// What an AI can do in VIcraft. Its requests come through the engine
 // (`engine/src/mcp.rs`, which also has the guide and the list of tools); they
 // are done here, in the diagram's window, as a person would do them.
 import { call, isVI, readVI } from './api'
@@ -224,16 +224,16 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
       const f = await readVI({ path: a.path })
       await load({ ...E.read(f.text), name: f.name }, null)
       if (f.notes?.length) return { notes: f.notes, program: await program() }
-    } else await load({ ...E.read(await invoke<string>('read_program', { path: a.path })), name: String(a.path).split(/[\\/]/).at(-1)!.replace(/\.klab$/i, '') }, a.path)
+    } else await load({ ...E.read(await invoke<string>('read_program', { path: a.path })), name: String(a.path).split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, '') }, a.path)
     return program()
   },
   async save_program(a) {
     if (!inApp) throw new Error('Files can only be saved in the app.')
     if (get().around.length) throw new Error('A sub-VI is open. Ask the user to go back to the program first.')
     const path = a.path ?? get().path
-    if (!path) throw new Error('It was never saved: give “path”, a full path that ends in .klab.')
+    if (!path) throw new Error('It was never saved: give “path”, a full path that ends in .vicraft.')
     const doc = get().doc
-    await invoke('write_program', { path, text: E.write({ ...doc, name: String(path).split(/[\\/]/).at(-1)!.replace(/\.klab$/i, '') }), fresh: path !== get().path && !a.replace })
+    await invoke('write_program', { path, text: E.write({ ...doc, name: String(path).split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, '') }), fresh: path !== get().path && !a.replace })
     saved(doc, path)
     return `Saved as ${path}.`
   },
@@ -291,7 +291,7 @@ export async function startMcp() {
         let a: object
         try {
           const f = Object.hasOwn(tools, q.tool) && tools[q.tool]
-          if (!f) throw new Error(`kLab has no tool “${q.tool}”.`)
+          if (!f) throw new Error(`VIcraft has no tool “${q.tool}”.`)
           // It works in what the user can see.
           if (!['guide', 'find_blocks', 'list_examples', 'get_program', 'open_program', 'new_program', 'show_lesson'].includes(q.tool)) await openEmpty()
           a = { ok: (await f(q.args ?? {})) ?? 'Done.' }
@@ -320,8 +320,8 @@ if (role === 'panel') addEventListener('klab-ask', async (e) => {
   }
 })
 
-/** How to give kLab to an AI, for the user. */
+/** How to give VIcraft to an AI, for the user. */
 export async function copyCommand() {
-  const command = await call<string>('mcp_command').catch(() => 'klab --mcp')
-  set({ message: `To let an AI work in kLab, add it as an MCP server with this command: ${command}   In Claude Code, type this in a terminal: claude mcp add --scope user klab -- ${command}` })
+  const command = await call<string>('mcp_command').catch(() => 'vicraft --mcp')
+  set({ message: `To let an AI work in VIcraft, add it as an MCP server with this command: ${command}   In Claude Code, type this in a terminal: claude mcp add --scope user vicraft -- ${command}` })
 }

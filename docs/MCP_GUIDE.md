@@ -1,6 +1,6 @@
-# kLab
+# VIcraft
 
-kLab runs programs that are drawn, as in LabVIEW. A program has two windows. The **front panel** holds controls (knobs, switches, fields) and indicators (numbers, lamps, graphs). The **block diagram** holds blocks joined by wires. A block works as soon as all its inputs have come: the wires decide the order, not the places. The user sees everything you change at once, and can undo it.
+VIcraft runs programs that are drawn, as in LabVIEW. A program has two windows. The **front panel** holds controls (knobs, switches, fields) and indicators (numbers, lamps, graphs). The **block diagram** holds blocks joined by wires. A block works as soon as all its inputs have come: the wires decide the order, not the places. The user sees everything you change at once, and can undo it.
 
 Work like this:
 1. `get_program`: see what is open. Never throw away the user's changes without asking.
@@ -57,13 +57,13 @@ Useful props: `xlabel`, `ylabel`, `names` ("Sine, Noise"), `auto`, `min`, `max`,
 The shape is the `style`: knob, slider, gauge, tank, thermometer, led, bulb, … `find_blocks` with the group "Knobs and sliders", "Gauges and bars", "Lamps and signs" or "Stop buttons" lists them. `skin` is the look (`modern`, `silver`, `classic`, `system`, `night`), `tone` a colour (`#28a859`). `digits` with `format: "fixed"` sets the decimals. Without `panel` each finds a free place; leave 10 between them, and graphs want about 420 × 240.
 
 ## Arduino, serial ports and files
-An Arduino needs the kLab sketch on it once (menu Operate, Get the Arduino Sketch). A program opens the board once **before** the loop, passes the `board` wire from block to block, and closes it **after** the loop:
+An Arduino needs the VIcraft sketch on it once (menu Operate, Get the Arduino Sketch). A program opens the board once **before** the loop, passes the `board` wire from block to block, and closes it **after** the loop:
 `arduino_open` → (into the loop) `arduino_analog_read` → (out of the loop) `arduino_close`. `"props": {"port": "Simulated"}` is a pretend board, with a sine at A0, a triangle at A1, a square wave at A2, noise at A3, and pin 2 that goes on and off. Serial works alike: `serial_open`, `serial_write`, `serial_read_line`, `serial_close`; port `Loopback` gives back what is written.
 
 **Running a program is real.** Outputs, motors, servos and serial commands act on things in the room, and file blocks write to the disk. Try with `Simulated` or `Loopback` first. Before the first run with a real port, or one that writes a file, tell the user what will happen and get their yes; `run_program` refuses until you say so with `user_agreed: true`. `stop_program` ends it at once.
 
 ## Showing the user how it is done
-With `"show": true` the kLab windows come to the front and a pointer moves by itself: it right-clicks, finds the block in the menu, puts it down, and draws the wires from end to end, with words beside it. The user can stop it with a click or Escape; the answer then says how far it came, and you should ask before going on.
+With `"show": true` the VIcraft windows come to the front and a pointer moves by itself: it right-clicks, finds the block in the menu, puts it down, and draws the wires from end to end, with words beside it. The user can stop it with a click or Escape; the answer then says how far it came, and you should ask before going on.
 - Keep it short: ten to twenty steps. Say why, not only what, with `say` on a step: `{"do": "wire", "from": "add", "to": "g", "say": "The sum goes to the gauge."}`.
 - `{"do": "say", "text": "…", "at": "button:Run"}` points at something without doing anything. `at` takes a block's id, `id.port`, `panel:id`, or `button:` and a button's name.
 - End with `run`, then `use` to turn a control, then `stop`, so that they see it work.

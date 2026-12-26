@@ -27,7 +27,7 @@ function mess(d: Doc) {
   }
   return out
 }
-const texts = import.meta.glob('../examples/*.klab', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
+const texts = import.meta.glob('../examples/*.vicraft', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
 test.each(Object.keys(texts))('%s is neat, also after Clean Up Diagram', (f) => {
   const d = E.tidy(E.read(texts[f]))
   expect(mess(layWires(d))).toEqual([])
@@ -42,7 +42,7 @@ test.each(Object.keys(texts))('%s is neat, also after Clean Up Diagram', (f) => 
   expect(c.nodes.map((n) => [n.id, n.parent, n.props])).toEqual(d.nodes.map((n) => [n.id, n.parent, n.props]))
 })
 test('a wire laid by hand stays where it is', () => {
-  const d = E.tidy(E.read(texts['../examples/arduino-live-chart.klab']))
+  const d = E.tidy(E.read(texts['../examples/arduino-live-chart.vicraft']))
   const w = d.wires.find((q) => !q.parent || !isStructure(d.nodes.find((n) => n.id === q.from.node)!))!
   const m = E.movePart(d, w.id, 1, 9)
   expect(layWires(m).wires.find((q) => q.id === w.id)!.bend).toEqual(m.wires.find((q) => q.id === w.id)!.bend)

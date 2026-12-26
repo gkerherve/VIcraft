@@ -1,9 +1,9 @@
-use klab_engine::api::App;
-use klab_engine::board::{Arduino, Board};
-use klab_engine::compile::compile;
-use klab_engine::model::Program;
-use klab_engine::panel::Trace;
-use klab_engine::run::Run;
+use vicraft_engine::api::App;
+use vicraft_engine::board::{Arduino, Board};
+use vicraft_engine::compile::compile;
+use vicraft_engine::model::Program;
+use vicraft_engine::panel::Trace;
+use vicraft_engine::run::Run;
 use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -155,7 +155,7 @@ fn types_are_reported_for_the_editor() {
     let p = program(&[("a", "num_const", "", i(1)), ("b", "num_const", "", n(1.0)), ("add", "add", "", none()), ("two", "num_const", "", i(2)),
         ("f", "for", "", json!({"tunnels": ["x in", "t out index"]})), ("w", "wait", "", none()), ("s", "sqrt", "", none())],
         &["a.value>add.x", "b.value>add.y", "two.value>f.N", "add.x+y>f.x:a", "f|f.x:b>f.t:a", "f.t:b>s.x", "b.value>w.milliseconds"]);
-    let r = klab_engine::compile::check(&serde_json::from_value(p).unwrap()).1;
+    let r = vicraft_engine::compile::check(&serde_json::from_value(p).unwrap()).1;
     assert_eq!(r.problems, vec![]);
     assert_eq!((r.types["add:x+y"].as_str(), r.types["f:t:b"].as_str(), r.types["s:√x"].as_str()), ("dbl", "[dbl]", "[dbl]"));
     assert_eq!(r.coerced, ["w:milliseconds"]);
@@ -239,7 +239,7 @@ fn fast_sampling_on_the_simulated_board() {
 
 #[test]
 fn spectrum_filters_and_fit() {
-    use klab_engine::signal::*;
+    use vicraft_engine::signal::*;
     let sine = |f: f64| (0..1000).map(|k| 3.0 * (std::f64::consts::TAU * f * k as f64 / 1000.0).sin()).collect::<Vec<_>>();
     let (f, a) = spectrum(&sine(50.0), 1000.0);
     assert_eq!((f.len(), f[50]), (501, 50.0));
@@ -283,17 +283,17 @@ fn files_are_written_and_read() {
 #[test]
 fn every_example_is_sound() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples");
-    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "klab")) {
+    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "vicraft")) {
         let p = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
         assert_eq!(problems(p), Vec::<String>::new(), "{}", f.display());
     }
 }
 
-/// The examples that end by themselves, run on the data that comes with kLab.
+/// The examples that end by themselves, run on the data that comes with VIcraft.
 #[test]
 fn data_examples_give_the_right_answers() {
     let run = |name: &str| {
-        let f = format!("{}/../examples/{name}.klab", env!("CARGO_MANIFEST_DIR"));
+        let f = format!("{}/../examples/{name}.vicraft", env!("CARGO_MANIFEST_DIR"));
         finish(serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap())
     };
     let s = run("data-calibration");
@@ -328,7 +328,7 @@ fn data_examples_give_the_right_answers() {
 #[test]
 fn more_examples_give_the_right_answers() {
     let run = |name: &str| {
-        let f = format!("{}/../examples/{name}.klab", env!("CARGO_MANIFEST_DIR"));
+        let f = format!("{}/../examples/{name}.vicraft", env!("CARGO_MANIFEST_DIR"));
         let s = finish(serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap());
         assert_eq!(s["failure"], json!(null), "{name}");
         s["values"].clone()
@@ -400,7 +400,7 @@ fn sensors_on_the_simulated_board() {
 
 #[test]
 fn example_runs_on_the_simulated_board() {
-    let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();
+    let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.vicraft")).unwrap();
     assert_eq!(problems(p.clone()), Vec::<String>::new());
     let app = App::default();
     app.call("run", json!({ "program": p, "watch": 1 })).unwrap();
@@ -414,7 +414,7 @@ fn example_runs_on_the_simulated_board() {
 
 #[test]
 fn pause_holds_and_goes_on() {
-    let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();
+    let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.vicraft")).unwrap();
     let app = App::default();
     let count = |s: &Value| s["charts"]["chart"][0]["count"].as_u64().unwrap_or(0);
     app.call("run", json!({ "program": p })).unwrap();
@@ -557,7 +557,7 @@ fn sub_vis() {
 
 #[test]
 fn sub_vi_inputs_have_values_and_take_clusters() {
-    let v = finish(serde_json::from_str(include_str!("../../examples/sub-vis.klab")).unwrap())["values"].clone();
+    let v = finish(serde_json::from_str(include_str!("../../examples/sub-vis.vicraft")).unwrap())["values"].clone();
     for (k, want) in [("o0", 20.0), ("o1", 24.0), ("o2", 32.0), ("m", 76.0 / 3.0)] {
         assert!((v[k].as_f64().unwrap() - want).abs() < 1e-9, "{k}: {v}");
     }
@@ -683,8 +683,8 @@ fn event_structures_say_what_is_wrong() {
 
 #[test]
 fn graphs_get_what_they_draw() {
-    use klab_engine::panel::{curves, grid, groups};
-    use klab_engine::value::Value;
+    use vicraft_engine::panel::{curves, grid, groups};
+    use vicraft_engine::value::Value;
     let list = |v: Vec<Value>| Value::List(v.into());
     // Error bars, with fewer errors than points.
     let c = curves(&Value::Group(vec![Value::nums(vec![1.0, 2.0]), Value::nums(vec![3.0, 4.0]), Value::nums(vec![0.5])].into()), 100);
@@ -706,7 +706,7 @@ fn graphs_get_what_they_draw() {
 
 #[test]
 fn peaks_are_found_and_fitted() {
-    use klab_engine::fit::{Ask, peaks};
+    use vicraft_engine::fit::{Ask, peaks};
     let near = |a: f64, b: f64, by: f64| assert!((a - b).abs() < by, "{a} is not {b}");
     // Noise that is the same each time.
     let mut seed = 7u32;
@@ -842,7 +842,7 @@ fn tunnels_that_join_choose_and_look_further_back() {
 
 #[test]
 fn an_ai_gets_answers() {
-    use klab_engine::mcp::reply;
+    use vicraft_engine::mcp::reply;
     use std::sync::Arc;
     let app = Arc::new(App::default());
     let page = app.clone();

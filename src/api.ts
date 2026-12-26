@@ -11,12 +11,12 @@ export async function call<T = unknown>(op: string, args: object = {}): Promise<
   return v
 }
 
-const kinds = [{ name: 'kLab program', extensions: ['klab'] }]
-const readable = [{ name: 'kLab programs and LabVIEW VIs', extensions: ['klab', 'vi'] }]
+const kinds = [{ name: 'VIcraft program', extensions: ['vicraft'] }]
+const readable = [{ name: 'VIcraft programs and LabVIEW VIs', extensions: ['vicraft', 'klab', 'vi'] }]
 
 export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[]; /** The file, also of a VI. */ from?: string }
 export const isVI = (path: string) => /\.vi$/i.test(path)
-/** A LabVIEW VI as a kLab program. It has no path: it is saved as a new file. */
+/** A LabVIEW VI as a VIcraft program. It has no path: it is saved as a new file. */
 export async function readVI(from: { path: string } | { name: string; bytes: number[] }): Promise<Opened> {
   const r = await call<{ program: { name: string }; notes: string[] }>('open_vi', from)
   return { path: null, name: r.program.name, text: JSON.stringify(r.program), notes: r.notes }
@@ -37,7 +37,7 @@ export async function openFile(): Promise<Opened | null> {
     return path ? readFile(path) : null
   }
   return new Promise((done, fail) => {
-    const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.klab,.vi' })
+    const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.vicraft,.klab,.vi' })
     f.onchange = async () => f.files?.[0] && isVI(f.files[0].name) ? readVI({ name: f.files[0].name.replace(/\.vi$/i, ''), bytes: [...new Uint8Array(await f.files[0].arrayBuffer())] }).then(done, fail) : done(f.files?.[0] ? { path: null, name: baseName(f.files[0].name), text: await f.files[0].text() } : null)
     f.oncancel = () => done(null)
     f.click()
@@ -54,17 +54,17 @@ export async function saveFile(path: string | null, name: string, text: string):
   if (inWindow) {
     if (!path) {
       const { save } = await import('@tauri-apps/plugin-dialog')
-      path = await save({ filters: kinds, defaultPath: `${name}.klab` })
+      path = await save({ filters: kinds, defaultPath: `${name}.vicraft` })
       if (!path) return null
     }
     const { invoke } = await import('@tauri-apps/api/core')
     await invoke('write_program', { path, text })
     return { path, name: baseName(path) }
   }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text])), download: `${name}.klab` })
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text])), download: `${name}.vicraft` })
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   return { path: null, name }
 }
 
-const baseName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.klab$/i, '')
+const baseName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.(vicraft|klab)$/i, '')

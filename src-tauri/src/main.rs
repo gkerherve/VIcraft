@@ -4,7 +4,7 @@
 mod picture;
 mod tools;
 
-use klab_engine::api::App;
+use vicraft_engine::api::App;
 use serde_json::Value;
 use std::sync::Arc;
 use tauri_plugin_dialog::DialogExt;
@@ -18,24 +18,25 @@ async fn engine(app: State<'_, Arc<App>>, op: String, args: Value) -> Result<Val
     tauri::async_runtime::spawn_blocking(move || app.call(&op, args)).await.map_err(|e| e.to_string())?
 }
 
-fn klab(path: &str) -> Result<&std::path::Path, String> {
+/// Until version 38 the program was called kLab, and its files .klab.
+fn vicraft(path: &str) -> Result<&std::path::Path, String> {
     let p = std::path::Path::new(path);
-    if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("klab")) { Ok(p) } else { Err("kLab programs end in .klab.".into()) }
+    if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("vicraft") || e.eq_ignore_ascii_case("klab")) { Ok(p) } else { Err("VIcraft programs end in .vicraft.".into()) }
 }
 
 #[tauri::command]
 async fn read_program(path: String) -> Result<String, String> {
-    std::fs::read_to_string(klab(&path)?).map_err(|e| format!("Could not open {path}: {e}"))
+    std::fs::read_to_string(vicraft(&path)?).map_err(|e| format!("Could not open {path}: {e}"))
 }
 
 /// Written beside it first, so that a failure cannot spoil the old file.
 #[tauri::command]
 async fn write_program(path: String, text: String, fresh: Option<bool>) -> Result<(), String> {
-    let p = klab(&path)?;
+    let p = vicraft(&path)?;
     if fresh == Some(true) && p.exists() {
         return Err(format!("There is a file {path} already. Ask the user whether it may be replaced, then give replace: true."));
     }
-    let new = p.with_extension("klab-new");
+    let new = p.with_extension("vicraft-new");
     std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, p)).map_err(|e| format!("Could not save {path}: {e}"))
 }
 
@@ -142,11 +143,11 @@ async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<Ap
     }.map_err(|e| e.to_string())
 }
 
-/// Puts the Arduino sketch in Documents/kLab and shows its folder.
+/// Puts the Arduino sketch in Documents/VIcraft and shows its folder.
 fn firmware(app: &AppHandle) -> Result<(), String> {
-    let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("kLab").join("kLab_Arduino");
-    let sketch = include_str!("../../firmware/kLab_Arduino/kLab_Arduino.ino");
-    std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("kLab_Arduino.ino"), sketch)).map_err(|e| e.to_string())?;
+    let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("VIcraft").join("VIcraft_Arduino");
+    let sketch = include_str!("../../firmware/VIcraft_Arduino/VIcraft_Arduino.ino");
+    std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("VIcraft_Arduino.ino"), sketch)).map_err(|e| e.to_string())?;
     let show = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
     std::process::Command::new(show).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
@@ -154,9 +155,9 @@ fn firmware(app: &AppHandle) -> Result<(), String> {
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, if keys.is_empty() { None } else { Some(keys) });
     let line = || PredefinedMenuItem::separator(app);
-    let own = Submenu::with_items(app, "kLab", true, &[
+    let own = Submenu::with_items(app, "VIcraft", true, &[
         &PredefinedMenuItem::about(app, None, Some(AboutMetadata::default()))?, &line()?,
-        &PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &line()?, &item("quit", "Quit kLab", "CmdOrCtrl+Q")?,
+        &PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &line()?, &item("quit", "Quit VIcraft", "CmdOrCtrl+Q")?,
     ])?;
     let file = Submenu::with_items(app, "File", true, &[
         &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?,
@@ -181,13 +182,13 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 fn main() {
-    // Started by an AI's program, to talk to the kLab that is open.
+    // Started by an AI's program, to talk to the VIcraft that is open.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
-        return klab_engine::mcp::relay();
+        return vicraft_engine::mcp::relay();
     }
     let app = Arc::new(App::default());
-    if let Err(e) = klab_engine::mcp::serve(app.clone()) {
-        eprintln!("No AI can reach kLab: {e}");
+    if let Err(e) = vicraft_engine::mcp::serve(app.clone()) {
+        eprintln!("No AI can reach VIcraft: {e}");
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -221,7 +222,7 @@ fn main() {
             Ok(())
         })
         .on_window_event(|w, e| {
-            // The panel only hides. Closing the diagram ends kLab, once the
+            // The panel only hides. Closing the diagram ends VIcraft, once the
             // page has asked about a program that is not saved.
             match e {
                 WindowEvent::CloseRequested { api, .. } => {
@@ -242,5 +243,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("kLab could not start");
+        .expect("VIcraft could not start");
 }

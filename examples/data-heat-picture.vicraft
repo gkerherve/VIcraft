@@ -1,0 +1,344 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Data: heat picture and a line through it",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:thermal.csv",
+    "skin": "silver"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 122,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 130
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 224,
+   "y": 40,
+   "w": 581.8000000000001,
+   "h": 359,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 95,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Row",
+   "props": {
+    "style": "vpointer",
+    "rep": "i32",
+    "value": 18,
+    "min": 0,
+    "max": 47,
+    "skin": "silver"
+   },
+   "inputs": {},
+   "id": "row",
+   "kind": "num_control",
+   "x": 274,
+   "y": 152,
+   "panel": {
+    "x": 580,
+    "y": 90,
+    "w": 80,
+    "h": 320
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "array_index",
+   "x": 409,
+   "y": 130
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Temperature (°C)",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "map": "heat",
+    "xlabel": "Column",
+    "ylabel": "Row",
+    "skin": "silver"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "intensity_graph",
+   "x": 274,
+   "y": 260,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 550,
+    "h": 320
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Along the row",
+   "props": {
+    "auto": false,
+    "min": 15,
+    "max": 90,
+    "look": "area",
+    "xlabel": "Column",
+    "ylabel": "°C",
+    "skin": "silver"
+   },
+   "inputs": {},
+   "id": "p",
+   "kind": "graph",
+   "x": 492,
+   "y": 172,
+   "panel": {
+    "x": 20,
+    "y": 420,
+    "w": 550,
+    "h": 210
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "array_maxmin",
+   "x": 501,
+   "y": 95
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Hottest in the row (°C)",
+   "props": {
+    "style": "gauge",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 100,
+    "skin": "silver"
+   },
+   "inputs": {},
+   "id": "hot",
+   "kind": "num_indicator",
+   "x": 609,
+   "y": 87,
+   "panel": {
+    "x": 580,
+    "y": 420,
+    "w": 170,
+    "h": 180
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n10",
+   "kind": "wait",
+   "x": 274,
+   "y": 323
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false,
+    "skin": "silver"
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 647.8000000000001,
+   "y": 323,
+   "panel": {
+    "x": 580,
+    "y": 10,
+    "w": 130,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n5",
+    "port": "array"
+   },
+   "bend": [
+    237,
+    129,
+    401
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "row",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "index"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   },
+   "bend": [
+    237
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "element"
+   },
+   "to": {
+    "node": "p",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "element"
+   },
+   "to": {
+    "node": "n8",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "max"
+   },
+   "to": {
+    "node": "hot",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

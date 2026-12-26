@@ -354,7 +354,7 @@ const now = (s: State, k: number) => s.around[k]?.doc ?? s.doc
 export const dirty = (s: State) => (now(s, 0) !== s.saved && (now(s, 0).nodes.length > 0 || s.path !== null)) || s.around.some((l, k) => now(s, k + 1) !== l.saved)
 /** It is as in this file now. */
 export function saved(doc: Doc, path: string) {
-  const name = path.split(/[\\/]/).at(-1)!.replace(/\.klab$/i, ''), named = { ...state.doc, name }
+  const name = path.split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, ''), named = { ...state.doc, name }
   set({ path, doc: named, saved: state.doc === doc ? named : state.saved })
 }
 /** The program with the changes made in the sub-VIs now open put into it. */
@@ -462,7 +462,7 @@ async function mayLeave() {
   if (!dirty(state)) return true
   if (!inApp) return confirm(`Leave “${now(state, 0).name}” without saving it?`)
   const { ask } = await import('@tauri-apps/plugin-dialog')
-  return ask(`Leave “${now(state, 0).name}” without saving it?`, { title: 'kLab', kind: 'warning' })
+  return ask(`Leave “${now(state, 0).name}” without saving it?`, { title: 'VIcraft', kind: 'warning' })
 }
 export async function quit() {
   if (await mayLeave()) windows('quit')

@@ -1,4 +1,4 @@
-// How the whole program looks, the same in all of kLab's windows. The colours
+// How the whole program looks, the same in all of VIcraft's windows. The colours
 // of a theme are in style.css (`:root.t-paper`); without a name of its own a
 // colour is the one of the plain light or dark theme.
 import { type PlotColours, plotsIn } from './draw'

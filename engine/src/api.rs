@@ -102,7 +102,7 @@ fn with(pretend: &str) -> Vec<String> {
 }
 
 fn program(args: &Value) -> Result<Program, String> {
-    serde_json::from_value(args["program"].clone()).map_err(|e| format!("This is not a kLab program: {e}"))
+    serde_json::from_value(args["program"].clone()).map_err(|e| format!("This is not a VIcraft program: {e}"))
 }
 
 fn end(now: &mut Option<(Arc<Run>, Option<JoinHandle<()>>)>) {
