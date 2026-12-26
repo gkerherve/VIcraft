@@ -7,6 +7,7 @@ import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
 import type { Doc, Part, Term } from './model'
 import * as S from './subvi'
+import { bars, keepDark, keptDark, wear } from './theme'
 import { sizes } from './windowSize'
 import type { Entry } from './Toolbars'
 
@@ -61,6 +62,7 @@ interface State {
   palette: boolean
   /** The help window: what the thing under the pointer is. */
   help: boolean
+  dark: boolean
   /** What the mouse does on the diagram. */
   tool: Tool
   /** From the program itself to the one around the sub-VI shown. */
@@ -94,11 +96,11 @@ interface State {
 
 const gridKey = `klab-grid-${role}`
 const helpKey = `klab-help-${role}`
-const paletteKey = `klab-palette-open-${role}`
+const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  dark: keptDark(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -148,12 +150,16 @@ export async function connectWindows(act: (name: string) => void) {
       case 'value': taken = m.n; return keep(m.id, m.value)
       case 'select': return set({ selected: new Set(m.ids) })
       case 'message': return set({ message: m.text })
+      case 'theme': wear(m.dark); return set({ dark: m.dark })
       case 'do': return act(m.name)
       case 'find': set({ selected: new Set([m.id]) }); return void dispatchEvent(new CustomEvent('klab-found', { detail: m.id }))
     }
   })
   if (role === 'panel') send({ t: 'hello' })
-  else tell(state)
+  else {
+    tell(state)
+    bars(state.dark)
+  }
 }
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))
 export const use = <T>(f: (s: State) => T): T => useSyncExternalStore(subscribe, () => f(state))
@@ -275,6 +281,14 @@ export function toggleBreak(id: string) {
 export function togglePalette() {
   set({ palette: !state.palette })
   localStorage.setItem(paletteKey, state.palette ? 'on' : 'off')
+}
+export function toggleDark() {
+  const dark = !state.dark
+  wear(dark)
+  set({ dark })
+  keepDark(dark)
+  bars(dark)
+  send({ t: 'theme', dark })
 }
 export function toggleHelp(on = !state.help) {
   set({ help: on })
@@ -404,7 +418,7 @@ export async function insertSub(): Promise<string | null> {
 }
 /** Both windows just large enough for the program, side by side. */
 export async function fitWindows() {
-  await windows('tile', sizes(state.doc, role === 'panel' || state.palette))
+  await windows('tile', sizes(state.doc, !inApp && (role === 'panel' || state.palette)))
   // The page gets its new size a little later, and not always at once.
   const show = () => { dispatchEvent(new Event('klab-fitted')); requestAnimationFrame(() => dispatchEvent(new CustomEvent('klab-zoom', { detail: 0 }))) }
   addEventListener('resize', show)

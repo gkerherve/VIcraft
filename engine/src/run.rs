@@ -399,7 +399,7 @@ impl Run {
             }
             i += 1;
             self.panel.set_turns(k, i);
-            if !l.counted && t[l.stop as usize].flag() {
+            if !l.counted && t[l.stop as usize].flag() != l.go_on {
                 break;
             }
         }

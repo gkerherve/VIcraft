@@ -97,7 +97,7 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   const out: Term[] = []
   if (isLoop(n)) out.push(t('i', 'iteration', 'out', inside, 32, h - 20, 'i32'))
   if (n.kind === 'for') out.push(t('N', 'count', 'in', at, 0, 20, 'i32'), t('n', 'count', 'out', inside, 32, 20, 'i32'))
-  if (n.kind === 'while') out.push(t('stop', 'stop if true', 'in', inside, w - 32, h - 20, 'bool'))
+  if (n.kind === 'while') out.push(t('stop', n.props.go_on ? 'continue if true' : 'stop if true', 'in', inside, w - 32, h - 20, 'bool'))
   if (n.kind === 'case') out.push(t('?', 'case selector', 'in', at, 0, h / 2))
   if (n.kind === 'event') {
     out.push(t('timeout', 'timeout in ms (-1: waits for ever)', 'in', at, 0, 20, 'i32'))

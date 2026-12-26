@@ -34,6 +34,9 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - The right-click menu shows drawings, two in a row, not words: give a new entry a sign in `src/signs.tsx`, by its text. Without one it is written out.
 - The palette, and menus that hold tools, are dark grey with raised keys, like LabVIEW's; the owner asked for it.
 - Windows open only as large as what is in them (`src/windowSize.ts`, `arrange` in `src-tauri/src/main.rs`), at the start, for each program opened, and with Ctrl+T. The owner does not want them to fill the screen.
+- In the app each palette is a window of its own (`tools-main` Functions, `tools-panel` Controls; `src-tauri/src/tools.rs`, `src/toolsLink.ts`, `src/PaletteWindow.tsx`): there while its window is the one worked in. It holds no program; it says what was picked. In a browser the palette stays inside the page.
+- Themes: colours in `style.css` are written `light-dark(light, dark)`; `src/theme.ts` sets the class `dark`. The switch is in the status bar. The Front Panel is white in the light theme; the owner asked for that.
+- The stop terminal of a While loop turns round with a click (`go_on`: continue if true).
 - Pictures (`src/pictures.tsx`, 32 x 32, SVG written out): every tool has one, in LabVIEW's manner but drawn for kLab, never copied from it; `pictures.test.ts` wants one for a new node. Shapes such as triangles and gates are the whole block on the diagram.
 - Help window (Ctrl+H, `src/Help.tsx`): tells what is under the pointer, with inputs and outputs. A new node wants a line in `src/describe.ts`.
 - Arduino blocks open by double-click: `src/insides.json` (written by `scripts/examples.py`) has what they are built from, on `arduino_command`. The engine still runs the blocks themselves; an engine test checks that both do the same. Changing the inside turns that one block into a sub-VI (`own` in `src/subvi.ts`).

@@ -1,8 +1,9 @@
 // Along the bottom of both windows: whether it runs, for how long, how fast
 // its loops turn, and how hard the engine works.
 import { useEffect, useState } from 'react'
+import { Icon } from './icons'
 import { role } from './link'
-import { getLive, set, use, useLive } from './store'
+import { getLive, set, toggleDark, use, useLive } from './store'
 import { tools } from './Tools'
 
 const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `${Math.round(v / 1e3)} k` : v >= 10 ? String(Math.round(v)) : v.toFixed(1))
@@ -34,7 +35,7 @@ export function StatusBar() {
   const running = use((s) => s.running), paused = use((s) => s.paused), wrong = use((s) => s.problems.length)
   const tool = use((s) => s.tool), chosen = use((s) => s.selected.size)
   const time = useLive((l) => l.time), work = useWork(running)
-  const load = work?.load
+  const load = work?.load, dark = use((s) => s.dark)
   return (
     <footer className="status">
       <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status"><i />{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
@@ -45,6 +46,7 @@ export function StatusBar() {
       {chosen > 1 && <span>{chosen} selected</span>}
       {role === 'diagram' && tool !== 'auto' && <span>Tool: {tools.find((t) => t[0] === tool)![2]}</span>}
       {wrong > 0 ? <button onClick={() => set({ showProblems: true })}>{wrong} problem{wrong > 1 ? 's' : ''}</button> : <span>Ready to run</span>}
+      <button className="theme" onClick={toggleDark} data-tip={dark ? 'Dark theme|Click for the light theme' : 'Light theme|Click for the dark theme'} aria-label={dark ? 'Dark theme' : 'Light theme'}><Icon name={dark ? 'moon' : 'sun'} />{dark ? 'Dark' : 'Light'}</button>
     </footer>
   )
 }

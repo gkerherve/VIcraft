@@ -4,7 +4,7 @@ import { type PointerEvent as RPointer, useEffect, useState } from 'react'
 import { brief } from './Diagram'
 import { about } from './describe'
 import { Icon } from './icons'
-import { role } from './link'
+import { inApp, role } from './link'
 import { type Node, type Port, inputs, look, outputs, spec, typeName } from './model'
 import { Picture, hasPicture } from './pictures'
 import { toggleHelp, use, useLive } from './store'
@@ -21,7 +21,7 @@ const WIDTH = 330
 export function Help() {
   const [at, setAt] = useState<At>({})
   // From the right and the bottom, so that it stays at the side when the window changes.
-  const [spot, setSpot] = useState<{ r: number; b: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { r: role === 'diagram' ? 214 : 14, b: 78 } } catch { return { r: role === 'diagram' ? 214 : 14, b: 78 } } })
+  const [spot, setSpot] = useState<{ r: number; b: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { r: role === 'diagram' && !inApp ? 214 : 14, b: 78 } } catch { return { r: role === 'diagram' && !inApp ? 214 : 14, b: 78 } } })
   const doc = use((s) => s.doc), types = use((s) => s.types), problems = use((s) => s.problems)
   const live = useLive((l) => l.wires)
   useEffect(() => {
@@ -32,8 +32,11 @@ export function Help() {
       const h = hitOf(el)
       if (h.node || h.wire) setAt({ node: h.node?.id, wire: h.wire?.id, port: h.term && h.term.dir + h.term.port })
     }
+    // A tool in the palette's own window.
+    const far = (e: Event) => setAt((e as CustomEvent<At>).detail)
     addEventListener('pointerover', over)
-    return () => removeEventListener('pointerover', over)
+    addEventListener('klab-over', far)
+    return () => { removeEventListener('pointerover', over); removeEventListener('klab-over', far) }
   }, [])
   const keep = (p: { r: number; b: number }) => ({ r: Math.max(0, Math.min(innerWidth - 90, p.r)), b: Math.max(0, Math.min(innerHeight - 70, p.b)) })
   const drag = (e: RPointer<HTMLElement>) => {

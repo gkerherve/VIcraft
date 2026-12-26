@@ -1,6 +1,8 @@
 // No console window beside the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod tools;
+
 use klab_engine::api::App;
 use serde_json::Value;
 use std::sync::Arc;
@@ -56,10 +58,12 @@ fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> ta
     let ((pw, ph), (mw, mh)) = (fit(panel_size), fit(main_size));
     // Side by side; where there is no room for that, one partly over the other,
     // the diagram further to the right and lower down.
-    let beside = pw + GAP + mw <= most_w;
-    let dx = if beside { pw + GAP } else { most_w - mw };
+    // The diagram's palette has its place at the right of it.
+    let all = mw + GAP + tools::WIDTH;
+    let beside = pw + GAP + all <= most_w;
+    let dx = if beside { pw + GAP } else { (most_w - all).max(0.0) };
     let dy = if beside { 0.0 } else { (most_h - mh).clamp(0.0, ph) };
-    let (over, under) = (size.width - pw.max(dx + mw), size.height - bar - ph.max(dy + mh));
+    let (over, under) = (size.width - pw.max(dx + all), size.height - bar - ph.max(dy + mh));
     let (x, y) = if fresh {
         (at.x + over / 2.0, at.y + under / 3.0)
     } else {
@@ -73,13 +77,21 @@ fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> ta
         w.show()
     };
     place(&panel, x, y, pw, ph)?;
-    place(&main, x + dx, y + dy, mw, mh)
+    place(&main, x + dx, y + dy, mw, mh)?;
+    let edge = at.x + size.width - tools::WIDTH;
+    tools::beside(app, "main", (x + dx + mw + GAP).min(edge), y + dy);
+    tools::beside(app, "panel", (x + pw + GAP).min(edge), y);
+    Ok(())
 }
 
 #[tauri::command]
 async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<App>>, what: String, panel: Option<(f64, f64)>, diagram: Option<(f64, f64)>) -> Result<(), String> {
     match what.as_str() {
         "tile" => arrange(&app, panel.unwrap_or((720.0, 600.0)), diagram.unwrap_or((900.0, 600.0))).and_then(|_| window.set_focus()),
+        "dark" | "light" => {
+            app.set_theme(Some(if what == "dark" { tauri::Theme::Dark } else { tauri::Theme::Light }));
+            Ok(())
+        }
         "quit" => {
             // Lets go of the serial ports in good order.
             let _ = engine.call("abort", Value::Null);
@@ -134,6 +146,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(App::default()))
+        .manage(tools::Tools::default())
         .menu(menu)
         // The window in front knows whether a text is being typed there.
         .on_menu_event(|app, e| {
@@ -143,14 +156,15 @@ fn main() {
                 }
                 return;
             }
-            let front = if app.get_webview_window("panel").is_some_and(|w| w.is_focused().unwrap_or(false)) { "panel" } else { "main" };
+            let front = if ["panel", "tools-panel"].iter().any(|l| app.get_webview_window(l).is_some_and(|w| w.is_focused().unwrap_or(false))) { "panel" } else { "main" };
             let _ = app.emit_to(front, "menu", e.id().as_ref());
         })
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows])
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, tools::palette])
         .setup(|app| {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.
             let app = app.handle().clone();
+            tools::watch_pointer(app.clone());
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(4));
                 if app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(false)) {
@@ -162,9 +176,18 @@ fn main() {
         .on_window_event(|w, e| {
             // The panel only hides. Closing the diagram ends kLab, once the
             // page has asked about a program that is not saved.
-            if let WindowEvent::CloseRequested { api, .. } = e {
-                api.prevent_close();
-                let _ = if w.label() == "panel" { w.hide() } else { w.emit_to("main", "menu", "quit") };
+            match e {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = match w.label() {
+                        "panel" => w.hide(),
+                        l if l.starts_with("tools-") => w.emit_to(l.trim_start_matches("tools-"), "tools", serde_json::json!({ "do": "close" })),
+                        _ => w.emit_to("main", "menu", "quit"),
+                    };
+                }
+                WindowEvent::Focused(on) => tools::focused(w.app_handle(), w.label(), *on),
+                WindowEvent::Moved(_) => tools::moved(w.app_handle(), w.label()),
+                _ => {}
             }
         })
         .run(tauri::generate_context!())

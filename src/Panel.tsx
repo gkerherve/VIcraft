@@ -7,7 +7,7 @@ import { many, one } from './lists'
 import { findOther, inApp } from './link'
 import { format, parse } from './format'
 import { settings } from './settings'
-import { palette } from './Toolbars'
+import { type Carry, palette } from './Toolbars'
 import { ticks } from './draw'
 import { Plot } from './Plot'
 import { edit, get, set, setValue, toggleGrid, use, useLive } from './store'
@@ -245,9 +245,22 @@ export function PanelView() {
     addEventListener('klab-found', go)
     return () => removeEventListener('klab-found', go)
   }, [])
+  const box = useRef<HTMLDivElement>(null)
+  // A tool dragged here from the palette's own window.
+  useEffect(() => {
+    const carry = (e: Event) => {
+      const { e: tool, x, y, drop } = (e as CustomEvent<Carry>).detail, el = box.current!, r = el.getBoundingClientRect()
+      if (!drop || x < r.left || x > r.right || y < r.top || y > r.bottom) return
+      const p = [x - r.left + el.scrollLeft - 20, y - r.top + el.scrollTop - 20].map((v) => Math.max(0, Math.round(v)))
+      const [px, py] = get().grid ? p.map((v) => v + toGrid(v, 0)) : p
+      edit((d) => { const [next, n] = addOnPanel(d, tool.kind, tool.props, px, py); set({ selected: new Set([n.id]) }); return next })
+    }
+    addEventListener('klab-carry', carry)
+    return () => removeEventListener('klab-carry', carry)
+  }, [])
   const shown = nodes.filter((n) => n.panel), grid = use((s) => s.grid)
   return (
-    <div className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
+    <div ref={box} className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
       onContextMenu={(e) => {
         if (get().running) return e.preventDefault()
         const box = e.currentTarget, r = box.getBoundingClientRect(), x = e.clientX - r.left + box.scrollLeft, y = e.clientY - r.top + box.scrollTop

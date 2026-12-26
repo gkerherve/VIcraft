@@ -106,6 +106,8 @@ pub struct Loop {
     pub i: u32,
     pub n_inside: u32,
     pub stop: u32,
+    /// The stop terminal is turned round: goes on while it gets True.
+    pub go_on: bool,
     pub enter: Vec<Tunnelled>,
     pub leave: Vec<Tunnelled>,
     pub shifts: Vec<Shift>,
@@ -633,7 +635,7 @@ impl Builder<'_> {
             if counted && !from.contains_key("N") && !n.tunnels.iter().any(|t| t.kind == TunnelKind::In && t.index) {
                 self.bad.push(at(n, "Wire the count (N), or an array to an indexing tunnel."));
             }
-            let mut l = Loop { body: 0, counted, n: from.get("N").copied(), i: 0, n_inside: 0, stop: 0, enter: vec![], leave: vec![], shifts: vec![] };
+            let mut l = Loop { body: 0, counted, n: from.get("N").copied(), i: 0, n_inside: 0, stop: 0, go_on: n.props.get("go_on").is_some_and(|v| v == true), enter: vec![], leave: vec![], shifts: vec![] };
             for t in &n.tunnels {
                 let ty = |p: &str| self.types.source.get(&(k, format!("{}:{p}", t.id))).cloned().unwrap_or(Type::Dbl);
                 let outside = |p: &str| b.of.get(&(k, format!("{}:{p}", t.id))).copied().unwrap_or(0);

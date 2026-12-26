@@ -7,7 +7,9 @@
   "app": {
     "windows": [
       { "label": "main", "title": "Block Diagram", "width": 1000, "height": 800, "minWidth": 640, "minHeight": 420, "visible": false, "backgroundThrottling": "disabled" },
-      { "label": "panel", "title": "Front Panel", "url": "index.html?panel", "width": 720, "height": 800, "minWidth": 240, "minHeight": 180, "visible": false, "backgroundThrottling": "disabled" }
+      { "label": "panel", "title": "Front Panel", "url": "index.html?panel", "width": 720, "height": 800, "minWidth": 240, "minHeight": 180, "visible": false, "backgroundThrottling": "disabled" },
+      { "label": "tools-main", "title": "Functions", "url": "index.html?palette=diagram", "width": 200, "height": 520, "decorations": false, "resizable": false, "maximizable": false, "minimizable": false, "alwaysOnTop": true, "skipTaskbar": true, "acceptFirstMouse": true, "visible": false, "focus": false, "backgroundThrottling": "disabled" },
+      { "label": "tools-panel", "title": "Controls", "url": "index.html?palette=panel", "width": 200, "height": 520, "decorations": false, "resizable": false, "maximizable": false, "minimizable": false, "alwaysOnTop": true, "skipTaskbar": true, "acceptFirstMouse": true, "visible": false, "focus": false, "backgroundThrottling": "disabled" }
     ],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost" }
   },

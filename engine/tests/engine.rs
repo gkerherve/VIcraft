@@ -60,6 +60,15 @@ fn wait(app: &App, ok: impl Fn(&Value) -> bool) -> Value {
 }
 
 #[test]
+fn a_stop_terminal_turned_round_goes_on_while_true() {
+    let v = values(&[
+        ("w", "while", "", json!({"go_on": true, "tunnels": ["o out"]})), ("four", "num_const", "w", i(4)),
+        ("lt", "lt", "w", none()), ("out", "num_indicator", "", none()),
+    ], &["w|w.i>lt.x", "w|four.value>lt.y", "w|lt.result>w.stop", "w|w.i>w.o:a", "w.o:b>out.value"]);
+    assert_eq!(v["out"], 4.0);
+}
+
+#[test]
 fn for_loop_indexes_arrays_in_and_out() {
     let v = values(&[
         ("five", "num_const", "", i(5)), ("f", "for", "", json!({"tunnels": ["t out index", "last out"]})),

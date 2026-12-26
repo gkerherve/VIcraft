@@ -3,7 +3,7 @@
 import type { Doc } from './model'
 import type { Problem } from './store'
 
-export const role: 'panel' | 'diagram' = new URLSearchParams(location.search).has('panel') ? 'panel' : 'diagram'
+export const role: 'panel' | 'diagram' = (new URLSearchParams(location.search).has('panel') || new URLSearchParams(location.search).get('palette') === 'panel') ? 'panel' : 'diagram'
 export const inApp = '__TAURI_INTERNALS__' in window
 
 export type Message =
@@ -15,6 +15,7 @@ export type Message =
   | { t: 'select'; ids: string[] }
   | { t: 'message'; text: string | null }
   | { t: 'do'; name: string }
+  | { t: 'theme'; dark: boolean }
   /** Shows where this is in the other window. */
   | { t: 'find'; id: string }
 

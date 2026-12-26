@@ -6,7 +6,7 @@ import { findOther } from './link'
 import { Icon } from './icons'
 import { Picture, hasPicture, isShape } from './pictures'
 import { layWires } from './tidy'
-import { put } from './Toolbars'
+import { type Carry, put } from './Toolbars'
 import { ToolBox, useTool } from './Tools'
 import { eventMenu, eventName, settings } from './settings'
 import { palette } from './Toolbars'
@@ -195,7 +195,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}><b>{n.ports?.title ?? '?'}</b></div>
   else {
     const device = s.group === 'Arduino' || s.group === 'Serial'
-    body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={device ? 40 : 32} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
+    body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={device ? 34 : 30} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
   }
   const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
   return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{n.stop && <Stop x={n.x} y={n.y} />}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
@@ -210,11 +210,12 @@ function nodeMenu(n: Node): (MenuItem | null)[] {
 }
 
 function Constant({ n, common, className }: { n: Node; common: any; className: string }) {
-  const array = n.kind === 'array_const'
+  const array = n.kind === 'array_const', from = useRef([0, 0])
   const c = look(array ? n.props.type : n.kind === 'num_const' ? n.props.rep : n.kind === 'bool_const' ? 'bool' : 'str').colour
   const [text, setText] = useState<string | null>(null)
   const props = { ...common, className: `node const ${className}`, style: { ...common.style, borderColor: c, color: c } }
-  if (n.kind === 'bool_const') return <div {...props} onDoubleClick={() => edit((d) => E.setProps(d, n.id, { value: !n.props.value }))}>{n.props.value ? 'T' : 'F'}</div>
+  if (n.kind === 'bool_const') return <div {...props} data-tip={`${n.props.value ? 'True' : 'False'}|Click to change it`} onPointerDownCapture={(e) => { from.current = [e.clientX, e.clientY] }}
+    onClick={(e) => { if (!e.shiftKey && ['auto', 'select'].includes(get().tool) && Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) < 4) edit((d) => E.setProps(d, n.id, { value: !n.props.value })) }}>{n.props.value ? 'T' : 'F'}</div>
   if (text === null) return <div {...props} onDoubleClick={() => setText(array ? toLine(n.props.value) : String(n.props.value ?? ''))}>{array ? <span>[{toLine(n.props.value)}]</span> : n.kind === 'str_const' ? visibleText(String(n.props.value)) || ' ' : n.props.value}</div>
   const done = () => {
     let value: any = array ? fromLine(n.props.type, text) ?? n.props.value : n.kind === 'str_const' ? text.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t') : Number(text.replace(',', '.'))
@@ -247,6 +248,8 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   const edge = (style: React.CSSProperties, k: string) => <div key={k} data-node={n.id} className="edge" style={style} onPointerDown={(e) => grab(e, n.id)} onContextMenu={menu} />
   const list = frames(n), f = n.show ?? 0
   const event = use((s) => (n.kind === 'event' ? eventName(list[f], (id) => s.doc.nodes.find((q) => q.id === id)?.label) : ''))
+  // As in LabVIEW, a click turns the stop terminal round.
+  const turn = () => { if (!get().wiring && !get().placing && !get().drawing) edit((d) => E.setProps(d, n.id, { go_on: !n.props.go_on })) }
   const show = (k: number) => quietly((d) => E.change(d, n.id, { show: (k + list.length) % list.length }))
   return (
     <>
@@ -258,7 +261,9 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
       {isLoop(n) && <div className="loop-i" style={{ left: n.x + 10, top: n.y + h - 31 }} title={turns === undefined ? 'Iteration' : `${turns} turns`}>i</div>}
       {isLoop(n) && turns !== undefined && <div className="turns" style={{ left: n.x + 12, top: n.y + h + 7 }}>{turns.toLocaleString('en')} turns</div>}
       {n.kind === 'for' && <div className="loop-n" style={{ left: n.x + 10, top: n.y + 9 }}>N</div>}
-      {n.kind === 'while' && <div className="loop-stop" style={{ left: n.x + w - 32, top: n.y + h - 31 }} title="Stop if true"><span /></div>}
+      {n.kind === 'while' && <button className={`loop-stop ${n.props.go_on ? 'on' : ''}`} style={{ left: n.x + w - 32, top: n.y + h - 31 }} data-tip={n.props.go_on ? 'Continue if true|Click to change to: stop if true' : 'Stop if true|Click to change to: continue if true'} aria-label={n.props.go_on ? 'Continue if true' : 'Stop if true'}
+        onPointerDown={(e) => { if (!get().wiring && !get().placing && !get().drawing) e.stopPropagation() }} onClick={turn} onContextMenu={(e) => openMenu(e, [{ text: 'Stop if true', ticked: !n.props.go_on, do: () => n.props.go_on && turn() }, { text: 'Continue if true', ticked: !!n.props.go_on, do: () => n.props.go_on || turn() }])}>
+        {n.props.go_on ? <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M12.8 9.500A5 5 0 1 1 11.500 4.400" fill="none" stroke="#138a3c" strokeWidth="2.200" /><path d="M9.300 5.800h5V.8z" fill="#138a3c" /></svg> : <span />}</button>}
       {n.kind === 'case' && <div className="selector" style={{ left: n.x - 8, top: n.y + h / 2 - 8 }}>?</div>}
       {n.kind === 'event' && <><div className="timeout" style={{ left: n.x - 8, top: n.y + 12 }}>⧗</div>
         {terms(n).filter((t) => t.dir === 'out' && !t.port.endsWith(':b')).map((t) => <div key={t.port} className="given" style={{ left: n.x + 9, top: t.y - 8 }}>{t.port.split(':')[0]}</div>)}</>}
@@ -402,6 +407,19 @@ export function DiagramView() {
     addEventListener('klab-zoom', f)
     addEventListener('klab-found', go)
     return () => { removeEventListener('klab-zoom', f); removeEventListener('klab-found', go) }
+  }, [])
+  // A tool dragged here from the palette's own window.
+  useEffect(() => {
+    const carry = (e: Event) => {
+      const { e: tool, x, y, drop } = (e as CustomEvent<Carry>).detail, p = toWorld(x, y), r = host.current!.getBoundingClientRect()
+      const on = x > r.left && x < r.right && y > r.top && y < r.bottom
+      if (isStructure(tool)) return set({ wiring: null, placing: null, drawing: on ? tool.kind : null })
+      if (on && drop) return put(tool, p)
+      setMouse(p)
+      if (!on || get().placing?.title !== tool.title) set({ wiring: null, drawing: null, placing: on ? tool : null })
+    }
+    addEventListener('klab-carry', carry)
+    return () => removeEventListener('klab-carry', carry)
   }, [])
   // A program just opened: show all of it.
   const saved = use((s) => s.saved)

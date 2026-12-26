@@ -1,5 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { App } from './App'
 import './style.css'
+import { alone } from './toolsLink'
 
-createRoot(document.getElementById('root')!).render(<App />)
+const root = createRoot(document.getElementById('root')!)
+// A palette's window must not start a program of its own.
+if (alone) import('./PaletteWindow').then(({ PaletteWindow }) => root.render(<PaletteWindow />))
+else import('./App').then(({ App }) => root.render(<App />))

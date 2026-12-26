@@ -11,7 +11,7 @@ import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
 import { StatusBar } from './StatusBar'
-import { Palette, findTool } from './Toolbars'
+import { Palette, PaletteLink, findTool } from './Toolbars'
 import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
@@ -159,13 +159,13 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><PanelView />{palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><PanelView />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
       <main>
         <DiagramView />
-        {palette && <Palette />}
+        {inApp ? <PaletteLink /> : palette && <Palette />}
       </main>
       <StatusBar />
       {help && <Help />}
