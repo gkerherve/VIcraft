@@ -6,6 +6,7 @@ import { about } from './describe'
 import { Icon } from './icons'
 import { role } from './link'
 import { type Node, type Port, inputs, look, outputs, spec, typeName } from './model'
+import { Picture, hasPicture } from './pictures'
 import { toggleHelp, use, useLive } from './store'
 import { insides, portsOf } from './subvi'
 import { entries } from './Toolbars'
@@ -71,7 +72,7 @@ export function Help() {
     const ins = inputs(n), outs = outputs(n)
     body = (
       <>
-        {!s.panel && ins.length + outs.length > 0 && <div className="ports"><div>{ins.map((p) => row(p, 'in'))}</div><strong className={s.group === 'Arduino' ? 'arduino' : ''}>{n.kind === 'subvi' ? n.ports?.title : symbol}</strong><div>{outs.map((p) => row(p, 'out'))}</div></div>}
+        {!s.panel && ins.length + outs.length > 0 && <div className="ports"><div>{ins.map((p) => row(p, 'in'))}</div><strong>{n.kind === 'subvi' ? n.ports?.title ?? 'Sub-VI' : hasPicture(n.kind) ? <Picture kind={n.kind} size={44} /> : symbol}</strong><div>{outs.map((p) => row(p, 'out'))}</div></div>}
         {nameOf(n) !== s.title && n.kind !== 'subvi' && <p><small>{s.title}</small></p>}
         {about[n.kind] && <p>{about[n.kind]}</p>}
         {s.panel && n.id && <p>{role === 'panel' ? 'Double-click its name to go to it on the Block Diagram.' : 'Double-click to go to it on the Front Panel.'}</p>}

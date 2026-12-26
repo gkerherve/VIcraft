@@ -3,6 +3,7 @@ import { role } from './link'
 import { add, addOnPanel, toGrid } from './edit'
 import { about } from './describe'
 import { Icon } from './icons'
+import { Picture } from './pictures'
 import { type Doc, type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
 import { type MenuItem, createSub, edit, get, insertSub, set, togglePalette, use } from './store'
 import { used } from './subvi'
@@ -76,9 +77,11 @@ const right: Group[] = [
 ]
 
 const of = (group: string) => entries.filter((e) => e.group === group)
+/** A picture; a sub-VI of one's own shows its name. */
+const Face = ({ e }: { e: Entry }) => (e.props?.sub ? <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
 /** A bar of icons, in a menu. */
 export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void }) {
-  return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><i style={{ color: e.colour, borderColor: e.colour }}>{e.symbol}</i></button>)}</div>
+  return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><Face e={e} /></button>)}</div>
 }
 /** Every tool, for a right click on an empty place. */
 export function palette(panel: boolean, pick: (e: Entry) => void): MenuItem[] {
@@ -152,8 +155,8 @@ export function Palette() {
           </>}
           {list.map((e) => <Tile key={e.title + (e.props?.sub ?? '')} e={e} pick={place} />)}
           {!list.length && <p>Nothing of that name.</p>}
-        </> : [...left, ...right].filter(([name]) => name === 'Sub-VIs' ? !panel : of(name).some(ok)).map(([name, sign, colour]) => (
-          <button key={name} className="tile group" onClick={() => setGroup(name)} aria-label={name} data-tip={name}><i style={{ color: colour }}>{sign}</i><span>{name}</span></button>
+        </> : [...left, ...right].filter(([name]) => name === 'Sub-VIs' ? !panel : of(name).some(ok)).map(([name]) => (
+          <button key={name} className="tile group" onClick={() => setGroup(name)} aria-label={name} data-tip={name}><Picture kind={name} /><span>{name}</span></button>
         ))}
       </fieldset>
     </aside>
@@ -165,7 +168,7 @@ function Tile({ e, pick }: { e: Entry; pick: (e: Entry) => void }) {
     <button className={`tile ${held ? 'on' : ''}`} data-kind={e.kind} data-sub={e.props?.sub} data-tip={help(e)} aria-label={e.title} aria-pressed={held}
       onPointerDown={(p) => { if (p.button === 0 && role === 'diagram') { (p.target as Element).releasePointerCapture?.(p.pointerId); pick(e) } }}
       onClick={(c) => { if (role === 'panel' || c.detail === 0) pick(e) }}>
-      <i style={{ color: e.colour, borderColor: e.colour }}>{e.symbol}</i><span>{e.title}</span>
+      <Face e={e} /><span>{e.title}</span>
     </button>
   )
 }

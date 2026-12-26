@@ -74,7 +74,7 @@ function List({ items, at, title, enter }: { items: (MenuItem | null)[]; at: Spo
       <button key={k} role="menuitem" aria-label={tile ? i.text : undefined} aria-checked={tile ? !!i.ticked : undefined} data-tip={tile && !more ? i.text : undefined} disabled={i.off} aria-haspopup={more} aria-expanded={more ? open?.k === k : undefined} className={`${open?.k === k ? 'on' : ''} ${tile ? 'tiled' : ''} ${tile && i.ticked ? 'ticked' : ''} ${tile && more ? 'more' : ''}`}
          onPointerEnter={(e) => { const el = e.currentTarget; soon(() => (more ? show(k, el) : setOpen(null))) }}
          onClick={(e) => { if (more) return show(k, e.currentTarget); if (!i.stay) close(); i.do?.() }}>
-         {tile ? <Sign sign={signOf(i)!} colour={i.tint} /> : <><span>{i.ticked ? '✓' : ''}</span>{i.text}</>}{i.dot && <u style={{ background: i.dot }} />}{!tile && i.note && <em>{i.note}</em>}{!tile && more && <b>▸</b>}
+         {tile ? <Sign sign={signOf(i)!} colour={i.tint} text={i.text} note={i.note} /> : <><span>{i.ticked ? '✓' : ''}</span>{i.text}</>}{i.dot && <u style={{ background: i.dot }} />}{!tile && i.note && <em>{i.note}</em>}{!tile && more && <b>▸</b>}
       </button>
     )
   }

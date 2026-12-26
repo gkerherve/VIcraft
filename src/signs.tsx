@@ -1,6 +1,10 @@
 // The little drawings in the right-click menu. What has none is written out:
 // ports, names of curves, and words that no drawing would tell.
 import { Icon } from './icons'
+import { Picture, hasPicture, menuPicture } from './pictures'
+
+/** Groups without a colour of their own. */
+const groups = new Set(['Structures'])
 
 /** By the entry's name: '@' an icon, '=' a run of colours, else a sign. */
 const signs: Record<string, string> = {
@@ -25,7 +29,9 @@ const runs: Record<string, string> = { viridis: '#440154,#21918c,#fde725', blue:
 
 /** The sign of what is chosen now tells more than that of the setting. */
 export const signOf = (i: { text: string; note?: string; sign?: string }) => i.sign ?? ((i.note && i.note !== 'Automatic' && i.note !== 'None' && signs[i.note]) || signs[i.text])
-export function Sign({ sign, colour }: { sign: string; colour?: string }) {
+export function Sign({ sign, colour, text = '', note = '' }: { sign: string; colour?: string; /** The menu's words, for those that have a picture. */ text?: string; note?: string }) {
+  const picture = hasPicture(text) && (colour !== undefined || groups.has(text)) ? text : menuPicture(note) ?? menuPicture(text)
+  if (picture) return <i className="sign"><Picture kind={picture} size={26} /></i>
   if (sign[0] === '@') return <i className="sign"><Icon name={sign.slice(1)} /></i>
   if (sign[0] === '=' && runs[sign.slice(1)]) return <i className="sign"><s style={{ background: `linear-gradient(90deg,${runs[sign.slice(1)]})` }} /></i>
   return <i className={`sign ${[...sign].length === 1 ? 'one' : ''}`} style={{ color: colour }}>{sign}</i>

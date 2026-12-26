@@ -73,8 +73,8 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (n.kind === 'subvi') return { w: Math.round(Math.min(150, Math.max(50, (n.ports?.title.length ?? 0) * 6.6 + 24))), h: Math.max(36, rows * 16 + 4) }
-  const s = spec(n.kind).symbol ?? ''
-  return { w: ['Arduino', 'Serial'].includes(spec(n.kind).group) ? 58 : s.length > 3 ? 46 : 36, h: Math.max(32, rows * 14 + 4) }
+  const device = ['Arduino', 'Serial'].includes(spec(n.kind).group)
+  return { w: device ? 40 : 36, h: Math.max(device ? 40 : 34, rows * 14 + 4) }
 }
 
 export interface Diagram { parent: string | null; frame: number }

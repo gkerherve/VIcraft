@@ -4,6 +4,7 @@ import { fromLine, isList, toLine } from './lists'
 import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
 import { findOther } from './link'
 import { Icon } from './icons'
+import { Picture, hasPicture, isShape } from './pictures'
 import { layWires } from './tidy'
 import { put } from './Toolbars'
 import { ToolBox, useTool } from './Tools'
@@ -194,7 +195,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}><b>{n.ports?.title ?? '?'}</b></div>
   else {
     const device = s.group === 'Arduino' || s.group === 'Serial'
-    body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? s.group.toLowerCase() : ''} ${st.className}`}>{device && <small>{s.group === 'Arduino' ? 'ARDUINO' : 'SERIAL'}</small>}<b>{s.symbol}</b></div>
+    body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={device ? 40 : 32} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
   }
   const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
   return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{n.stop && <Stop x={n.x} y={n.y} />}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
@@ -492,7 +493,7 @@ export function DiagramView() {
       <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <Layer at={{ parent: null, frame: 0 }} nodes={doc.nodes} wires={doc.wires} grab={grab} />
         {line && <svg className="wires rubber"><path d={'M' + line.map((p) => p.join(' ')).join('L')} /></svg>}
-        {placing && <div className="ghost" style={{ left: mouse.x - 18, top: mouse.y - 14, color: placing.colour, borderColor: placing.colour }}>{placing.symbol}</div>}
+        {placing && <div className="ghost" style={{ left: mouse.x - 18, top: mouse.y - 14, color: placing.colour, borderColor: placing.colour }}>{hasPicture(placing.title) || hasPicture(placing.kind) ? <Picture kind={placing.kind} title={placing.title} /> : placing.symbol}</div>}
         {rubber && <div className={`box ${rubber.draws ? 'draws' : ''}`} style={{ left: rubber.x, top: rubber.y, width: rubber.w, height: rubber.h }} />}
       </div>
       <div className="zoom" onPointerDown={(e) => e.stopPropagation()}>

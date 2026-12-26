@@ -144,11 +144,7 @@ output.text { background: #eef1f4; user-select: text; -webkit-user-select: text;
 .rubber path { fill: none; stroke: #1c222b; stroke-width: 1.5; stroke-dasharray: 4 3; }
 .node { display: grid; place-items: center; border: 1.5px solid #3b4452; border-radius: 4px; background: #fffdf0; cursor: move; overflow: hidden; white-space: nowrap; }
 .node.fn { font: 600 12px/1 system-ui; align-content: center; }
-.node.fn small { font: 700 7px/1 system-ui; letter-spacing: .04em; color: #fff; align-self: start; width: 100%; text-align: center; padding: 2px 0; }
-.node.fn:has(small) { align-content: stretch; grid-template-rows: auto 1fr; }
 .node.subvi { border: 3px double #4a5160; background: #eef1f5; }
-.node.arduino { border-color: #0a8790; background: #f0fbfb; } .node.arduino small { background: #0a8790; }
-.node.serial { border-color: #7b41b3; background: #f8f3fd; } .node.serial small { background: #7b41b3; }
 .node.fn b { font-size: 11px; }
 .panel-term { font: 700 11px/1 system-ui; background: #fff; border-width: 2px; }
 .panel-term.control { border-width: 3px; }
@@ -249,3 +245,8 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .helper .ports strong { display: grid; place-items: center; min-width: 46px; max-width: 96px; padding: 4px; text-align: center; font-size: 11.5px; border: 1.4px solid #333c48; border-radius: 4px; background: #fffdf4; } .helper .ports strong.arduino { border-color: #0a8790; background: #eaf7f7; } .helper p > .line { display: inline-block; vertical-align: middle; margin-right: 6px; }
 /* Pictures only; the name comes when pointed at. */
 .tile span { display: none; } .tile { padding: 2px 0; }
+/* Pictures: a shape is the block itself, the others sit in the block's frame. */
+.picture { display: block; font: 700 12px/1 system-ui; pointer-events: none; } .picture text { font-family: system-ui; font-weight: 700; text-anchor: middle; }
+.node.fn { overflow: visible; background: #fff; border: 1.2px solid #1d232b; border-radius: 1px; padding: 0; } .node.fn .picture > rect:first-child { stroke: none; }
+.node.fn.shape { border-color: transparent; background: none; } .node.fn.device { align-content: start; justify-content: center; } .node.fn.device .picture { margin: -1.200px; }
+.tile, .item { justify-items: center; } .tile .picture, .item .picture { width: 32px; height: 32px; } .item:has(.picture) { padding: 3px; } .helper .ports strong:has(.picture) { background: #fff; border-radius: 1px; } .helper .ports .picture > rect:first-child { stroke: none; } .ghost:has(.picture) { background: none; border: 0; opacity: .8; }
