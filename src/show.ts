@@ -1,5 +1,5 @@
 // A pointer that moves by itself and shows how things are done. It opens
-// VIcraft's own menus and goes from end to end of a wire; the change itself is the
+// LabCraft's own menus and goes from end to end of a wire; the change itself is the
 // step's. A click or Escape stops it.
 import { toPage } from './Diagram'
 import { inApp, role, send } from './link'

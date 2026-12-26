@@ -1,0 +1,461 @@
+{
+ "format": "labcraft",
+ "version": 1,
+ "name": "Maths: Fibonacci numbers and the golden ratio",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "How many",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 24,
+    "min": 2,
+    "max": 60
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_control",
+   "x": 40,
+   "y": 78,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "for",
+   "x": 159,
+   "y": 122,
+   "w": 215,
+   "h": 128,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 39,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 55,
+     "index": false
+    },
+    {
+     "id": "t2",
+     "kind": "out",
+     "y": 100,
+     "index": true
+    },
+    {
+     "id": "t3",
+     "kind": "out",
+     "y": 71,
+     "index": true
+    }
+   ]
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 52,
+   "y": 143
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n4",
+   "kind": "num_const",
+   "x": 52,
+   "y": 185
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "add",
+   "x": 209,
+   "y": 152
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "div",
+   "x": 288,
+   "y": 160
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Fibonacci numbers",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "array_indicator",
+   "x": 435,
+   "y": 226,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 190,
+    "h": 330
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Each divided by the one before",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "look": "both",
+    "xlabel": "Which one"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 435,
+   "y": 163,
+   "panel": {
+    "x": 230,
+    "y": 104,
+    "w": 460,
+    "h": 330
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "dec",
+   "x": 249,
+   "y": 68
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "array_index",
+   "x": 444,
+   "y": 50
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Golden ratio",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 6
+   },
+   "inputs": {},
+   "id": "phi",
+   "kind": "num_indicator",
+   "x": 660,
+   "y": 57,
+   "panel": {
+    "x": 230,
+    "y": 20,
+    "w": 230,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:put"
+   },
+   "bend": [
+    174,
+    209,
+    353
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:put"
+   },
+   "bend": [
+    283,
+    151,
+    359
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t2:a"
+   },
+   "bend": [
+    202
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   },
+   "bend": [
+    174,
+    195,
+    280
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t3:a"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "f",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t3:b"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t3:b"
+   },
+   "to": {
+    "node": "n10",
+    "port": "array"
+   },
+   "bend": [
+    407
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "x−1"
+   },
+   "to": {
+    "node": "n10",
+    "port": "index"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "element"
+   },
+   "to": {
+    "node": "phi",
+    "port": "value"
+   }
+  }
+ ]
+}

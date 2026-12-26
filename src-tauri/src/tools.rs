@@ -132,7 +132,7 @@ fn sync(app: &AppHandle) {
         }
     });
 }
-/// Gives a window the keyboard, if VIcraft is the program in front.
+/// Gives a window the keyboard, if LabCraft is the program in front.
 fn key(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
     let w = w.clone();
     app.run_on_main_thread(move || native::key(&w))
@@ -153,7 +153,7 @@ pub fn focused(app: &AppHandle, label: &str, on: bool) {
     if cfg!(target_os = "macos") {
         return;
     }
-    // Perhaps only on the way from one of VIcraft's windows to another.
+    // Perhaps only on the way from one of LabCraft's windows to another.
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(200));
@@ -267,7 +267,7 @@ fn group(app: &AppHandle, k: usize, name: &str, number: u64) -> tauri::Result<()
             let of = if k == 0 { "diagram" } else { "panel" };
             let name = name.replace('&', "%26").replace(' ', "%20").replace('/', "%2F");
             let w = WebviewWindowBuilder::new(app, &label, WebviewUrl::App(format!("index.html?palette={of}&group={name}").into()))
-                .title("VIcraft").inner_size(WIDTH, 120.0).decorations(false).resizable(false).maximizable(false).minimizable(false)
+                .title("LabCraft").inner_size(WIDTH, 120.0).decorations(false).resizable(false).maximizable(false).minimizable(false)
                 .always_on_top(true).skip_taskbar(true).accept_first_mouse(true).visible(false).focused(false)
                 .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).build()?;
             let mine = w.clone();

@@ -1,5 +1,5 @@
 #!/bin/sh
-# VIcraft — GPL-3.0-or-later. See LICENSE.
+# LabCraft — GPL-3.0-or-later. See LICENSE.
 # After a rebase: the commits git replayed (which skip pre-commit and
 # commit-msg) now sit at new positions, so their "v<N>: " and package.json
 # version may be stale. Rewrite them with the right numbers — same trees
@@ -15,7 +15,7 @@ base=$(git rev-parse -q --verify "$first^") || exit 0
 
 stale=
 for c in $(git rev-list --reverse "$base..HEAD"); do
-  n=$(vicraft_number "$(git rev-list --count "$c")")
+  n=$(labcraft_number "$(git rev-list --count "$c")")
   case "$(git log -1 --format=%s "$c")" in "v$n: "*) ;; *) stale=1 ;; esac
   [ "$(git show "$c:package.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')" = "$n.0.0" ] || stale=1
 done
@@ -30,7 +30,7 @@ tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 parent=$base
 for c in $(git rev-list --reverse "$base..HEAD"); do
-  n=$(vicraft_number $(( $(git rev-list --count "$parent") + 1 )))
+  n=$(labcraft_number $(( $(git rev-list --count "$parent") + 1 )))
   rm -f "$tmp"/package*.json
   for f in package.json package-lock.json; do
     git show "$c:$f" > "$tmp/$f" 2>/dev/null || rm -f "$tmp/$f"

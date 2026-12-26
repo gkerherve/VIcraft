@@ -1,4 +1,4 @@
-// Lays out the examples named on the command line with VIcraft's own Clean Up
+// Lays out the examples named on the command line with LabCraft's own Clean Up
 // Diagram. Used by examples.py; run from the project folder.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'

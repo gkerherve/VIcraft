@@ -92,9 +92,9 @@ test('copies are wired among themselves, and files read back', () => {
   expect(two.wires).toHaveLength(4)
   expect(new Set(two.nodes.map((n) => n.id)).size).toBe(two.nodes.length)
   expect(E.read(E.write(two))).toEqual(JSON.parse(JSON.stringify(two)))
-  // Saved before the program was called VIcraft.
-  expect(E.read('{"format":"klab","version":1,"nodes":[],"wires":[]}').nodes).toEqual([])
-  expect(() => E.read('{"format":"other"}')).toThrow('not a VIcraft program')
+  // Saved before the program was called LabCraft.
+  for (const old of ['klab', 'vicraft']) expect(E.read(`{"format":"${old}","version":1,"nodes":[],"wires":[]}`).nodes).toEqual([])
+  expect(() => E.read('{"format":"other"}')).toThrow('not a LabCraft program')
 })
 
 test('any part of a wire can be moved, and follows its nodes', () => {

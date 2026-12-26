@@ -3,10 +3,10 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use vicraft_engine::{api::App, vi, vi_write};
+use labcraft_engine::{api::App, vi, vi_write};
 
 fn example(name: &str) -> Value {
-    serde_json::from_str(&std::fs::read_to_string(format!("../examples/{name}.vicraft")).unwrap()).unwrap()
+    serde_json::from_str(&std::fs::read_to_string(format!("../examples/{name}.labcraft")).unwrap()).unwrap()
 }
 fn back(p: &Value) -> (Value, Vec<String>) {
     let (bytes, notes) = vi_write::write(p, "Test").unwrap();
@@ -78,10 +78,10 @@ fn what_cannot_be_written_is_said() {
 
 #[test]
 fn a_vi_from_elsewhere_is_never_replaced() {
-    let at = std::env::temp_dir().join(format!("vicraft-write-{}.vi", std::process::id()));
+    let at = std::env::temp_dir().join(format!("labcraft-write-{}.vi", std::process::id()));
     std::fs::write(&at, b"from LabVIEW").unwrap();
     let p = example("maths-pi");
-    assert!(vi_write::save(&p, &at, false).unwrap_err().contains("not written by VIcraft"));
+    assert!(vi_write::save(&p, &at, false).unwrap_err().contains("not written by LabCraft"));
     assert_eq!(std::fs::read(&at).unwrap(), b"from LabVIEW");
     std::fs::remove_file(&at).unwrap();
     vi_write::save(&p, &at, true).unwrap();
@@ -94,7 +94,7 @@ fn a_vi_from_elsewhere_is_never_replaced() {
 #[cfg(unix)]
 #[test]
 fn stop_does_not_wait_for_a_file_that_does_not_answer() {
-    let at = std::env::temp_dir().join(format!("vicraft-pipe-{}.txt", std::process::id()));
+    let at = std::env::temp_dir().join(format!("labcraft-pipe-{}.txt", std::process::id()));
     assert!(std::process::Command::new("mkfifo").arg(&at).status().unwrap().success());
     let p = json!({ "nodes": [
         { "id": "p", "kind": "str_const", "props": { "value": at } },

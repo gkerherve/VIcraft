@@ -8,7 +8,7 @@ import { news } from './news'
 import { type Reply, forget, hearStart, recents, seeNews, seenNews, startWindow, want, wanted, wish } from './startLink'
 import { keptTheme, wear } from './theme'
 
-const version = product.replace('VIcraft', '').trim()
+const version = product.replace('LabCraft', '').trim()
 
 /** A small diagram whose wires carry something, and its graph. */
 function Art() {
@@ -37,7 +37,7 @@ export function Splash() {
     const t = setTimeout(() => void wish({ do: 'begin' }), 1900)
     return () => clearTimeout(t)
   }, [])
-  return <div className="splash" role="img" aria-label={`${product} is starting`}><Art /><div className="words"><Mark /><h1>VIcraft</h1><p>Programs drawn with wires</p></div><footer><i /><span>Version {version}</span></footer></div>
+  return <div className="splash" role="img" aria-label={`${product} is starting`}><Art /><div className="words"><Mark /><h1>LabCraft</h1><p>Programs drawn with wires</p></div><footer><i /><span>Version {version}</span></footer></div>
 }
 
 const match = (text: string, q: string) => q.toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w))
@@ -64,7 +64,7 @@ export function Start() {
   ].map((g) => ({ ...g, items: g.items.filter((i) => match(`${g.name} ${i.name}`, q)) })).filter((g) => g.items.length), [q])
   return (
     <div className="start">
-      <div className="band"><Art /><Mark /><h1>VIcraft</h1><small>Version {version}</small></div>
+      <div className="band"><Art /><Mark /><h1>LabCraft</h1><small>Version {version}</small></div>
       {error && <div className="oops" role="alert"><span>{error}</span><button onClick={() => setError('')}>Close</button></div>}
       <div className="cols">
         <section aria-labelledby="s-new">
@@ -74,7 +74,7 @@ export function Start() {
           <div className="scroll">{list.map((g) => <details key={g.name} open={!!q || undefined}><summary>{g.name}<em>{g.items.length}</em></summary>{g.items.map((i) => <button key={i.name} className="row" onClick={() => go({ do: i.kind, name: i.name })}>{i.name}</button>)}</details>)}{!list.length && <p className="none">No example has that name.</p>}</div>
         </section>
         <section aria-labelledby="s-open">
-          <button className="big" onClick={open} disabled={!inApp}><svg viewBox="0 0 32 32"><path d="M3 26V7H12L15 10H26V14M3 26L8 14H30L25 26z" /></svg><span><b id="s-open">Open a program</b>VIcraft, LabVIEW (.vi), CSV or VAMAS (.vms)</span></button>
+          <button className="big" onClick={open} disabled={!inApp}><svg viewBox="0 0 32 32"><path d="M3 26V7H12L15 10H26V14M3 26L8 14H30L25 26z" /></svg><span><b id="s-open">Open a program</b>LabCraft, LabVIEW (.vi), CSV or VAMAS (.vms)</span></button>
           <h2>Recent programs</h2>
           <div className="scroll">{files.map((f) => <div className="file" key={f.path}><button className="row" title={f.path} onClick={() => go({ do: 'file', path: f.path })}><b>{f.name}</b><small>{f.path.replace(/[\\/][^\\/]*$/, '')}</small></button><button className="x" aria-label={`Take ${f.name} off this list`} title="Take off this list" onClick={() => { forget(f.path); setFiles(recents()) }}>✕</button></div>)}{!files.length && <p className="none">The programs you open and save will be here.</p>}</div>
         </section>
@@ -83,7 +83,7 @@ export function Start() {
           {news.map((n) => <article key={n.version} className={n === news[0] ? 'first' : ''}><h3>{n.title}</h3><small>Version {n.version}{seen > 0 && n.version > seen && <i>new</i>}</small><ul>{n.points.map((p) => <li key={p}>{p}</li>)}</ul></article>)}
         </section>
       </div>
-      <footer><label><input type="checkbox" checked={show} onChange={(e) => { want(e.target.checked); setShow(e.target.checked) }} /> Show this window when VIcraft starts</label><button onClick={() => act('mcp')}>Connect an AI…</button></footer>
+      <footer><label><input type="checkbox" checked={show} onChange={(e) => { want(e.target.checked); setShow(e.target.checked) }} /> Show this window when LabCraft starts</label><button onClick={() => act('mcp')}>Connect an AI…</button></footer>
     </div>
   )
 }

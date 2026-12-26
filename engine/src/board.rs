@@ -1,4 +1,4 @@
-//! Boards. An Arduino runs firmware/VIcraft_Arduino and talks in small frames:
+//! Boards. An Arduino runs firmware/LabCraft_Arduino and talks in small frames:
 //!   'K', number, command, length, data…, CRC-8 of all between 'K' and it.
 //! The answer repeats the number, and the command with its top bit set. While
 //! sampling, the board also sends frames of its own: command 0xC0, holding the
@@ -49,7 +49,7 @@ fn allowed(command: u8, length: usize) -> Result<(), String> {
         8 | 9 => Err("Commands 8 and 9 sample quickly: use Start Fast Sampling and Stop Fast Sampling.".into()),
         1..=12 if length <= MOST_DATA => Ok(()),
         1..=12 => Err(format!("At most {MOST_DATA} bytes go with a command.")),
-        _ => Err(format!("The VIcraft firmware has no command {command}.")),
+        _ => Err(format!("The LabCraft firmware has no command {command}.")),
     }
 }
 /// As much as the firmware takes in one frame.
@@ -105,7 +105,7 @@ impl<L: Read + Write> Arduino<L> {
                 continue;
             }
             if h[2] != PROTOCOL {
-                return Err("The board has another version of the VIcraft firmware. Upload the new sketch (menu Operate, Get the Arduino Sketch).".into());
+                return Err("The board has another version of the LabCraft firmware. Upload the new sketch (menu Operate, Get the Arduino Sketch).".into());
             }
             a.analog_pins = h[3];
             a.digital_pins = h[4];
@@ -113,7 +113,7 @@ impl<L: Read + Write> Arduino<L> {
             a.volts_per_count = u16::from_le_bytes([h[6], h[7]]) as f64 / 1000.0 / counts;
             return Ok(a);
         }
-        Err("The board does not answer. Upload the VIcraft sketch to it once with the Arduino IDE (menu Operate, Get the Arduino Sketch), and close the IDE's Serial Monitor.".into())
+        Err("The board does not answer. Upload the LabCraft sketch to it once with the Arduino IDE (menu Operate, Get the Arduino Sketch), and close the IDE's Serial Monitor.".into())
     }
 
     fn ask(&mut self, command: u8, data: &[u8], patience: Duration) -> Result<Vec<u8>, String> {
@@ -195,13 +195,13 @@ impl<L: Read + Write> Arduino<L> {
     fn long_from(&mut self, command: u8, data: &[u8]) -> Result<u32, String> {
         match self.ask(command, data, Duration::from_millis(500))?[..] {
             [a, b, c, d] => Ok(u32::from_le_bytes([a, b, c, d])),
-            _ => Err("The board sent an answer VIcraft does not understand.".into()),
+            _ => Err("The board sent an answer LabCraft does not understand.".into()),
         }
     }
     fn number_from(&mut self, command: u8, data: &[u8]) -> Result<u16, String> {
         match self.ask(command, data, Duration::from_millis(500))?[..] {
             [lo, hi] => Ok(u16::from_le_bytes([lo, hi])),
-            _ => Err("The board sent an answer VIcraft does not understand.".into()),
+            _ => Err("The board sent an answer LabCraft does not understand.".into()),
         }
     }
 }

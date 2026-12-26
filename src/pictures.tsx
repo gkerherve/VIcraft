@@ -1,6 +1,6 @@
 // The pictures of the tools, 32 x 32, in the manner of LabVIEW: yellow
 // triangles for sums and comparisons, gates for logic, small cells for arrays,
-// glasses for reading and a pencil for writing. All drawn for VIcraft.
+// glasses for reading and a pencil for writing. All drawn for LabCraft.
 import { memo } from 'react'
 import { allShapes, undress } from './faces'
 import { small } from './art'

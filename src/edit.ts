@@ -444,12 +444,12 @@ export const cleanWire = (d: Doc, id: string): Doc => ({ ...d, wires: d.wires.ma
 export const hasLoop = (d: Doc, at: Diagram) => path(d, at).some((q) => isLoop(find(d, q.parent)!))
 
 export function write(d: Doc): string {
-  return JSON.stringify({ format: 'vicraft', version: 1, ...pruned(d) }, null, 1)
+  return JSON.stringify({ format: 'labcraft', version: 1, ...pruned(d) }, null, 1)
 }
 export function read(text: string): Doc {
   const v = JSON.parse(text)
-  if (!['vicraft', 'klab'].includes(v?.format) || !Array.isArray(v.nodes) || !Array.isArray(v.wires)) throw new Error('This is not a VIcraft program.')
-  if (v.version > 1) throw new Error('This program was made by a newer VIcraft.')
+  if (!['labcraft', 'vicraft', 'klab'].includes(v?.format) || !Array.isArray(v.nodes) || !Array.isArray(v.wires)) throw new Error('This is not a LabCraft program.')
+  if (v.version > 1) throw new Error('This program was made by a newer LabCraft.')
   const part = (p: any): Part => ({ name: p.name ?? 'Untitled', wires: p.wires, nodes: p.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) })
   if (!v.subs) return part(v)
   return refresh({ ...part(v), subs: Object.fromEntries(Object.entries(v.subs).map(([k, p]) => [k, part(p)])) })

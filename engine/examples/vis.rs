@@ -1,6 +1,6 @@
 //! Opens every VI in a folder and tells how much came over:
 //! cargo run --release --example vis -- <folder> [part of a name: writes that program out]
-use vicraft_engine::{compile::check, vi};
+use labcraft_engine::{compile::check, vi};
 use std::collections::HashMap;
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -32,7 +32,7 @@ fn main() {
                 if notes.is_empty() || one { for q in &problems { *bad.entry(format!("{} [{}]", q["message"].as_str().unwrap(), p.file_name().unwrap().to_string_lossy())).or_default() += 1; } }
                 if one {
                     println!("{}\n{}\n{}", p.display(), notes.join("\n"), report["problems"]);
-                    std::fs::write("target/one.vicraft", serde_json::to_string_pretty(&v["program"]).unwrap()).unwrap();
+                    std::fs::write("target/one.labcraft", serde_json::to_string_pretty(&v["program"]).unwrap()).unwrap();
                 }
             }
         }

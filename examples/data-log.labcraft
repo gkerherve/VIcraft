@@ -1,0 +1,480 @@
+{
+ "format": "labcraft",
+ "version": 1,
+ "name": "Data: log Arduino readings to a CSV file",
+ "nodes": [
+  {
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 260,
+   "parent": null,
+   "frame": 0,
+   "label": "Save to",
+   "props": {
+    "style": "path",
+    "value": "~/LabCraft-log.csv"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "id": "o",
+   "kind": "arduino_open",
+   "x": 40,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "l",
+   "kind": "while",
+   "x": 170,
+   "y": 40,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 600,
+   "h": 380,
+   "tunnels": [
+    {
+     "id": "b",
+     "kind": "in",
+     "y": 60,
+     "index": false
+    },
+    {
+     "id": "e",
+     "kind": "in",
+     "y": 110,
+     "index": false
+    },
+    {
+     "id": "p",
+     "kind": "in",
+     "y": 225,
+     "index": false
+    },
+    {
+     "id": "bo",
+     "kind": "out",
+     "y": 60,
+     "index": false
+    },
+    {
+     "id": "eo",
+     "kind": "out",
+     "y": 110,
+     "index": false
+    }
+   ]
+  },
+  {
+   "id": "a",
+   "kind": "arduino_analog_read",
+   "x": 240,
+   "y": 90,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "pin": 0
+   }
+  },
+  {
+   "id": "ms",
+   "kind": "num_const",
+   "x": 240,
+   "y": 330,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.2,
+    "rep": "dbl"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "mul",
+   "kind": "mul",
+   "x": 330,
+   "y": 280,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "row",
+   "kind": "array_build",
+   "x": 420,
+   "y": 260,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "w",
+   "kind": "file_row",
+   "x": 520,
+   "y": 240,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "header": "seconds,volts"
+   }
+  },
+  {
+   "id": "ch",
+   "kind": "chart",
+   "x": 660,
+   "y": 60,
+   "parent": "l",
+   "frame": 0,
+   "label": "Volts at A0",
+   "props": {
+    "history": 300,
+    "auto": false,
+    "min": 0,
+    "max": 5,
+    "xlabel": "Reading",
+    "ylabel": "V"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 620,
+    "h": 280
+   }
+  },
+  {
+   "id": "m",
+   "kind": "merge_errors",
+   "x": 640,
+   "y": 180,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "t",
+   "kind": "metronome",
+   "x": 400,
+   "y": 370,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "millisecond multiple": 200
+   }
+  },
+  {
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 660,
+   "y": 350,
+   "parent": "l",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "panel": {
+    "x": 460,
+    "y": 10,
+    "w": 130,
+    "h": 74
+   }
+  },
+  {
+   "id": "cl",
+   "kind": "arduino_close",
+   "x": 830,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "board"
+   },
+   "to": {
+    "node": "l",
+    "port": "b:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "error out"
+   },
+   "to": {
+    "node": "l",
+    "port": "e:a"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "p:a"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "bo:b"
+   },
+   "to": {
+    "node": "cl",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "eo:b"
+   },
+   "to": {
+    "node": "cl",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "b:b"
+   },
+   "to": {
+    "node": "a",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "e:b"
+   },
+   "to": {
+    "node": "a",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "board"
+   },
+   "to": {
+    "node": "l",
+    "port": "bo:a"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "volts"
+   },
+   "to": {
+    "node": "ch",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "i"
+   },
+   "to": {
+    "node": "mul",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "ms",
+    "port": "value"
+   },
+   "to": {
+    "node": "mul",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "mul",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "row",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "volts"
+   },
+   "to": {
+    "node": "row",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "row",
+    "port": "array"
+   },
+   "to": {
+    "node": "w",
+    "port": "row"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "p:b"
+   },
+   "to": {
+    "node": "w",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "error out"
+   },
+   "to": {
+    "node": "m",
+    "port": "error 1"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "w",
+    "port": "error out"
+   },
+   "to": {
+    "node": "m",
+    "port": "error 2"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "m",
+    "port": "error out"
+   },
+   "to": {
+    "node": "l",
+    "port": "eo:a"
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 //! Opens one VI, sets its controls, runs it for a while and tells what its indicators show:
 //! cargo run --release --example run_vi -- <file> <ms> "Slope=2" ...
-use vicraft_engine::{api::App, vi};
+use labcraft_engine::{api::App, vi};
 use serde_json::{Value, json};
 use std::time::Duration;
 fn main() {

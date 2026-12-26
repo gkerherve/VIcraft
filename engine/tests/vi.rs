@@ -1,5 +1,5 @@
 //! LabVIEW VIs, on small files made here in the way LabVIEW writes them.
-use vicraft_engine::{compile::check, vi};
+use labcraft_engine::{compile::check, vi};
 use serde_json::Value;
 use std::path::Path;
 
@@ -121,12 +121,12 @@ fn a_vi_becomes_a_program() {
 }
 
 #[test]
-fn what_vicraft_has_not_got_stops_the_program() {
+fn what_labcraft_has_not_got_stops_the_program() {
     let v = open(&sample(9999)).unwrap();
     assert!(v["notes"][0].as_str().unwrap().contains("LabVIEW function 9999"), "{}", v["notes"]);
     let mut p = v["program"].clone();
     let says = |p: &Value| check(&serde_json::from_value(p.clone()).unwrap()).1.problems.iter().map(|q| q.message.clone()).collect::<Vec<_>>();
-    assert!(says(&p).iter().any(|m| m.contains("VIcraft has no “LabVIEW function 9999”")), "{:?}", says(&p));
+    assert!(says(&p).iter().any(|m| m.contains("LabCraft has no “LabVIEW function 9999”")), "{:?}", says(&p));
     // All three of its wires are still there, and filling it in makes it work.
     assert_eq!(p["wires"].as_array().unwrap().len(), 3);
     p["subs"]["lv1"]["wires"] = serde_json::json!([{ "id": "w", "from": { "node": "in1", "port": "value" }, "to": { "node": "out0", "port": "value" } }]);

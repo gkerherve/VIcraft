@@ -1,0 +1,511 @@
+{
+ "format": "labcraft",
+ "version": 1,
+ "name": "Plots: intensity map, contours, 3D surface",
+ "nodes": [
+  {
+   "id": "n",
+   "kind": "num_const",
+   "x": 40,
+   "y": 60,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 60,
+    "rep": "i32"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "wave",
+   "kind": "num_control",
+   "x": 40,
+   "y": 330,
+   "parent": null,
+   "frame": 0,
+   "label": "Waves",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0.12,
+    "min": 0.02,
+    "max": 0.3
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 210,
+    "h": 80
+   }
+  },
+  {
+   "id": "o",
+   "kind": "for",
+   "x": 170,
+   "y": 40,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 560,
+   "h": 360,
+   "tunnels": [
+    {
+     "id": "w",
+     "kind": "in",
+     "y": 290,
+     "index": false
+    },
+    {
+     "id": "z",
+     "kind": "out",
+     "y": 120,
+     "index": true
+    }
+   ]
+  },
+  {
+   "id": "f",
+   "kind": "for",
+   "x": 250,
+   "y": 80,
+   "parent": "o",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 400,
+   "h": 280,
+   "tunnels": [
+    {
+     "id": "r",
+     "kind": "in",
+     "y": 60,
+     "index": false
+    },
+    {
+     "id": "w",
+     "kind": "in",
+     "y": 225,
+     "index": false
+    },
+    {
+     "id": "z",
+     "kind": "out",
+     "y": 80,
+     "index": true
+    }
+   ]
+  },
+  {
+   "id": "a",
+   "kind": "mul",
+   "x": 320,
+   "y": 280,
+   "parent": "f",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "b",
+   "kind": "mul",
+   "x": 320,
+   "y": 200,
+   "parent": "f",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "s",
+   "kind": "sin",
+   "x": 400,
+   "y": 280,
+   "parent": "f",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "c",
+   "kind": "cos",
+   "x": 400,
+   "y": 200,
+   "parent": "f",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "m",
+   "kind": "mul",
+   "x": 500,
+   "y": 220,
+   "parent": "f",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "n2",
+   "kind": "num_const",
+   "x": 195,
+   "y": 90,
+   "parent": "o",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 80,
+    "rep": "i32"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "g0",
+   "kind": "intensity_graph",
+   "x": 800,
+   "y": 80,
+   "parent": null,
+   "frame": 0,
+   "label": "Intensity map",
+   "props": {
+    "auto": true,
+    "view": "heat",
+    "xlabel": "X",
+    "ylabel": "Y"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 110,
+    "w": 420,
+    "h": 290
+   }
+  },
+  {
+   "id": "g1",
+   "kind": "intensity_graph",
+   "x": 800,
+   "y": 150,
+   "parent": null,
+   "frame": 0,
+   "label": "Contour lines",
+   "props": {
+    "auto": true,
+    "view": "contour",
+    "xlabel": "X",
+    "ylabel": "Y"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 450,
+    "y": 110,
+    "w": 420,
+    "h": 290
+   }
+  },
+  {
+   "id": "g2",
+   "kind": "intensity_graph",
+   "x": 800,
+   "y": 220,
+   "parent": null,
+   "frame": 0,
+   "label": "3D surface: drag to turn it",
+   "props": {
+    "auto": true,
+    "view": "surface",
+    "xlabel": "X",
+    "ylabel": "Y"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 410,
+    "w": 420,
+    "h": 290
+   }
+  },
+  {
+   "id": "g3",
+   "kind": "intensity_graph",
+   "x": 800,
+   "y": 290,
+   "parent": null,
+   "frame": 0,
+   "label": "Waterfall",
+   "props": {
+    "auto": true,
+    "view": "waterfall",
+    "xlabel": "X",
+    "ylabel": "Y",
+    "map": "blue"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 450,
+    "y": 410,
+    "w": 420,
+    "h": 290
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "o",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "wave",
+    "port": "value"
+   },
+   "to": {
+    "node": "o",
+    "port": "w:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "o",
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "i"
+   },
+   "to": {
+    "node": "f",
+    "port": "r:a"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "o",
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "w:b"
+   },
+   "to": {
+    "node": "f",
+    "port": "w:a"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "o",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "z:b"
+   },
+   "to": {
+    "node": "o",
+    "port": "z:a"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "o",
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "f",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "w:b"
+   },
+   "to": {
+    "node": "a",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "i"
+   },
+   "to": {
+    "node": "a",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "r:b"
+   },
+   "to": {
+    "node": "b",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "w:b"
+   },
+   "to": {
+    "node": "b",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "s",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "c",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "sin x"
+   },
+   "to": {
+    "node": "m",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "cos x"
+   },
+   "to": {
+    "node": "m",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "f",
+   "frame": 0,
+   "from": {
+    "node": "m",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "f",
+    "port": "z:a"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "z:b"
+   },
+   "to": {
+    "node": "g0",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "z:b"
+   },
+   "to": {
+    "node": "g1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "z:b"
+   },
+   "to": {
+    "node": "g2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "z:b"
+   },
+   "to": {
+    "node": "g3",
+    "port": "value"
+   }
+  }
+ ]
+}

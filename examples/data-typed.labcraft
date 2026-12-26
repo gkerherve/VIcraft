@@ -1,0 +1,328 @@
+{
+ "format": "labcraft",
+ "version": 1,
+ "name": "Data: type in points and fit a line",
+ "nodes": [
+  {
+   "id": "x",
+   "kind": "array_control",
+   "x": 40,
+   "y": 60,
+   "parent": null,
+   "frame": 0,
+   "label": "X",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 120,
+    "h": 300
+   }
+  },
+  {
+   "id": "y",
+   "kind": "array_control",
+   "x": 40,
+   "y": 150,
+   "parent": null,
+   "frame": 0,
+   "label": "Y",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     0.4,
+     2.3,
+     4.1,
+     5.7,
+     8.4,
+     9.9
+    ]
+   },
+   "inputs": {},
+   "panel": {
+    "x": 150,
+    "y": 20,
+    "w": 120,
+    "h": 300
+   }
+  },
+  {
+   "id": "fit",
+   "kind": "sig_fit",
+   "x": 170,
+   "y": 180,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "b0",
+   "kind": "bundle",
+   "x": 300,
+   "y": 60,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "b1",
+   "kind": "bundle",
+   "x": 300,
+   "y": 130,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "arr",
+   "kind": "array_build",
+   "x": 400,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 510,
+   "y": 96,
+   "parent": null,
+   "frame": 0,
+   "label": "Points and line",
+   "props": {
+    "history": 1024,
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Points, Fit",
+    "looks": "points, line",
+    "xlabel": "X",
+    "ylabel": "Y"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 290,
+    "y": 20,
+    "w": 460,
+    "h": 300
+   }
+  },
+  {
+   "id": "s",
+   "kind": "num_indicator",
+   "x": 400,
+   "y": 190,
+   "parent": null,
+   "frame": 0,
+   "label": "Slope",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 330,
+    "w": 120,
+    "h": 64
+   }
+  },
+  {
+   "id": "i",
+   "kind": "num_indicator",
+   "x": 400,
+   "y": 240,
+   "parent": null,
+   "frame": 0,
+   "label": "Intercept",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "panel": {
+    "x": 150,
+    "y": 330,
+    "w": 120,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "fit",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "y",
+    "port": "value"
+   },
+   "to": {
+    "node": "fit",
+    "port": "Y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "b0",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "y",
+    "port": "value"
+   },
+   "to": {
+    "node": "b0",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "b1",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "fit",
+    "port": "fit"
+   },
+   "to": {
+    "node": "b1",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b0",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "arr",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b1",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "arr",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "arr",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "fit",
+    "port": "slope"
+   },
+   "to": {
+    "node": "s",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "fit",
+    "port": "intercept"
+   },
+   "to": {
+    "node": "i",
+    "port": "value"
+   }
+  }
+ ]
+}

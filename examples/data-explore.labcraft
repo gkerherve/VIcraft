@@ -1,0 +1,653 @@
+{
+ "format": "labcraft",
+ "version": 1,
+ "name": "Data: choose what to look at",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:weather.csv"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 210,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 218
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 224,
+   "y": 40,
+   "w": 821,
+   "h": 457,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 183,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Show",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 3,
+    "items": "Temperature, Rain, Wind, Humidity"
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "num_control",
+   "x": 274,
+   "y": 240,
+   "panel": {
+    "x": 460,
+    "y": 14,
+    "w": 180,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "inc",
+   "x": 375,
+   "y": 236
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "table_column",
+   "x": 463,
+   "y": 218
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Smoothing (days)",
+   "props": {
+    "style": "slider",
+    "rep": "i32",
+    "value": 15,
+    "min": 1,
+    "max": 61
+   },
+   "inputs": {},
+   "id": "wd",
+   "kind": "num_control",
+   "x": 454,
+   "y": 295,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Bars",
+   "props": {
+    "style": "round",
+    "rep": "i32",
+    "value": 24,
+    "min": 5,
+    "max": 60
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "num_control",
+   "x": 454,
+   "y": 358,
+   "panel": {
+    "x": 240,
+    "y": 90,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "sig_smooth",
+   "x": 607,
+   "y": 228
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "array_build",
+   "x": 744,
+   "y": 259
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Through the year",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Each day, Smoothed",
+    "xlabel": "Day"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 893,
+   "y": 265,
+   "panel": {
+    "x": 20,
+    "y": 180,
+    "w": 620,
+    "h": 250
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "sig_hist",
+   "x": 607,
+   "y": 288
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 744,
+   "y": 319
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "How often",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "look": "bars",
+    "ylabel": "Days"
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "xy_graph",
+   "x": 893,
+   "y": 328,
+   "panel": {
+    "x": 20,
+    "y": 440,
+    "w": 620,
+    "h": 210
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n15",
+   "kind": "sig_stats",
+   "x": 607,
+   "y": 168
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Mean",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "s0",
+   "kind": "num_indicator",
+   "x": 735,
+   "y": 87,
+   "panel": {
+    "x": 650,
+    "y": 180,
+    "w": 160,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Standard deviation",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "s1",
+   "kind": "num_indicator",
+   "x": 735,
+   "y": 150,
+   "panel": {
+    "x": 650,
+    "y": 255,
+    "w": 160,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Median",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "s2",
+   "kind": "num_indicator",
+   "x": 735,
+   "y": 213,
+   "panel": {
+    "x": 650,
+    "y": 330,
+    "w": 160,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n19",
+   "kind": "wait",
+   "x": 274,
+   "y": 421
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 887,
+   "y": 421,
+   "panel": {
+    "x": 650,
+    "y": 10,
+    "w": 130,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n6",
+    "port": "table"
+   },
+   "bend": [
+    237,
+    219,
+    455
+   ],
+   "auto": true
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x+1"
+   },
+   "to": {
+    "node": "n6",
+    "port": "column"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "values"
+   },
+   "to": {
+    "node": "n9",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "wd",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "width"
+   },
+   "bend": [
+    566
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "values"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 0"
+   },
+   "bend": [
+    541,
+    272,
+    736
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "smoothed"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 1"
+   },
+   "bend": [
+    707
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "values"
+   },
+   "to": {
+    "node": "n12",
+    "port": "X"
+   },
+   "bend": [
+    575
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "bins"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "centres"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "counts"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   },
+   "bend": [
+    653
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "values"
+   },
+   "to": {
+    "node": "n15",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "mean"
+   },
+   "to": {
+    "node": "s0",
+    "port": "value"
+   },
+   "bend": [
+    653
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "std dev"
+   },
+   "to": {
+    "node": "s1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "median"
+   },
+   "to": {
+    "node": "s2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

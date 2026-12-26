@@ -81,7 +81,7 @@ export const plain = new Set(['numeric', 'stepper', 'digital', 'seven', 'ring', 
 export const listed = new Set(['ring', 'enum', 'radio', 'tabs', 'listbox', 'selector', 'combo'])
 export const itemsOf = (p: Record<string, any>): string[] => String(p.items ?? choices).split(',').map((q) => q.trim()).filter(Boolean)
 
-export const skins: [string, string][] = [['', 'VIcraft'], ['modern', 'Modern (3D grey)'], ['solid', '3D'], ['silver', 'Silver'], ['classic', 'Classic'], ['system', 'System'], ['night', 'Night instrument']]
+export const skins: [string, string][] = [['', 'LabCraft'], ['modern', 'Modern (3D grey)'], ['solid', '3D'], ['silver', 'Silver'], ['classic', 'Classic'], ['system', 'System'], ['night', 'Night instrument']]
 export const tones = ['#1668c7', '#0a8790', '#28a859', '#e0a100', '#e2700a', '#d23b3b', '#cf3595', '#7b41b3', '#5c6773']
 /** The palette has all controls once more for each look, as LabVIEW has. */
 export const styled = ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Time and colour', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Paths', 'Array controls', 'Lists and tables', 'Graph controls']

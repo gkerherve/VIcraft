@@ -1,4 +1,4 @@
-//! VIcraft's engine. A program is a graph of nodes and wires (`model`). It is
+//! LabCraft's engine. A program is a graph of nodes and wires (`model`). It is
 //! checked, its types worked out (`types`) and turned into ordered steps over
 //! numbered slots (`compile`), then run on its own threads (`run`). `api` is
 //! what the interface calls.

@@ -1,0 +1,389 @@
+{
+ "format": "labcraft",
+ "version": 1,
+ "name": "Sequence: blink, wait, then report",
+ "nodes": [
+  {
+   "id": "o",
+   "kind": "arduino_open",
+   "x": 30,
+   "y": 130,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "s",
+   "kind": "sequence",
+   "x": 150,
+   "y": 50,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "frames": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "inputs": {},
+   "w": 420,
+   "h": 250,
+   "show": 0,
+   "tunnels": [
+    {
+     "id": "b",
+     "kind": "shift",
+     "y": 80,
+     "index": false
+    },
+    {
+     "id": "e",
+     "kind": "shift",
+     "y": 130,
+     "index": false
+    },
+    {
+     "id": "m",
+     "kind": "out",
+     "y": 200,
+     "index": false
+    }
+   ]
+  },
+  {
+   "id": "c0",
+   "kind": "bool_const",
+   "x": 210,
+   "y": 230,
+   "parent": "s",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": true
+   },
+   "inputs": {}
+  },
+  {
+   "id": "d0",
+   "kind": "arduino_digital_write",
+   "x": 330,
+   "y": 120,
+   "parent": "s",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "pin": 13
+   }
+  },
+  {
+   "id": "t0",
+   "kind": "wait",
+   "x": 470,
+   "y": 230,
+   "parent": "s",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 500
+   }
+  },
+  {
+   "id": "c1",
+   "kind": "bool_const",
+   "x": 210,
+   "y": 230,
+   "parent": "s",
+   "frame": 1,
+   "label": "",
+   "props": {
+    "value": false
+   },
+   "inputs": {}
+  },
+  {
+   "id": "d1",
+   "kind": "arduino_digital_write",
+   "x": 330,
+   "y": 120,
+   "parent": "s",
+   "frame": 1,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "pin": 13
+   }
+  },
+  {
+   "id": "t1",
+   "kind": "wait",
+   "x": 470,
+   "y": 230,
+   "parent": "s",
+   "frame": 1,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 500
+   }
+  },
+  {
+   "id": "txt",
+   "kind": "str_const",
+   "x": 330,
+   "y": 240,
+   "parent": "s",
+   "frame": 2,
+   "label": "",
+   "props": {
+    "value": "The LED on pin 13 went on and off."
+   },
+   "inputs": {}
+  },
+  {
+   "id": "cl",
+   "kind": "arduino_close",
+   "x": 640,
+   "y": 130,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "msg",
+   "kind": "str_indicator",
+   "x": 640,
+   "y": 240,
+   "parent": null,
+   "frame": 0,
+   "label": "Report",
+   "props": {},
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 300,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "s",
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "b:get"
+   },
+   "to": {
+    "node": "d0",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "s",
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "e:get"
+   },
+   "to": {
+    "node": "d0",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "s",
+   "frame": 0,
+   "from": {
+    "node": "c0",
+    "port": "value"
+   },
+   "to": {
+    "node": "d0",
+    "port": "level"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "s",
+   "frame": 0,
+   "from": {
+    "node": "d0",
+    "port": "board"
+   },
+   "to": {
+    "node": "s",
+    "port": "b:put"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "s",
+   "frame": 0,
+   "from": {
+    "node": "d0",
+    "port": "error out"
+   },
+   "to": {
+    "node": "s",
+    "port": "e:put"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "s",
+   "frame": 1,
+   "from": {
+    "node": "s",
+    "port": "b:get"
+   },
+   "to": {
+    "node": "d1",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "s",
+   "frame": 1,
+   "from": {
+    "node": "s",
+    "port": "e:get"
+   },
+   "to": {
+    "node": "d1",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "s",
+   "frame": 1,
+   "from": {
+    "node": "c1",
+    "port": "value"
+   },
+   "to": {
+    "node": "d1",
+    "port": "level"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "s",
+   "frame": 1,
+   "from": {
+    "node": "d1",
+    "port": "board"
+   },
+   "to": {
+    "node": "s",
+    "port": "b:put"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "s",
+   "frame": 1,
+   "from": {
+    "node": "d1",
+    "port": "error out"
+   },
+   "to": {
+    "node": "s",
+    "port": "e:put"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "s",
+   "frame": 2,
+   "from": {
+    "node": "txt",
+    "port": "value"
+   },
+   "to": {
+    "node": "s",
+    "port": "m:a"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "board"
+   },
+   "to": {
+    "node": "s",
+    "port": "b:init"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "error out"
+   },
+   "to": {
+    "node": "s",
+    "port": "e:init"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "b:out"
+   },
+   "to": {
+    "node": "cl",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "e:out"
+   },
+   "to": {
+    "node": "cl",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "m:b"
+   },
+   "to": {
+    "node": "msg",
+    "port": "value"
+   }
+  }
+ ]
+}
