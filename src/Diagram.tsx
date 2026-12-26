@@ -399,6 +399,7 @@ export function DiagramView() {
     return () => el.removeEventListener('wheel', wheel)
   }, [])
   const fit = (all = get().doc.nodes) => {
+    all = all.filter((n) => n.kind !== 'decor')
     const r = host.current!.getBoundingClientRect()
     if (!all.length || !r.width) return setView({ x: 20, y: 20, k: 1 })
     const x0 = Math.min(...all.map((n) => n.x)), y0 = Math.min(...all.map((n) => n.y)) - 20

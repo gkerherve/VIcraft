@@ -2,7 +2,7 @@
 // triangles for sums and comparisons, gates for logic, small cells for arrays,
 // glasses for reading and a pencil for writing. All drawn for kLab.
 import { memo } from 'react'
-import { allShapes } from './faces'
+import { allShapes, undress } from './faces'
 import { small } from './art'
 
 const K = '#1d232b', Y = '#fff6bf', W = '#ffffff', DBL = '#e2700a', INT = '#1b5fd0', BOOL = '#138a3c', STR = '#cf3595', ERR = '#94821a', BOARD = '#0a8790', SERIAL = '#7b41b3', GREY = '#8a94a1'
@@ -116,6 +116,17 @@ Object.assign(drawn, {
   'LCD Display': r(1, 6, 30, 20, '#5c6773', K, 1.2, 2) + r(4, 9, 24, 14, '#b7cf9a', '#3b4a2c', 1) + t('Ab12', 16, 20, 9.500, '#22301a'), Banner: r(1, 9, 30, 14, STR, STR, 1, 2) + t('Hello', 16, 20, 10, W), Badge: r(3, 10, 26, 12, INT, INT, 1, 6) + t('new', 16, 19.500, 9, W), 'Speech Bubble': p('M4 4H28Q30 4 30 6V19Q30 21 28 21H15L8 28V21H4Q2 21 2 19V6Q2 4 4 4z', S, 1.4, W) + p('M7 10H25M7 15H20', STR, 1.6), 'Paper Printout': p('M4 2H28V28L24 25L20 28L16 25L12 28L8 25L4 28z', S, 1.2, W) + p('M8 8H24M8 13H24M8 18H18', K, 1.4),
 })
 
+Object.assign(drawn, {
+  'Enum Control': r(1, 8, 30, 16) + t('Low', 11, 20, 9) + p('M22 8V24M22 16H31', S, 1) + p('M24.500 14L26.500 11L28.500 14zM24.500 18.500L26.500 21.500L28.500 18.500z', K, 0.5, K),
+  'Time Stamp Control': r(1, 6, 30, 20, W, DBL, 1.4) + t('26/12/26', 16, 14.500, 6.500) + t('09:41', 16, 23, 8) , 'Time Stamp Indicator': r(1, 6, 30, 20, '#e8ebee', DBL, 1.4) + t('26/12/26', 16, 14.500, 6.500) + t('09:41', 16, 23, 8), Clock: o(16, 16, 14, W, K, 1.6) + p('M16 4V7M16 25V28M4 16H7M25 16H28', K, 1.3) + p('M16 16V8M16 16L22 19', K, 2),
+  'Colour Box': r(3, 5, 26, 22, INT, K, 1.4) + p('M22 20H28V26H22z', K, 1, W) + p('M23.500 22L25 24L26.500 22z', K, 0.5, K), 'Colour Indicator': r(3, 5, 26, 22, INT, K, 1.4),
+  'Folder Path Control': p('M2 9V26H27V11H14L11 7H4L2 9z', '#a07a1c', 1.2, '#ffd970') + p('M6 17H22M6 21H18', K, 1.2), 'Path Indicator': r(1, 9, 30, 14, '#e8ebee', '#0a8790', 1.4) + t('C:/data', 16, 19, 7.500),
+  'Array Indicator': r(1, 4, 8, 9, '#dfe5ec') + t('0', 5, 11, 8) + r(11, 4, 19, 8, '#e8ebee', DBL) + r(11, 12, 19, 8, '#e8ebee', DBL) + r(11, 20, 19, 8, '#e8ebee', DBL), Table: r(2, 4, 28, 24, W, K, 1.4) + r(2, 4, 28, 6, '#c9d2dc', K, 1) + p('M2 16H30M2 22H30M11 4V28M20 4V28', K, 1),
+  'Row of LEDs': r(1, 9, 30, 14, '#5c6773', K, 1, 2) + [6, 13, 20, 27].map((x, k) => o(x - 0.5, 16, 2.800, k % 2 ? '#28402f' : '#35d667')).join(''), 'Array as Bars': screen([[5, 14], [10, 20], [15, 9], [20, 16], [25, 11]].map(([x, y]) => r(x, y, 3, 26 - y, A, A, 0)).join('')), 'Text List': r(3, 2, 26, 28, W, STR, 1.4) + p('M7 8H23M7 13H19M7 18H24M7 23H17', K, 1.4),
+  'Free Label': t('Text', 16, 20, 12), Heading: t('Title', 16, 21, 13), 'Group Box': p('M7 7H3V28H29V7H25', S, 1.6) + t('Box', 16, 9.500, 8), 'Flat Box': r(3, 5, 26, 22, '#dfe5ec', S, 1.4), 'Raised Box': r(3, 5, 26, 22, '#cdd3da', S, 1) + p('M4 26V6H28', W, 2) + p('M4 26H28V6', '#6b7480', 2), 'Recessed Box': r(3, 5, 26, 22, '#cdd3da', S, 1) + p('M4 26V6H28', '#6b7480', 2) + p('M4 26H28V6', W, 2),
+  'Rounded Box': r(3, 5, 26, 22, '#dfe5ec', S, 1.4, 7), Circle: o(16, 16, 12, '#dfe5ec', S, 1.4), 'Horizontal Line': p('M3 16H29', K, 2.400), 'Vertical Line': p('M16 3V29', K, 2.400), 'Arrow Right': p('M3 16H28M21 9L28 16L21 23', K, 2.200), 'Arrow Left': p('M29 16H4M11 9L4 16L11 23', K, 2.200), 'Arrow Up': p('M16 29V4M9 11L16 4L23 11', K, 2.200), 'Arrow Down': p('M16 3V28M9 21L16 28L23 21', K, 2.200),
+})
+drawn.decor = drawn['Flat Box']; drawn.Decorations = drawn['Group Box']; drawn.Paths = drawn['Folder Path Control']; drawn['Lists and tables'] = drawn.Table; drawn['Time and colour'] = drawn.Clock
 drawn.Choices = drawn['Radio Buttons']; drawn['Numeric controls'] = drawn['Numeric Control']
 
 /** For the choices in menus, by the menu's own words. */
@@ -136,7 +147,8 @@ const free = new Set('add sub mul div inc dec neg abs round floor ceil sqrt squa
 export const isShape = (kind: string) => free.has(kind)
 /** The picture of a tool: by its name in the palette if that has one, else by its kind. */
 export const Picture = memo(function Picture({ kind, title = '', size = 32, stretch }: { kind: string; title?: string; size?: number; /** Fills the block, whatever its shape. */ stretch?: boolean }) {
-  const inside = drawn[title] ?? drawn[kind]
+  // A look has the pictures of what wears it.
+  const inside = drawn[undress(title)[0]] ?? drawn[kind.replace(/^.*: /, '')]
   if (!inside) return null
   return <svg className="picture" viewBox="0 0 32 32" width={stretch ? '100%' : size} height={stretch ? '100%' : size} preserveAspectRatio={stretch ? 'none' : undefined} aria-hidden="true" dangerouslySetInnerHTML={{ __html: inside }} />
 })

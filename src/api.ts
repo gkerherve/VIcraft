@@ -41,8 +41,8 @@ export async function openFile(): Promise<Opened | null> {
 }
 
 /** A data file's path, or null. */
-export async function pickPath(): Promise<string | null> {
-  return (await import('@tauri-apps/plugin-dialog')).open({ multiple: false })
+export async function pickPath(directory = false): Promise<string | null> {
+  return (await import('@tauri-apps/plugin-dialog')).open({ multiple: false, directory })
 }
 
 /** Gives the path it was saved at, or null if the user backed out. */

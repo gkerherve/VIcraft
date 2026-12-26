@@ -10,7 +10,8 @@ export interface Size { w: number; h: number }
 export function sizes(doc: Doc, palette: boolean): { panel: Size; diagram: Size } {
   const on = doc.nodes.flatMap((n) => (n.panel ? [n.panel] : []))
   const span = (lo: number[], hi: number[]) => (lo.length ? Math.max(...hi) - Math.min(...lo) : 0)
-  const w = span(doc.nodes.map((n) => n.x), doc.nodes.map((n) => n.x + size(n).w)), h = span(doc.nodes.map((n) => n.y), doc.nodes.map((n) => n.y + size(n).h))
+  const all = doc.nodes.filter((n) => n.kind !== 'decor')
+  const w = span(all.map((n) => n.x), all.map((n) => n.x + size(n).w)), h = span(all.map((n) => n.y), all.map((n) => n.y + size(n).h))
   // A wide diagram is shown a little smaller, down to 80 %.
   const k = Math.min(1, Math.max(0.8, 620 / Math.max(w, 1)))
   return {

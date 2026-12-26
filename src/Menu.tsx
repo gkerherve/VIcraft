@@ -106,7 +106,7 @@ function List({ items, at, title, enter }: { items: (MenuItem | null)[]; at: Spo
       <div className={`menu ${items.some((i) => i?.icons) ? 'icons' : ''}`} role="menu" ref={box} onPointerEnter={enter} onPointerDown={(e) => e.stopPropagation()}>
         {title && <small className="cap">{title}</small>}
         {seek && <Seek i={seek} q={q} setQ={(v) => { setQ(v); setOpen(null) }} />}
-        {!q.trim() && rows(items).map((r) => (r.tiles ? <div className="pair" key={r.from}>{r.list.map((i, j) => entry(i!, r.from + j, true))}</div> : entry(r.list[0], r.from, false)))}
+        {!q.trim() && rows(items).map((r) => (r.tiles ? <div className={r.list.length > 8 ? 'pair four' : 'pair'} key={r.from}>{r.list.map((i, j) => entry(i!, r.from + j, true))}</div> : entry(r.list[0], r.from, false)))}
       </div>
       {sub?.sub && <List key={open!.k} enter={() => clearTimeout(timer.current)} items={sub.sub()} at={open!.at} title={sub.note ? `${sub.text}: ${sub.note}` : sub.text} />}
     </>

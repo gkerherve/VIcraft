@@ -13,6 +13,8 @@ export const gridStep = 10
 /** How far to move so that an edge now at `at` ends on the grid. */
 export const toGrid = (at: number, by: number) => Math.round((at + by) / gridStep) * gridStep - at
 
+/** Where decorations are, as they are on no diagram. */
+export const offDiagram = '#panel'
 const clone = (d: Doc): Doc => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, tunnels: n.tunnels?.map((t) => ({ ...t })) })), wires: [...d.wires] })
 const find = (d: Doc, id: string | null) => d.nodes.find((n) => n.id === id)
 
@@ -144,7 +146,7 @@ export function settle(doc: Doc, ids: Set<string>): Doc {
   let d = clone(doc)
   const inside = descendants(d, ids)
   const moved = d.nodes.filter((n) => {
-    if (!ids.has(n.id) || (n.parent && inside.has(n.parent))) return false
+    if (!ids.has(n.id) || n.kind === 'decor' || (n.parent && inside.has(n.parent))) return false
     const { w, h } = size(n)
     const at = placeAt(d, n.x + w / 2, n.y + h / 2, inside)
     if (same(at, home(n))) return false
@@ -212,7 +214,7 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   const s = spec(kind)
   const n: Node = { id: newId('n'), kind, x: Math.round(x), y: Math.round(y), label: '', frame: 0, parent: null, inputs: {}, ...more, props: { ...structuredClone(s.props ?? {}), ...more.props } }
   if (kind === 'subvi' && doc.subs?.[n.props.sub]) n.ports = portsOf(doc.subs[n.props.sub])
-  Object.assign(n, placeAt(doc, n.x + size(n).w / 2, n.y + size(n).h / 2))
+  Object.assign(n, kind === 'decor' ? { parent: offDiagram } : placeAt(doc, n.x + size(n).w / 2, n.y + size(n).h / 2))
   if ((s.panel || s.group === 'Sub-VIs') && !n.label) n.label = freshLabel(doc, n)
   // It wears what all the others wear.
   if (s.panel && n.props.skin === undefined) {
@@ -223,7 +225,8 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
 function freshLabel(d: Doc, n: Node) {
-  const base = ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: String(n.props.style).startsWith('stop') ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
+  const own = ({ stamp: 'Time', stamped: 'Time', hands: 'Clock', colour: 'Colour', swatch: 'Colour', enum: 'Choice', pathshown: 'Path', table: 'Table', lights: 'LEDs', columns: 'Bars', lines: 'List' } as Record<string, string>)[n.props.style]
+  const base = own ?? ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: String(n.props.style).startsWith('stop') ? 'Stop' : 'Boolean', str_control: ['path', 'folder'].includes(n.props.style) ? (n.props.style === 'path' ? 'File' : 'Folder') : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', decor: 'Decoration', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
   if (!used.has(base)) return base
   let k = 2
@@ -232,7 +235,7 @@ function freshLabel(d: Doc, n: Node) {
 }
 export function panelSize(n: Node): { w: number; h: number } {
   if (n.kind === 'chart' || n.kind.endsWith('graph')) return { w: 420, h: 240 }
-  if (n.kind.startsWith('array_')) return { w: 130, h: 170 }
+  if (n.kind === 'array_control') return { w: 130, h: 170 }
   const shape = sizeOf(n.kind, n.props.style ?? 'shown')
   if (shape) return { w: shape.w, h: shape.h }
   return { w: 120, h: 64 }

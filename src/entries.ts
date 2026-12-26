@@ -1,6 +1,6 @@
 // Everything there is to put down, by the names people know. A numeric control
 // has many faces.
-import { allShapes, booleans, numbers, texts } from './faces'
+import { allShapes, booleans, decorations, lists, lookName, numbers, skins, texts, undress } from './faces'
 import { type Props, type Spec, catalogue, colours } from './model'
 
 export interface Entry { kind: string; title: string; group: string; symbol: string; props?: Props; panel: boolean; colour?: string }
@@ -15,6 +15,7 @@ const faces: Record<string, [string, Props, string][]> = {
 // Numbers, Booleans and texts: each shape once, as what it mostly is.
 for (const [kind, list] of [['num', numbers], ['bool', booleans], ['str', texts]] as const) for (const as of ['control', 'indicator'] as const)
   faces[`${kind}_${as}`] = list.filter((q) => q.as === as).map((q) => [q.title, { style: q.style, ...q.props }, ''])
+for (const [kind, list] of [['array_indicator', lists], ['decor', decorations]] as const) faces[kind] = list.map((q) => [q.title, { style: q.style, ...q.props }, ''])
 faces.num_control.splice(1, 0, ['Integer Control', { style: 'numeric', rep: 'i32' }, ''])
 faces.num_indicator.unshift(['Numeric Indicator', { style: 'numeric' }, ''])
 const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', event: '⚡', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
@@ -26,6 +27,23 @@ function tint(s: Spec) {
 }
 export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol, group: allShapes.find((q) => q.title === title)?.group ?? s.group, ...(props.type ? { colour: colours[props.type.slice(1, -1)] } : {}) })) : [entry(s)]))
   .concat([{ kind: 'num_const', title: 'Integer constant', group: 'Numeric', symbol: '12', props: { rep: 'i32' }, panel: false, colour: colours.i32 }])
+
+/** The same tool in one of the looks. */
+const worn = (e: Entry, skin: string): Entry => ({ ...e, title: `${e.title} (${lookName(skin)})`, props: { ...e.props, skin } })
+/** "Silver: Paths" are the paths, in Silver. */
+const made = new Map<string, Entry[]>()
+export const inGroup = (group: string): Entry[] => {
+  if (!made.has(group)) made.set(group, listOf(group))
+  return made.get(group)!
+}
+const listOf = (group: string): Entry[] => {
+  const [look, name] = group.split(': '), skin = name && skins.find((q) => q[0] && lookName(q[0]) === look)?.[0]
+  return skin ? entries.filter((e) => e.group === name).map((e) => worn(e, skin)) : entries.filter((e) => e.group === group)
+}
+export const byTitle = (title: string): Entry | undefined => {
+  const [plain, skin] = undress(title), e = entries.find((q) => q.title === plain)
+  return e && skin ? worn(e, skin) : e
+}
 
 /** Those of `list` with these words in their name or group, best first. */
 export const among = (list: Entry[], q: string) => {

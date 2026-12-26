@@ -119,6 +119,7 @@ function Choices({ n, value }: { n: Node; value: number }) {
   if (n.props.style === 'radio') return <div className="radio" role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}><i />{t}</button>)}</div>
   if (n.props.style === 'tabs' || n.props.style === 'listbox') return <div className={n.props.style} role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}>{t}</button>)}</div>
   if (!control) return <output className="number">{items[at] ?? at}</output>
+  if (n.props.style === 'enum') { const go = (by: number) => items.length && setValue(n.id, (((at + by) % items.length) + items.length) % items.length); return <div className="number control enum"><output>{items[at] ?? at}</output><span><button aria-label="Next" onClick={() => go(1)}>▲</button><button aria-label="Previous" onClick={() => go(-1)}>▼</button></span></div> }
   return <select className="ring" value={at} aria-label={n.label} onChange={(e) => setValue(n.id, +e.target.value)}>{items.map((t, k) => <option key={k} value={k}>{t}</option>)}{!(at in items) && <option value={at}>{at}</option>}</select>
 }
 function Stepper({ n, value }: { n: Node; value: number }) {
@@ -142,6 +143,37 @@ function Drawn({ n, value }: { n: Node; value: number }) {
   return <svg ref={box} className={`art ${control ? 'control' : ''}`} viewBox={`0 0 ${w} ${h}`} role={control ? 'slider' : 'meter'} aria-label={n.label} aria-valuemin={items.length ? 0 : min} aria-valuemax={items.length ? items.length - 1 : max} aria-valuenow={value} aria-valuetext={items[Math.round(value)]} onPointerDown={move} onPointerMove={move} dangerouslySetInnerHTML={{ __html: inside }} />
 }
 
+const since1904 = 2082844800
+/** Seconds since 1904, as text for a date field or in the user's own way. */
+const localDate = (v: number) => { const d = new Date((v - since1904) * 1000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19) }
+const isDate = (v: number) => v !== 0 && Math.abs(v - since1904) < 8.6e12
+const hex = (v: number) => `#${(Math.round(clamp(v, 0, 0xffffff)) || 0).toString(16).padStart(6, '0')}`
+function Stamp({ n, value }: { n: Node; value: number }) {
+  if (n.kind === 'num_control') return <div className="stamp"><input className="text one" type="datetime-local" step={1} aria-label={n.label} value={isDate(value) ? localDate(value) : ''} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => { const t = new Date(e.target.value).getTime(); if (!Number.isNaN(t)) setValue(n.id, t / 1000 + since1904) }} /><button onClick={() => setValue(n.id, Date.now() / 1000 + since1904)}>Now</button></div>
+  return <output className="number when">{isDate(value) ? new Date((value - since1904) * 1000).toLocaleString() : '--:--:--'}</output>
+}
+function Hands({ n, value }: { n: Node; value: number }) {
+  const d = new Date((isDate(value) ? value - since1904 : 0) * 1000), [h, m, s] = isDate(value) ? [d.getHours(), d.getMinutes(), d.getSeconds()] : [0, 0, 0]
+  const hand = (turn: number, r: number, name: string) => <path className={name} d={`M50 50L${50 + r * Math.sin(turn * 2 * Math.PI)} ${50 - r * Math.cos(turn * 2 * Math.PI)}`} />
+  return <svg className="art hands" viewBox="0 0 100 100" role="img" aria-label={`${n.label}: ${isDate(value) ? d.toLocaleTimeString() : 'no time'}`}><circle cx="50" cy="50" r="46" />{Array.from({ length: 12 }, (_, k) => <path key={k} className="tick" d="M50 7V13" transform={`rotate(${k * 30} 50 50)`} />)}{hand((h % 12) / 12 + m / 720, 24, 'h')}{hand(m / 60 + s / 3600, 34, 'm')}{hand(s / 60, 38, 's')}</svg>
+}
+function Colour({ n, value }: { n: Node; value: number }) {
+  if (n.kind === 'num_control') return <input className="swatch" type="color" aria-label={n.label} value={hex(value)} onChange={(e) => setValue(n.id, parseInt(e.target.value.slice(1), 16))} />
+  return <div className="swatch" role="img" aria-label={`${n.label}: ${hex(value)}`} style={{ background: hex(value) }} />
+}
+
+/** Boxes, lines, arrows and words that only look nice. */
+function Decoration({ n, open, setOpen }: { n: Node; open: boolean; setOpen: (on: boolean) => void }) {
+  const { style, text = '', size } = n.props
+  const give = (v: string) => { setOpen(false); if (v !== text) edit((d) => ({ ...d, nodes: d.nodes.map((q) => (q.id === n.id ? { ...q, props: { ...q.props, text: v } } : q)) })) }
+  const { w, h } = n.panel!, W = Math.max(1, w), H = Math.max(1, h)
+  const arrows: Record<string, string> = { right: `M4 ${H / 2}H${W - 6}M${W - 16} ${H / 2 - 9}L${W - 5} ${H / 2}L${W - 16} ${H / 2 + 9}`, left: `M${W - 4} ${H / 2}H6M16 ${H / 2 - 9}L5 ${H / 2}L16 ${H / 2 + 9}`, up: `M${W / 2} ${H - 4}V6M${W / 2 - 9} 16L${W / 2} 5L${W / 2 + 9} 16`, under: `M${W / 2} 4V${H - 6}M${W / 2 - 9} ${H - 16}L${W / 2} ${H - 5}L${W / 2 + 9} ${H - 16}`, across: `M2 ${H / 2}H${W - 2}`, down: `M${W / 2} 2V${H - 2}` }
+  if (arrows[style]) return <svg className="line" viewBox={`0 0 ${W} ${H}`}><path d={arrows[style]} /></svg>
+  if (!['words', 'title', 'frame'].includes(style)) return <div className={`decor ${style}`} />
+  const field = <textarea autoFocus defaultValue={text} aria-label="Text" onFocus={(e) => e.target.select()} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setOpen(false) }} onBlur={(e) => give(e.target.value)} />
+  return <div className={`decor ${style}`} style={size ? { fontSize: size } : undefined}>{open ? field : <span>{text}</span>}</div>
+}
+
 function Bool({ n, value }: { n: Node; value: boolean }) {
   const { style, action, text } = n.props
   const name = `${n.label}: ${value ? 'on' : 'off'}`, on = value ? 'on' : ''
@@ -158,8 +190,18 @@ function Bool({ n, value }: { n: Node; value: boolean }) {
   return <button className={`push ${style} ${on}`} aria-pressed={!!value} {...press}>{style === 'stop' ? text || 'STOP' : <>{style === 'lamp' && <i />}{text || (style === 'round' ? '' : 'OK')}</>}</button>
 }
 
-function Table({ value }: { value: any }) {
+function Table({ value, style }: { value: any; style?: string }) {
   const list: any[] = Array.isArray(value) ? value : []
+  if (style === 'lights') return <div className="lights">{list.slice(0, 256).map((v, k) => <i key={k} className={v ? 'on' : ''} title={String(k)} />)}{!list.length && <em>empty</em>}</div>
+  if (style === 'columns') {
+    const v = list.slice(0, 400).map((q) => (typeof q === 'number' && Number.isFinite(q) ? q : +q || 0)), top = Math.max(0, ...v), low = Math.min(0, ...v), all = top - low || 1
+    return <svg className="columns" viewBox={`0 0 ${Math.max(1, v.length)} 100`} preserveAspectRatio="none" role="img" aria-label={`${v.length} bars`}>{v.map((q, k) => <rect key={k} x={k + 0.1} width={0.8} y={(100 * (top - Math.max(q, 0))) / all} height={(100 * Math.abs(q)) / all}><title>{`${k}: ${q}`}</title></rect>)}</svg>
+  }
+  if (style === 'lines') return <div className="array lines">{list.map((v, k) => <div key={k}>{typeof v === 'string' ? v : brief(v)}</div>)}{!list.length && <em>empty</em>}</div>
+  if (style === 'table') {
+    const rows = list.slice(0, 500).map((q) => (Array.isArray(q) ? q.slice(0, 100) : [q])), wide = Math.max(0, ...rows.map((q) => q.length))
+    return <div className="array grid"><table><thead><tr><th />{Array.from({ length: wide }, (_, k) => <th key={k}>{k}</th>)}</tr></thead><tbody>{rows.map((q, k) => <tr key={k}><th>{k}</th>{Array.from({ length: wide }, (_, c) => <td key={c}>{q[c] === undefined ? '' : typeof q[c] === 'string' ? q[c] : brief(q[c])}</td>)}</tr>)}</tbody></table>{!list.length && <em>empty</em>}</div>
+  }
   return <div className="array">{list.length ? list.map((v, k) => <div key={k}><i>{k}</i><span>{brief(v)}</span></div>) : <em>empty</em>}</div>
 }
 
@@ -220,6 +262,9 @@ function Face({ n }: { n: Node }) {
   switch (n.kind) {
     case 'num_control':
     case 'num_indicator':
+      if (n.props.style === 'stamp' || n.props.style === 'stamped') return <Stamp n={n} value={num} />
+      if (n.props.style === 'hands') return <Hands n={n} value={num} />
+      if (n.props.style === 'colour' || n.props.style === 'swatch') return <Colour n={n} value={num} />
       if (n.props.style === 'numeric') return <Number_ n={n} value={v} />
       if (n.props.style === 'stepper') return <Stepper n={n} value={num} />
       if (n.props.style === 'digital') return <div className="digital"><Number_ n={n} value={v} /></div>
@@ -230,7 +275,7 @@ function Face({ n }: { n: Node }) {
     case 'bool_indicator':
       return <Bool n={n} value={!!v} />
     case 'str_control':
-      if (n.props.style === 'path') return <div className="path"><input className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />{inApp && <button onClick={async () => { const p = await pickPath(); if (p) setValue(n.id, p) }}>Browse…</button>}</div>
+      if (n.props.style === 'path' || n.props.style === 'folder') return <div className="path"><input className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />{inApp && <button onClick={async () => { const p = await pickPath(n.props.style === 'folder'); if (p) setValue(n.id, p) }}>Browse…</button>}</div>
       if (n.props.style === 'combo') return <><input className="text one" list={`list${n.id}`} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} /><datalist id={`list${n.id}`}>{itemsOf(n.props).map((t) => <option key={t} value={t} />)}</datalist></>
       if (n.props.style === 'line' || n.props.style === 'password' || n.props.style === 'search') return <input className={`text one ${n.props.style}`} type={n.props.style === 'password' ? 'password' : 'text'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
       return <textarea className={`text ${n.props.style ?? ''}`} spellCheck={n.props.style !== 'code'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
@@ -239,13 +284,15 @@ function Face({ n }: { n: Node }) {
     case 'array_control':
       return <List n={n} value={v ?? []} />
     case 'array_indicator':
-      return <Table value={v} />
+      return <Table value={v} style={n.props.style} />
     default:
       return <Plot n={n} />
   }
 }
 
 function Widget({ n, found }: { n: Node; found: boolean }) {
+  /** The text of a decoration is being changed. */
+  const [typing, setTyping] = useState(false)
   const chosen = use((s) => s.selected.has(n.id))
   const running = use((s) => s.running)
   const r = n.panel!
@@ -266,7 +313,7 @@ function Widget({ n, found }: { n: Node; found: boolean }) {
       edit((d) => ({ ...d, nodes: d.nodes.map((q) => {
         const o = first.nodes.find((f) => f.id === q.id)?.panel
         if (!o || !(how === 'size' ? q.id === n.id : ids.has(q.id))) return q
-        return { ...q, panel: how === 'size' ? { ...o, w: Math.max(60, o.w + dx), h: Math.max(48, o.h + dy) } : { ...o, x: Math.max(0, o.x + dx), y: Math.max(0, o.y + dy) } }
+        return { ...q, panel: how === 'size' ? { ...o, w: Math.max(n.kind === 'decor' ? 10 : 60, o.w + dx), h: Math.max(n.kind === 'decor' ? 10 : 48, o.h + dy) } : { ...o, x: Math.max(0, o.x + dx), y: Math.max(0, o.y + dy) } }
       }) }), step)
     }
     el.onpointerup = () => { el.onpointermove = null }
@@ -274,14 +321,15 @@ function Widget({ n, found }: { n: Node; found: boolean }) {
   // To where it is on the diagram. While it runs, a control is there to be used; the little arrows always are.
   const toBlock = (e: React.MouseEvent) => {
     const el = e.target as Element
+    if (n.kind === 'decor') return void (running || setTyping(true))
     if (e.defaultPrevented || el.closest('.number button, .array button, .stepper button') || (running && spec(n.kind).panel === 'control' && !el.closest('label'))) return
     findOther(n.id)
   }
   return (
     <div data-widget={n.id} className={`widget ${n.kind} ${n.props.skin ? `skin ${n.props.skin}` : ''} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
-      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, { text: 'Find on the Block Diagram', do: () => findOther(n.id) }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
-      <label>{n.label}</label>
-      <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}><Face n={n} /></div>
+      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
+      {n.kind !== 'decor' && <label>{n.label}</label>}
+      <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
     </div>
   )
@@ -345,7 +393,8 @@ export function PanelView() {
     addEventListener('klab-carry', carry)
     return () => removeEventListener('klab-carry', carry)
   }, [])
-  const shown = nodes.filter((n) => n.panel), grid = use((s) => s.grid)
+  // Decorations lie behind what is used.
+  const shown = nodes.filter((n) => n.panel).sort((a, b) => +(b.kind === 'decor') - +(a.kind === 'decor')), grid = use((s) => s.grid)
   return (
     <div ref={box} className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
       onContextMenu={(e) => {

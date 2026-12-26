@@ -72,7 +72,7 @@ async function program() {
       ...(n.parent ? { in: (() => { const p = d.nodes.find((q) => q.id === n.parent); return p && hasFrames(p) ? `${n.parent}#${frames(p)[n.frame]}` : n.parent })() } : {}),
       ...(Object.keys(n.props).length ? { props: short(n.props) } : {}), ...(Object.keys(n.inputs).length ? { inputs: n.inputs } : {}),
       ...(n.tunnels?.length ? { tunnels: n.tunnels.map((t) => `${t.id} ${t.kind}${isLoop(n) && t.kind !== 'shift' ? (t.index ? ' indexing' : t.join ? ' concatenating' : '') : ''}${t.when ? ' conditional' : ''}`) } : {}),
-      at: [n.x, n.y], ...(isStructure(n) ? { size: [n.w, n.h] } : {}), ...(n.panel ? { panel: n.panel } : {}),
+      ...(n.kind === 'decor' ? {} : { at: [n.x, n.y] }), ...(isStructure(n) ? { size: [n.w, n.h] } : {}), ...(n.panel ? { panel: n.panel } : {}),
     })),
     wires: d.wires.map((w) => ({ id: w.id, from: `${w.from.node}.${w.from.port}`, to: `${w.to.node}.${w.to.port}`, type: s.types[`${w.from.node}:${w.from.port}`] })),
     problems: problems(d, s.problems),
@@ -100,7 +100,7 @@ async function start(a: Args) {
   await run()
   if (!get().running && get().message) throw new Error(get().message!)
 }
-const isShown = (n: Node) => spec(n.kind).panel === 'indicator'
+const isShown = (n: Node) => spec(n.kind).panel === 'indicator' && n.kind !== 'decor'
 async function read(ids?: string[]) {
   const d = get().doc, want = ids?.map((id) => nodeOf(d, id)) ?? d.nodes.filter(isShown)
   const l = await call<Live | null>('snapshot', { widths: Object.fromEntries(d.nodes.filter((n) => n.kind !== 'stat_graph').map((n) => [n.id, 60])), watch: false })

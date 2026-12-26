@@ -18,7 +18,12 @@ export const numbers: Shape[] = [
     s('fader', 'Mixer Fader', 'control', 90, 210), s('wedge', 'Volume Wedge', 'control', 180, 120), s('blocks', 'Block Slider', 'control', 200, 100), s('stars', 'Star Rating', 'control', 180, 90, { min: 0, max: 5, rep: 'i32' })),
   ...under('Choices',
     s('ring', 'Text Ring', 'control', 140, 64, { rep: 'i32', items: choices }), s('radio', 'Radio Buttons', 'control', 130, 110, { rep: 'i32', items: choices }),
-    s('tabs', 'Tab Selector', 'control', 220, 64, { rep: 'i32', items: choices }), s('listbox', 'List Box', 'control', 150, 120, { rep: 'i32', items: choices }), s('selector', 'Rotary Selector', 'control', 170, 150, { rep: 'i32', items: choices })),
+    s('tabs', 'Tab Selector', 'control', 220, 64, { rep: 'i32', items: choices }), s('enum', 'Enum Control', 'control', 170, 64, { rep: 'i32', items: choices }), s('selector', 'Rotary Selector', 'control', 170, 150, { rep: 'i32', items: choices })),
+  ...under('Lists and tables', s('listbox', 'List Box', 'control', 150, 120, { rep: 'i32', items: choices })),
+  // Seconds since 1904, as LabVIEW's time stamps.
+  ...under('Time and colour',
+    s('stamp', 'Time Stamp Control', 'control', 220, 64), s('colour', 'Colour Box', 'control', 90, 80, { rep: 'i32', value: 0x1668c7 }),
+    s('stamped', 'Time Stamp Indicator', 'indicator', 200, 64), s('hands', 'Clock', 'indicator', 130, 150), s('swatch', 'Colour Indicator', 'indicator', 90, 80, { rep: 'i32' })),
   ...under('Gauges and bars',
     s('digital', 'Digital Display', 'indicator', 160, 74), s('seven', 'Seven-Segment Display', 'indicator', 190, 90), s('gauge', 'Gauge', 'indicator', 130, 150), s('meter', 'Meter', 'indicator', 160, 140),
     s('zones', 'Meter with Zones', 'indicator', 160, 150), s('ringgauge', 'Ring Gauge', 'indicator', 130, 140), s('pie', 'Pie Gauge', 'indicator', 120, 140), s('compass', 'Compass', 'indicator', 130, 170, { min: 0, max: 360 }),
@@ -48,21 +53,41 @@ export const booleans: Shape[] = [
     s('tick', 'Tick or Cross', 'indicator', 80, 96), s('verdict', 'Pass/Fail Plate', 'indicator', 120, 74), s('warning', 'Warning Sign', 'indicator', 100, 106), s('traffic', 'Traffic Light', 'indicator', 80, 140),
     s('valve', 'Valve', 'indicator', 110, 110), s('pump', 'Pump', 'indicator', 100, 116), s('fan', 'Fan', 'indicator', 100, 116), s('heater', 'Heater', 'indicator', 110, 110)),
 ]
-export const texts: Shape[] = under('String controls',
+export const texts: Shape[] = [...under('String controls',
   s('text', 'String Control', 'control', 200, 64), s('line', 'Single Line Text', 'control', 200, 58), s('password', 'Password', 'control', 200, 58), s('search', 'Search Field', 'control', 200, 58),
   s('code', 'Code Box', 'control', 260, 130), s('note', 'Sticky Note', 'control', 170, 140),
-  s('combo', 'Combo Box', 'control', 180, 58, { items: 'Red, Green, Blue' }), s('path', 'File Path Control', 'control', 340, 58),
+  s('combo', 'Combo Box', 'control', 180, 58, { items: 'Red, Green, Blue' }),
   s('shown', 'String Indicator', 'indicator', 200, 64), s('terminal', 'Terminal Display', 'indicator', 280, 140), s('headline', 'Headline', 'indicator', 240, 70),
-  s('lcd', 'LCD Display', 'indicator', 240, 84), s('banner', 'Banner', 'indicator', 280, 66), s('badge', 'Badge', 'indicator', 140, 58), s('bubble', 'Speech Bubble', 'indicator', 220, 90), s('paper', 'Paper Printout', 'indicator', 220, 160))
+  s('lcd', 'LCD Display', 'indicator', 240, 84), s('banner', 'Banner', 'indicator', 280, 66), s('badge', 'Badge', 'indicator', 140, 58), s('bubble', 'Speech Bubble', 'indicator', 220, 90), s('paper', 'Paper Printout', 'indicator', 220, 160)),
+  ...under('Paths', s('path', 'File Path Control', 'control', 340, 58), s('folder', 'Folder Path Control', 'control', 340, 58), s('pathshown', 'Path Indicator', 'indicator', 300, 58))]
+/** An array as an indicator. */
+export const lists: Shape[] = [
+  ...under('Array controls', s('shown', 'Array Indicator', 'indicator', 130, 170)),
+  ...under('Lists and tables', s('table', 'Table', 'indicator', 280, 170), s('lights', 'Row of LEDs', 'indicator', 240, 70), s('columns', 'Array as Bars', 'indicator', 240, 130), s('lines', 'Text List', 'indicator', 200, 150))]
+/** On the front panel only: nothing on the diagram, nothing when it runs. */
+export const decorations: Shape[] = under('Decorations',
+  s('words', 'Free Label', 'indicator', 160, 34, { text: 'Text' }), s('title', 'Heading', 'indicator', 280, 48, { text: 'Heading' }),
+  s('frame', 'Group Box', 'indicator', 280, 180, { text: 'Group' }), s('flat', 'Flat Box', 'indicator', 240, 160), s('raised', 'Raised Box', 'indicator', 240, 160), s('sunken', 'Recessed Box', 'indicator', 240, 160),
+  s('rounded', 'Rounded Box', 'indicator', 240, 160), s('oval', 'Circle', 'indicator', 140, 140),
+  s('across', 'Horizontal Line', 'indicator', 260, 12), s('down', 'Vertical Line', 'indicator', 12, 200),
+  s('right', 'Arrow Right', 'indicator', 120, 30), s('left', 'Arrow Left', 'indicator', 120, 30), s('up', 'Arrow Up', 'indicator', 30, 120), s('under', 'Arrow Down', 'indicator', 30, 120))
 export const shapesOf = (kind: string): Shape[] | undefined =>
-  kind.startsWith('num_') && kind !== 'num_const' ? numbers : kind.startsWith('bool_') && kind !== 'bool_const' ? booleans : kind === 'str_control' || kind === 'str_indicator' ? texts : undefined
+  kind.startsWith('num_') && kind !== 'num_const' ? numbers : kind.startsWith('bool_') && kind !== 'bool_const' ? booleans : kind === 'str_control' || kind === 'str_indicator' ? texts : kind === 'array_indicator' ? lists : kind === 'decor' ? decorations : undefined
 export const sizeOf = (kind: string, style: string) => shapesOf(kind)?.find((q) => q.style === style)
-export const allShapes = [...numbers, ...booleans, ...texts]
+export const allShapes = [...numbers, ...booleans, ...texts, ...lists, ...decorations]
 
 /** Without a scale, so without a range. */
-export const plain = new Set(['numeric', 'stepper', 'digital', 'seven', 'ring', 'radio', 'tabs', 'listbox', 'selector'])
-export const listed = new Set(['ring', 'radio', 'tabs', 'listbox', 'selector', 'combo'])
+export const plain = new Set(['numeric', 'stepper', 'digital', 'seven', 'ring', 'radio', 'tabs', 'listbox', 'selector', 'enum', 'stamp', 'stamped', 'hands', 'colour', 'swatch'])
+export const listed = new Set(['ring', 'enum', 'radio', 'tabs', 'listbox', 'selector', 'combo'])
 export const itemsOf = (p: Record<string, any>): string[] => String(p.items ?? choices).split(',').map((q) => q.trim()).filter(Boolean)
 
 export const skins: [string, string][] = [['', 'kLab'], ['modern', 'Modern (3D grey)'], ['silver', 'Silver'], ['classic', 'Classic'], ['system', 'System'], ['night', 'Night instrument']]
 export const tones = ['#1668c7', '#0a8790', '#28a859', '#e0a100', '#e2700a', '#d23b3b', '#cf3595', '#7b41b3', '#5c6773']
+/** The palette has all controls once more for each look, as LabVIEW has. */
+export const styled = ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Time and colour', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Paths', 'Array controls', 'Lists and tables', 'Graph controls']
+export const lookName = (skin: string) => skins.find((q) => q[0] === skin)![1].split(' (')[0]
+/** "Knob (Silver)" is a Knob that wears Silver. */
+export const undress = (title: string): [title: string, skin: string | undefined] => {
+  const m = title.match(/^(.*) \((.+)\)$/), skin = m && skins.find((q) => q[0] && lookName(q[0]) === m[2])
+  return skin ? [m[1], skin[0]] : [title, undefined]
+}

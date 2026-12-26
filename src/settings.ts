@@ -30,7 +30,8 @@ export function settings(n: Node): MenuItem[] {
   const out: MenuItem[] = []
 
   if (n.kind === 'subvi') out.push({ text: 'Name', field: { value: n.ports?.title, give: (v) => edit((d) => rename(d, n.props.sub, v), `sub${n.props.sub}`) } })
-  if (s.panel || s.group === 'Sub-VIs' && n.kind !== 'subvi') out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
+  if (n.kind === 'decor' && ['words', 'title', 'frame'].includes(n.props.style)) out.push(words('text', 'Text'), { text: 'Text size', field: { value: n.props.size ?? (n.props.style === 'title' ? 24 : 13), number: true, whole: true, give: (v) => give({ size: Math.max(6, Math.min(200, v)) }, 'size') } })
+  if (s.panel && n.kind !== 'decor' || s.group === 'Sub-VIs' && n.kind !== 'subvi') out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
   if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))
   if (n.kind === 'wire_in') out.push(choice('type', 'Carries', [...new Set([...carried, n.props.type as string])].map((t) => [t, typeName(t)])))
@@ -38,7 +39,7 @@ export function settings(n: Node): MenuItem[] {
   if (shapes) {
     const own = shapes.filter((q) => n.kind !== 'str_control' && n.kind !== 'str_indicator' || q.as === s.panel)
     const wear = (q: Shape) => edit((d) => {
-      const next = E.setProps(d, n.id, { style: q.style, ...(q.props?.items && !n.props.items ? { items: q.props.items } : {}) })
+      const next = E.setProps(d, n.id, { style: q.style, ...(q.props?.items && !n.props.items ? { items: q.props.items } : {}), ...(q.props?.text && !n.props.text ? { text: q.props.text } : {}) })
       // A shape that needs more room than it has gets it.
       return { ...next, nodes: next.nodes.map((m) => (m.id === n.id && m.panel ? { ...m, panel: { ...m.panel, w: q.w, h: q.h } } : m)) }
     })
@@ -53,7 +54,7 @@ export function settings(n: Node): MenuItem[] {
   if (n.kind === 'bool_control') out.push(choice('action', 'Mechanical action', [['switch', 'Switch when pressed'], ['latch', 'Latch when pressed']]))
   if (listed.has(style)) out.push({ text: 'Choices', sign: '☰', field: { value: itemsOf(n.props).join(', '), give: (v) => give({ items: v }, 'items') } })
   if (shapes && !isGraph(n.kind)) out.push({ text: 'Colour', sign: '🎨', note: n.props.tone || 'Automatic', sub: () => [{ text: 'Automatic', ticked: !now().props.tone, stay: true, do: () => give({ tone: '' }) }, { text: '', colours: { list: tones, value: now().props.tone, give: (v: string) => give({ tone: v }, 'tone') } }] })
-  if (s.panel) out.push({ text: 'Look', sign: '◩', note: skins.find((q) => q[0] === (n.props.skin ?? ''))?.[1], sub: () => [...skins.map(([v, t]) => ({ text: t, ticked: (now().props.skin ?? '') === v, stay: true, do: () => give({ skin: v }) })), null, { text: 'Use this look for all', do: () => dress(now().props.skin ?? '') }] })
+  if (s.panel && n.kind !== 'decor') out.push({ text: 'Look', sign: '◩', note: skins.find((q) => q[0] === (n.props.skin ?? ''))?.[1], sub: () => [...skins.map(([v, t]) => ({ text: t, ticked: (now().props.skin ?? '') === v, stay: true, do: () => give({ skin: v }) })), null, { text: 'Use this look for all', do: () => dress(now().props.skin ?? '') }] })
   if (worded.has(style)) out.push(words('text', 'Text on it'))
   if (numeric || n.kind === 'num_const') out.push(choice('rep', 'Representation', [['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]))
   if (numeric) {

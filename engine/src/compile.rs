@@ -209,6 +209,14 @@ pub fn compile(p: &Program) -> Result<Compiled, Vec<Problem>> {
 }
 
 pub fn check(p: &Program) -> (Option<Compiled>, Report) {
+    // What only decorates the front panel does nothing.
+    let decor = |n: &Node| n.kind == "decor";
+    if p.nodes.iter().chain(p.subs.values().flat_map(|q| &q.nodes)).any(decor) {
+        let mut p = p.clone();
+        p.nodes.retain(|n| !decor(n));
+        p.subs.values_mut().for_each(|q| q.nodes.retain(|n| !decor(n)));
+        return check(&p);
+    }
     let mut bad = vec![];
     let mut report = Report::default();
     let whole = p.nodes.iter().any(|n| n.kind == "subvi").then(|| expand::expand(p, &mut bad));
@@ -565,7 +573,7 @@ impl Builder<'_> {
                     "stat_graph" => Draw::Groups,
                     _ => Draw::Plain,
                 };
-                Op::ShowVal(p.val(&n.id, ty.map_or(Value::Empty, |t| t.blank()), draw))
+                Op::ShowVal(p.val(&n.id, ty.map_or_else(|| if kind == "str_indicator" { Value::text("") } else { Value::Empty }, |t| t.blank()), draw))
             }
         }
     }

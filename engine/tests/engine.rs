@@ -879,3 +879,12 @@ fn an_ai_gets_answers() {
     assert_eq!(ask("what", json!({}))["error"]["code"], -32601);
     assert!(reply(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }), &pass).is_none());
 }
+
+#[test]
+fn decorations_do_nothing() {
+    let v = json!({ "id": "d", "kind": "decor", "x": 0, "y": 0, "parent": "#panel", "frame": 0, "label": "Box", "props": { "style": "raised" } });
+    let c = json!({ "id": "c", "kind": "num_const", "x": 0, "y": 0, "props": { "value": 4, "rep": "dbl" } });
+    let i = json!({ "id": "i", "kind": "num_indicator", "x": 0, "y": 0, "props": { "rep": "dbl" } });
+    let s = finish(json!({ "name": "t", "nodes": [v, c, i], "wires": [{ "id": "w", "from": { "node": "c", "port": "value" }, "to": { "node": "i", "port": "value" } }] }));
+    assert_eq!(s["values"]["i"], 4.0);
+}

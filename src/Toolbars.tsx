@@ -1,3 +1,4 @@
+import { lookName, skins, styled } from './faces'
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { inApp, role } from './link'
 import { add, toGrid } from './edit'
@@ -5,7 +6,7 @@ import { about } from './describe'
 import { Icon } from './icons'
 import { Picture } from './pictures'
 import { type Doc, colours, isStructure, spec } from './model'
-import { type Entry, among, entries } from './entries'
+import { type Entry, among, byTitle, entries, inGroup } from './entries'
 import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
 import { used } from './subvi'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
@@ -45,7 +46,7 @@ const left: Group[] = [
   ['Timing', '⏱', colours.i32], ['Signal Processing', '∿', colours.dbl], ['Sub-VIs', '▣', '#4a5160'],
 ]
 const right: Group[] = [
-  ['Numeric controls', '1.2', colours.dbl], ['Knobs and sliders', '◴', colours.dbl], ['Choices', '☰', colours.i32], ['Gauges and bars', '◔', colours.dbl], ['Stop buttons', '■', '#cf2e2e'], ['Boolean controls', '◉', colours.bool], ['Lamps and signs', '●', colours.bool], ['String controls', 'abc', colours.str], ['Array controls', '[ ]', colours.dbl], ['Graph controls', '∿', colours.dbl],
+  ['Numeric controls', '1.2', colours.dbl], ['Knobs and sliders', '◴', colours.dbl], ['Choices', '☰', colours.i32], ['Gauges and bars', '◔', colours.dbl], ['Time and colour', '◷', colours.dbl], ['Stop buttons', '■', '#cf2e2e'], ['Boolean controls', '◉', colours.bool], ['Lamps and signs', '●', colours.bool], ['String controls', 'abc', colours.str], ['Paths', '%/', colours.str], ['Array controls', '[ ]', colours.dbl], ['Lists and tables', '▤', colours.str], ['Decorations', '▭', '#5a6472'], ['Graph controls', '∿', colours.dbl],
   ['Arduino', '∞', colours.board], ['Serial', '⇄', colours.serial], ['File I/O', '🗎', '#5a6472'], ['Dialog & Error', '!', colours.err],
 ]
 
@@ -54,9 +55,14 @@ const sections: [string, string[]][] = [
   ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'File I/O', 'Dialog & Error', 'Sub-VIs']],
   ['Mathematics and signals', ['Mathematics', 'Signal Processing']],
   ['Instruments', ['Arduino', 'Serial']],
-  ['Controls and indicators', ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Array controls', 'Graph controls']],
+  ['Controls and indicators', ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Time and colour', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Paths', 'Array controls', 'Lists and tables', 'Graph controls', 'Decorations']],
 ]
-const of = (group: string) => entries.filter((e) => e.group === group)
+const of = inGroup
+/** Decorations are nothing for the diagram, functions nothing for the panel. */
+const fits = (e: Entry, panel: boolean) => (panel ? e.panel : e.kind !== 'decor')
+/** In the front panel's palette: all controls again in each of the looks. */
+const looks = skins.filter((q) => q[0]).map(([v]): [string, string[]] => [lookName(v), styled.map((g) => `${lookName(v)}: ${g}`)])
+const every = () => [...left, ...right, ...looks.flatMap(([, l]) => l.map((n): Group => [n, '']))]
 /** A picture; a sub-VI of one's own shows its name. */
 export const Face = ({ e }: { e: Entry }) => (e.props?.sub ? <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
 /** A bar of icons, in a menu. */
@@ -64,10 +70,11 @@ export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void 
   return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><Face e={e} /></button>)}</div>
 }
 /** Every tool, for a right click on an empty place. */
-export function palette(panel: boolean, pick: (e: Entry) => void): MenuItem[] {
-  const all = [...entries.filter((e) => !panel || e.panel), ...(panel ? [] : ownSubs(get().doc, get().around))]
-  return [{ text: 'Find', find: all, pick }, ...[...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => !panel || e.panel) })).filter((g) => g.list.length)
-    .map(({ name, list }) => ({ text: name, sign: [...left, ...right].find((g) => g[0] === name)![1], tint: [...left, ...right].find((g) => g[0] === name)![2], sub: () => [{ text: '', icons: list, pick }] }))]
+export function palette(panel: boolean, pick: (e: Entry) => void): (MenuItem | null)[] {
+  const all = [...entries.filter((e) => fits(e, panel)), ...(panel ? [] : ownSubs(get().doc, get().around))]
+  return [{ text: 'Find', find: all, pick }, ...[...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => fits(e, panel)) })).filter((g) => g.list.length)
+    .map(({ name, list }) => ({ text: name, sign: [...left, ...right].find((g) => g[0] === name)![1], tint: [...left, ...right].find((g) => g[0] === name)![2], sub: () => [{ text: '', icons: list, pick }] })),
+  ...(panel ? [null, ...looks.map(([look, names]): MenuItem => ({ text: look, sub: () => names.map((n) => n.split(': ')[1]).map((g, k) => ({ text: g, sign: left.concat(right).find((q) => q[0] === g)![1], tint: left.concat(right).find((q) => q[0] === g)![2], sub: () => [{ text: '', icons: of(names[k]), pick }] })) }))] : [])]
 }
 
 export const subEntry = (key: string, name: string): Entry => ({ kind: 'subvi', title: name, group: 'Sub-VIs', symbol: name.slice(0, 4), props: { sub: key }, panel: false, colour: '#4a5160' })
@@ -92,14 +99,14 @@ export function findTool() {
 }
 /** LabVIEW's palette: groups, and the tools in them, in a window to move. */
 export const toolOf = (e: Entry): Tool => ({ title: e.title, sub: e.props?.sub })
-export const entryOf = (t: Tool): Entry | undefined => (t.sub ? subEntry(t.sub, t.title) : entries.find((e) => e.title === t.title))
+export const entryOf = (t: Tool): Entry | undefined => (t.sub ? subEntry(t.sub, t.title) : byTitle(t.title))
 /** `out`: in a window of its own, and what that has been told. */
 /** `only`: the window of one group. */
 export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: string; only?: string }) {
   const [group, setGroup] = useState<string | null>(only ?? null)
   const [pinned, setPinned] = useState(false)
   const [q, setQ] = useState('')
-  const [shut, setShut] = useState<string[]>([])
+  const [shut, setShut] = useState<string[]>(looks.map(([t]) => t))
   const [over, setOver] = useState('')
   const [at, setAt] = useState<{ x: number; y: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { x: 1e5, y: 52 } } catch { return { x: 1e5, y: 52 } } })
   const box = useRef<HTMLElement>(null), find = useRef<HTMLInputElement>(null)
@@ -125,7 +132,7 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
     el.onpointermove = (m) => setAt(inside({ x: m.clientX - dx, y: m.clientY - dy }))
     el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; setAt((p) => (localStorage.setItem(placeKey, JSON.stringify(p)), p)) }
   }
-  const ok = (e: Entry) => !panel || e.panel
+  const ok = (e: Entry) => fits(e, panel)
   const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('front')) : pick(e))
   const some = use((s) => s.selected.size > 0) || !!out?.some, running = use((s) => s.running) || !!out?.running
   const doc = use((s) => s.doc), around = use((s) => s.around)
@@ -134,7 +141,7 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
   const p = inside(at), name = over || pointed
   const close = () => (only ? (setPinned(false), toolsWindow('shut')) : out ? tellTools({ do: 'close' }) : togglePalette())
   // Each group in a window of its own, beside this one.
-  const openGroup = (n: string) => (out ? toolsWindow('group', 0, 0, { group: n, n: [...left, ...right].findIndex(([g]) => g === n) }) : setGroup(n))
+  const openGroup = (n: string) => (out ? toolsWindow('group', 0, 0, { group: n, n: every().findIndex(([g]) => g === n) }) : setGroup(n))
   return (
     <aside className={out ? 'palette out' : 'palette'} ref={box} style={out ? undefined : { left: p.x, top: p.y }} aria-label="Palette" onPointerDown={(e) => e.stopPropagation()}>
       <div className="top" onPointerDown={out ? (e) => { if (e.button === 0 && !(e.target as Element).closest('button')) (setPinned(true), toolsWindow('grab')) } : drag}>
@@ -155,7 +162,7 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
           </>}
           {list.map((e) => <Tile key={e.title + (e.props?.sub ?? '')} e={e} pick={place} out={out} over={name === e.title} />)}
           {!list.length && <p>Nothing of that name.</p>}
-        </div></> : sections.map(([title, names]) => {
+        </div></> : [...sections, ...(panel ? looks : [])].map(([title, names]) => {
           const here = names.filter((name) => (name === 'Sub-VIs' ? !panel : of(name).some(ok))), closed = shut.includes(title)
           return here.length > 0 && <section key={title}>
             <h5><button aria-expanded={!closed} onClick={() => setShut(closed ? shut.filter((t) => t !== title) : [...shut, title])}><u className={closed ? 'closed' : ''} />{title}</button></h5>
@@ -163,7 +170,7 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
           </section>
         })}
       </fieldset>
-      <output>{name || (list ? 'Click a tool, then the place for it' : 'Click a group to open it')}</output>
+      <output>{name.replace(/^.*: /, '') || (list ? 'Click a tool, then the place for it' : 'Click a group to open it')}</output>
     </aside>
   )
 }
@@ -184,7 +191,7 @@ function Tile({ e, pick, out, over }: { e: Entry; pick: (e: Entry) => void; out?
     el.onpointercancel = end
   }
   return (
-    <button className={`tile ${held ? 'on' : ''} ${over ? 'over' : ''}`} data-kind={e.kind} data-sub={e.props?.sub} data-tip={help(e)} aria-label={e.title} aria-pressed={held}
+    <button className={`tile ${e.props?.skin ? `wears-${e.props.skin}` : ''} ${held ? 'on' : ''} ${over ? 'over' : ''}`} data-kind={e.kind} data-sub={e.props?.sub} data-tip={help(e)} aria-label={e.title} aria-pressed={held}
       onPointerDown={(p) => { if (p.button !== 0) return; if (out) dragOut(p); else if (role === 'diagram') { (p.target as Element).releasePointerCapture?.(p.pointerId); pick(e) } }}
       onClick={(c) => { if (out || role === 'panel' || c.detail === 0) pick(e) }}>
       <Face e={e} /><span>{e.title}</span>
