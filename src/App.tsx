@@ -6,9 +6,9 @@ import { hasFrames, spec } from './model'
 import { PanelView } from './Panel'
 import { Icon } from './icons'
 import { cleanUp } from './tidy'
-import { RunBar, Tip } from './RunBar'
+import { GridButton, RunBar, Tip } from './RunBar'
 import { LeftBar, RightBar } from './Toolbars'
-import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, undo, use, useLive } from './store'
+import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, setHighlight, setProbes, toggleGrid, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
@@ -26,6 +26,7 @@ function Toolbar() {
       <button onClick={undo} disabled={!past} data-tip="Undo|Ctrl+Z" aria-label="Undo"><Icon name="undo" /></button>
       <button onClick={redo} disabled={!future} data-tip="Redo|Ctrl+Shift+Z" aria-label="Redo"><Icon name="redo" /></button>
       <button onClick={() => act('clean-up')} data-tip="Clean up the diagram|Sets out the blocks and wires neatly. Ctrl+U" aria-label="Clean up the diagram"><Icon name="clean" /></button>
+      <GridButton />
       <hr />
       <button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
       <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button>
@@ -102,7 +103,7 @@ const acts: Record<string, () => void> = {
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
   subvi: createSub, back: () => closeSub(),
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
-  run, pause, abort, highlight: () => setHighlight(!get().highlight),
+  grid: toggleGrid, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   switch: () => windows('switch'), tile: () => windows('tile'),
 }
@@ -114,10 +115,10 @@ function act(name: string) {
   last = { name, at: performance.now() }
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
   if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
-  if (role === 'panel' && !['switch', 'tile'].includes(name)) return void send({ t: 'do', name })
+  if (role === 'panel' && !['switch', 'tile', 'grid'].includes(name)) return void send({ t: 'do', name })
   acts[name]?.()
 }
-const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
+const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', g: 'grid', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
 
 function keys(e: KeyboardEvent) {
   const k = e.key.toLowerCase()
@@ -150,7 +151,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /></header><PanelView /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><i className="gap" /><GridButton /></header><PanelView /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />

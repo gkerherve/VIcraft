@@ -532,6 +532,12 @@ impl Builder<'_> {
             "bool_control" if n.text("action") == "latch" => Op::Latch(p.flag(&n.id, false)),
             "bool_control" => Op::ReadBool(p.flag(&n.id, n.flag("value"))),
             "str_control" => Op::ReadVal(p.val(&n.id, Value::text(n.text("value")), false)),
+            "array_control" => {
+                let t = Type::parse(n.text("type")).unwrap_or(Type::Dbl.arr());
+                let v = Value::from_json(&t, n.props.get("value").unwrap_or(&serde_json::Value::Null));
+                p.lists.push((n.id.clone(), t));
+                Op::ReadVal(p.val(&n.id, v, false))
+            }
             "serial_open" => Op::Dev(Dev::SerialOpen(port(&mut self.done))),
             "serial_write" => Op::Dev(Dev::SerialWrite),
             "serial_read" => Op::Dev(Dev::SerialRead),

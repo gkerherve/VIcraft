@@ -2,6 +2,7 @@
 // document's `subs`; a block names one by its `sub` property. All blocks with
 // the same one change together.
 import { add, descendants, newId, tidy } from './edit'
+import { isList } from './lists'
 import { type Doc, type Node, type Part, type Port, type Wire, home, isStructure, inputs, same, size, spec, wireType } from './model'
 
 const isIn = (n: Node) => n.kind.endsWith('_control') || n.kind === 'wire_in'
@@ -13,7 +14,7 @@ export function portsOf(p: Part): NonNullable<Node['ports']> {
   const type = (n: Node) => (n.kind.startsWith('num') ? n.props.rep : n.kind.startsWith('bool') ? 'bool' : n.kind.startsWith('str') ? 'str' : n.props.type ?? 'any')
   return {
     title: p.name,
-    in: list(isIn).map((n): Port => ({ name: n.id, label: n.label || spec(n.kind).title, type: type(n), ...(n.kind === 'wire_in' ? {} : { default: n.props.value }) })),
+    in: list(isIn).map((n): Port => ({ name: n.id, label: n.label || spec(n.kind).title, type: type(n), ...(n.kind === 'wire_in' || n.kind === 'array_control' ? {} : { default: n.props.value }) })),
     out: list(isOut).map((n): Port => ({ name: n.id, label: n.label || spec(n.kind).title, type: type(n) })),
   }
 }
@@ -93,10 +94,10 @@ export function create(doc: Doc, chosen: Set<string>, types: Record<string, stri
   }
   const terminal = (dir: 'in' | 'out', type: string | undefined, text: string, value: any, x: number, y: number) => {
     const t = type ?? '[dbl]', base = ({ dbl: 'num', i32: 'num', bool: 'bool', str: 'str' } as Record<string, string>)[t]
-    const kind = base ? `${base}_${dir === 'in' ? 'control' : 'indicator'}` : dir === 'out' && t.startsWith('[') ? 'array_indicator' : dir === 'in' ? 'wire_in' : 'wire_out'
+    const kind = base ? `${base}_${dir === 'in' ? 'control' : 'indicator'}` : dir === 'out' && t.startsWith('[') ? 'array_indicator' : dir === 'in' ? isList(t) ? 'array_control' : 'wire_in' : 'wire_out'
     let name = text
     for (let i = 2; sub.nodes.some((n) => n.label === name); i++) name = `${text} ${i}`
-    const [next, n] = add(sub, kind, x, y, { label: name, props: { ...(base === 'num' ? { rep: t } : {}), ...(kind === 'wire_in' ? { type: t } : {}), ...(dir === 'in' && value !== undefined ? { value } : {}) } })
+    const [next, n] = add(sub, kind, x, y, { label: name, props: { ...(base === 'num' ? { rep: t } : {}), ...(kind === 'wire_in' || kind === 'array_control' ? { type: t } : {}), ...(dir === 'in' && value !== undefined ? { value } : {}) } })
     Object.assign(n, { parent: null, frame: 0 })
     sub = next
     return n.id

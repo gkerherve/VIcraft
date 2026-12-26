@@ -502,3 +502,25 @@ fn sub_vi_inputs_have_values_and_take_clusters() {
     let part = program(&[("c", "wire_in", "", json!({"type": "{dbl,[{str,i32}]}"})), ("u", "unbundle", "", none()), ("r", "num_indicator", "", none())], &["c.value>u.cluster", "u.element 0>r.value"]);
     assert_eq!(problems(part), Vec::<String>::new());
 }
+
+#[test]
+fn array_controls_and_constants() {
+    let p = program(&[("a", "array_control", "", json!({"type": "[dbl]", "value": [1, 2.5]})), ("c", "array_const", "", json!({"type": "[i32]", "value": [1, 2, 3]})), ("t", "array_control", "", json!({"type": "[str]", "value": ["x", "y"]})),
+        ("s", "array_sum", "", none()), ("k", "array_sum", "", none()), ("o", "num_indicator", "", none()), ("q", "num_indicator", "", none()), ("u", "array_indicator", "", none())],
+        &["a.value>s.array", "c.value>k.array", "s.sum>o.value", "k.sum>q.value", "t.value>u.value"]);
+    let v = finish(p)["values"].clone();
+    assert_eq!((&v["o"], &v["q"], &v["u"]), (&json!(3.5), &json!(6.0), &json!(["x", "y"])));
+
+    // Changed while it runs, and as an unwired input of a sub-VI.
+    let app = App::default();
+    let p = program(&[("w", "while", "", none()), ("a", "array_control", "w", json!({"type": "[dbl]", "value": []})), ("s", "array_sum", "w", none()), ("o", "num_indicator", "w", none()), ("x", "bool_control", "w", json!({"action": "latch"})), ("m", "wait", "w", json!({"milliseconds": 1}))],
+        &["w|a.value>s.array", "w|s.sum>o.value", "w|x.value>w.stop"]);
+    app.call("run", json!({ "program": p })).unwrap();
+    app.call("set", json!({"id": "a", "value": vec![2.0; 1000]})).unwrap();
+    wait(&app, |s| s["values"]["o"] == 2000.0);
+    app.call("set", json!({"id": "x", "value": true})).unwrap();
+    wait(&app, |s| s["running"] == false);
+    let part = program(&[("a", "array_control", "", json!({"type": "[dbl]", "value": [4, 5]})), ("s", "array_sum", "", none()), ("r", "num_indicator", "", none())], &["a.value>s.array", "s.sum>r.value"]);
+    let p = with_subs(program(&[("s", "subvi", "", json!({"sub": "p"})), ("v", "num_indicator", "", none())], &["s.r>v.value"]), &[("p", "P", part)]);
+    assert_eq!(finish(p)["values"]["v"], 9.0);
+}

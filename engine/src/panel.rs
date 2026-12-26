@@ -12,6 +12,8 @@ pub struct PanelSpec {
     pub flags: Vec<(String, bool)>,
     /// The last says that it is a graph, to be drawn rather than listed.
     pub vals: Vec<(String, Value, bool)>,
+    /// The types of the array controls.
+    pub lists: Vec<(String, crate::value::Type)>,
     pub charts: Vec<(String, usize)>,
     pub loops: Vec<String>,
 }

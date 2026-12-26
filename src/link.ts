@@ -11,7 +11,7 @@ export type Message =
   /** `ack`: the last change of the panel's that this state includes. */
   | { t: 'state'; ack: number; doc?: Doc; selected?: string[]; running?: boolean; paused?: boolean; problems?: Problem[]; message?: string | null }
   | { t: 'doc'; n: number; doc: Doc; join: string }
-  | { t: 'value'; n: number; id: string; value: number | boolean | string }
+  | { t: 'value'; n: number; id: string; value: any }
   | { t: 'select'; ids: string[] }
   | { t: 'message'; text: string | null }
   | { t: 'do'; name: string }

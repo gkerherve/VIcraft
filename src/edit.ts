@@ -8,6 +8,10 @@ export function newId(prefix: string) {
   return prefix + last.toString(36)
 }
 
+export const gridStep = 10
+/** How far to move so that an edge now at `at` ends on the grid. */
+export const toGrid = (at: number, by: number) => Math.round((at + by) / gridStep) * gridStep - at
+
 const clone = (d: Doc): Doc => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, tunnels: n.tunnels?.map((t) => ({ ...t })) })), wires: [...d.wires] })
 const find = (d: Doc, id: string | null) => d.nodes.find((n) => n.id === id)
 
@@ -208,7 +212,7 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
 function freshLabel(d: Doc, n: Node) {
-  const base = ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: 'XY Graph' } as Props)[n.kind]
+  const base = ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: n.props.style === 'stop' ? 'Stop' : 'Boolean', str_control: n.props.style === 'path' ? 'File' : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: 'XY Graph' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
   if (!used.has(base)) return base
   let k = 2
@@ -217,7 +221,7 @@ function freshLabel(d: Doc, n: Node) {
 }
 export function panelSize(n: Node): { w: number; h: number } {
   if (['chart', 'graph', 'xy_graph'].includes(n.kind)) return { w: 420, h: 240 }
-  if (n.kind === 'array_indicator') return { w: 130, h: 170 }
+  if (n.kind.startsWith('array_')) return { w: 130, h: 170 }
   if (n.props.style === 'path') return { w: 340, h: 58 }
   if (n.kind.startsWith('str')) return { w: 200, h: 64 }
   const s = n.props.style

@@ -121,3 +121,7 @@ test('any part of a wire can be moved, and follows its nodes', () => {
   const moved = { ...up, nodes: up.nodes.map((n) => ({ ...n, x: n.x + 100, y: n.y + 7 })) }
   expect(way(E.follow(up, moved))).toEqual(way(up).map(([x, y]) => [x + 100, y + 7]))
 })
+
+test('what is dragged lands on the grid, wherever it was', () => {
+  expect([[100, 4], [100, 6], [103, 4], [103, 0], [57, -20]].map(([at, by]) => at + E.toGrid(at, by))).toEqual([100, 110, 110, 100, 40])
+})

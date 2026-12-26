@@ -73,6 +73,8 @@ main { flex: 1; display: flex; min-height: 0; }
 
 /* Front panel */
 .panel { position: relative; flex: 1; overflow: auto; background: #dfe4ea; }
+.panel.grid { background: linear-gradient(#d2d9e1 1px, transparent 1px) local, linear-gradient(90deg, #d2d9e1 1px, transparent 1px) local, #dfe4ea; background-size: 10px 10px; }
+header .gap { flex: 1; }
 .widget { position: absolute; display: flex; flex-direction: column; padding: 4px 6px 6px; border-radius: 8px; cursor: move; outline: 1.5px solid transparent; }
 .widget.running { cursor: default; }
 .widget:hover:not(.running) { outline-color: #b3bfcd; }
@@ -130,11 +132,19 @@ output.text { background: #eef1f4; user-select: text; -webkit-user-select: text;
 .array div { display: flex; padding: 1px 7px; border-bottom: 1px solid #dde2e8; }
 .array i { width: 30px; color: #6b7584; font-style: normal; }
 .array span { flex: 1; text-align: right; }
+.array.control { background: #fff; }
+.array.control div { align-items: center; padding: 0 4px 0 7px; }
+.array.control input:not([type=checkbox]) { flex: 1; min-width: 0; border: 0; background: none; font: inherit; text-align: right; padding: 3px 4px; outline: none; }
+.array.control div:focus-within { background: #e8f1fc; }
+.array.control input[type=checkbox] { margin: 4px 4px 4px auto; }
+.array.control button { border: 0; background: none; color: #6b7584; font-size: 11px; padding: 3px; cursor: pointer; visibility: hidden; }
+.array.control div:hover button, .array.control .new button { visibility: visible; } .array.control .new button { margin-left: auto; }
 .array em { display: block; padding: 8px; color: #6b7584; }
 .plot { width: 100%; flex: 1; min-height: 0; border-radius: 6px; }
 
 /* Block diagram */
-.diagram { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #fff radial-gradient(#dfe4ea 1px, transparent 1px); touch-action: none; }
+.diagram { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #fff; touch-action: none; }
+.diagram.grid { background-image: linear-gradient(#e6ebf1 1px, transparent 1px), linear-gradient(90deg, #e6ebf1 1px, transparent 1px); }
 .diagram.drawing, .diagram.wiring { cursor: crosshair; }
 .world { position: absolute; transform-origin: 0 0; }
 .world > * { position: absolute; }

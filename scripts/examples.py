@@ -203,3 +203,11 @@ for k, (v, name) in enumerate(((1.5, "Sensor A (V)"), (1.7, "Sensor B (V)"), (2.
 p.n("a", "array_build", 330, 320, props=dict(n=3)); p.n("s", "subvi", 430, 320, props=dict(sub="mean"))
 p.n("m", "num_indicator", 620, 315, label="Mean (°C)", props=num(), panel=(420, 20, 150, 64)); p.n("d", "num_indicator", 620, 365, label="Spread (°C)", props=num(), panel=(420, 110, 150, 64))
 p.w(None, "a.array>s.in", "s.mean>m.value", "s.sd>d.value"); p.save()
+
+p = P("Data: type in points and fit a line", "data-typed")
+arr = lambda *v: dict(type="[dbl]", value=list(v))
+p.n("x", "array_control", 40, 60, label="X", props=arr(0, 1, 2, 3, 4, 5), panel=(20, 20, 120, 300)); p.n("y", "array_control", 40, 150, label="Y", props=arr(0.4, 2.3, 4.1, 5.7, 8.4, 9.9), panel=(150, 20, 120, 300))
+p.n("fit", "sig_fit", 170, 180); p.n("b0", "bundle", 300, 60, props=dict(n=2)); p.n("b1", "bundle", 300, 130, props=dict(n=2)); p.n("arr", "array_build", 400, 90, props=dict(n=2))
+p.n("g", "xy_graph", 510, 96, label="Points and line", props=dict(history=1024, auto=True, min=0, max=10, names="Points, Fit", looks="points, line", xlabel="X", ylabel="Y"), panel=(290, 20, 460, 300))
+p.n("s", "num_indicator", 400, 190, label="Slope", props=num(), panel=(20, 330, 120, 64)); p.n("i", "num_indicator", 400, 240, label="Intercept", props=num(), panel=(150, 330, 120, 64))
+p.w(None, "x.value>fit.X", "y.value>fit.Y", "x.value>b0.element 0", "y.value>b0.element 1", "x.value>b1.element 0", "fit.fit>b1.element 1", "b0.cluster>arr.element 0", "b1.cluster>arr.element 1", "arr.array>g.value", "fit.slope>s.value", "fit.intercept>i.value"); p.save()

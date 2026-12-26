@@ -1,7 +1,9 @@
 import { type PointerEvent as RPointer, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
+import { toGrid } from './edit'
 import { pickPath } from './api'
+import { many, one } from './lists'
 import { inApp, windows } from './link'
 import { Plot, ticks } from './Plot'
 import { edit, get, set, setValue, use, useLive } from './store'
@@ -11,6 +13,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 function useValue(n: Node) {
   const running = use((s) => s.running)
   const now = useLive((l) => l.values[n.id])
+  // Arrays come back shortened; what was typed in is what counts.
+  if (n.kind === 'array_control') return n.props.value
   // A control shows what is set; an indicator what came last.
   if (spec(n.kind).panel === 'control') return running && now !== undefined ? now : n.props.value
   return now
@@ -108,6 +112,57 @@ function Table({ value }: { value: any }) {
   return <div className="array">{list.length ? list.map((v, k) => <div key={k}><i>{k}</i><span>{brief(v)}</span></div>) : <em>empty</em>}</div>
 }
 
+const shownRows = 500
+/** An array to be typed in: the last, empty line adds an element, a list from
+ *  a spreadsheet can be pasted in, and ✕ takes one out. */
+function List({ n, value }: { n: Node; value: any[] }) {
+  const type: string = n.props.type, bool = type === '[bool]'
+  const [text, setText] = useState<{ k: number; s: string } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const give = (v: any[]) => setValue(n.id, v)
+  const put = (k: number, s: string) => {
+    const v = one(type, s)
+    setText(null)
+    if (v === undefined || (k === value.length && s === '') || value[k] === v) return
+    give([...value.slice(0, k), v, ...value.slice(k + 1)])
+  }
+  const go = (k: number) => requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>(`[data-k="${k}"]`)?.focus())
+  const field = (k: number) => {
+    const s = text?.k === k ? text.s : k < value.length ? String(value[k]) : ''
+    return (
+      <input data-k={k} value={s} placeholder={k === value.length ? 'add' : ''} aria-label={`${n.label} ${k === value.length ? 'new element' : k}`}
+        onFocus={(e) => e.target.select()} onChange={(e) => setText({ k, s: e.target.value })} onBlur={() => { if (text?.k === k) put(k, text.s) }}
+        onPaste={(e) => {
+          const all = many(type, e.clipboardData.getData('text'))
+          if (!all) return
+          e.preventDefault()
+          setText(null)
+          give([...value.slice(0, k), ...all, ...value.slice(k + all.length)])
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Escape') return setText(null)
+          const to = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[e.key]
+          if (!to) return
+          e.preventDefault()
+          if (text?.k === k) put(k, text.s)
+          go(Math.max(0, k + to))
+        }} />
+    )
+  }
+  const rows = Math.min(value.length, shownRows)
+  return (
+    <div className="array control" ref={box}>
+      {value.slice(0, rows).map((v, k) => (
+        <div key={k}><i>{k}</i>{bool ? <input type="checkbox" checked={!!v} aria-label={`${n.label} ${k}`} onChange={(e) => give(value.map((q, i) => (i === k ? e.target.checked : q)))} /> : field(k)}
+          <button tabIndex={-1} title="Take this element out" aria-label={`Take out element ${k}`} onClick={() => { setText(null); give(value.filter((_, i) => i !== k)) }}>✕</button></div>
+      ))}
+      {value.length > rows && <em>… and {value.length - rows} more</em>}
+      <div className="new"><i>{value.length}</i>{bool ? <button onClick={() => give([...value, false])}>add</button> : field(value.length)}</div>
+    </div>
+  )
+}
+
 function Face({ n }: { n: Node }) {
   const v = useValue(n)
   const num = typeof v === 'number' ? v : 0
@@ -124,6 +179,8 @@ function Face({ n }: { n: Node }) {
       return <textarea className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
     case 'str_indicator':
       return <output className="text">{v ?? ''}</output>
+    case 'array_control':
+      return <List n={n} value={v ?? []} />
     case 'array_indicator':
       return <Table value={v} />
     default:
@@ -143,8 +200,12 @@ function Widget({ n }: { n: Node }) {
     const el = e.currentTarget as HTMLElement
     el.setPointerCapture(e.pointerId)
     const first = get().doc, ids = get().selected, step = `panel${Math.random()}`, x = e.clientX, y = e.clientY
+    let moved = false
     el.onpointermove = (m) => {
-      const dx = Math.round((m.clientX - x) / 5) * 5, dy = Math.round((m.clientY - y) / 5) * 5
+      if (!moved && Math.abs(m.clientX - x) + Math.abs(m.clientY - y) < 4) return
+      moved = true
+      const far = how === 'size' ? { x: r.x + r.w, y: r.y + r.h } : r, on = get().grid && !m.altKey
+      const [dx, dy] = [[far.x, m.clientX - x], [far.y, m.clientY - y]].map(([at, by]) => (on ? toGrid(at, by) : Math.round(by)))
       edit((d) => ({ ...d, nodes: d.nodes.map((q) => {
         const o = first.nodes.find((f) => f.id === q.id)?.panel
         if (!o || !(how === 'size' ? q.id === n.id : ids.has(q.id))) return q
@@ -166,9 +227,9 @@ function Widget({ n }: { n: Node }) {
 export function PanelView() {
   const nodes = use((s) => s.doc.nodes)
   const name = use((s) => s.doc.name)
-  const shown = nodes.filter((n) => n.panel)
+  const shown = nodes.filter((n) => n.panel), grid = use((s) => s.grid)
   return (
-    <div className="panel" onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
+    <div className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
       onContextMenu={(e) => e.preventDefault()}>
       {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}
       {!shown.length && <p className="hint">Controls and indicators from the Block Diagram window show here.</p>}

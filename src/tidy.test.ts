@@ -14,6 +14,9 @@ function mess(d: Doc) {
       if (x[1] > n.x && x[0] < n.x + W && y[1] > n.y && y[0] < n.y + H) out.push(`${w.id} through ${n.id}`)
     })
   }
+  // Parts of two wires in one line, on each other or end to end, look joined.
+  const parts = d.wires.flatMap((w) => { const [a, b] = E.wireEnds(d, w)!, p = route(a, b, w.bend); return p.slice(1).map((q, k) => ({ w, x: k % 2, at: p[k][1 - (k % 2)], s: [p[k][k % 2], q[k % 2]].sort((m, n) => m - n) })) })
+  for (const p of parts) for (const q of parts) if (p.w.id < q.w.id && p.x === q.x && same(home(p.w), home(q.w)) && (p.w.from.node !== q.w.from.node || p.w.from.port !== q.w.from.port) && Math.abs(p.at - q.at) < 3 && Math.min(p.s[1], q.s[1]) - Math.max(p.s[0], q.s[0]) > -4) out.push(`${p.w.id} looks joined to ${q.w.id}`)
   for (const n of d.nodes) {
     const s = size(n), o = d.nodes.find((q) => q.id === n.parent)
     if (o && (n.x < o.x || n.y < o.y || n.x + s.w > o.x + size(o).w || n.y + s.h > o.y + size(o).h)) out.push(`${n.id} outside ${o.id}`)

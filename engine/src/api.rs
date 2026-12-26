@@ -60,6 +60,8 @@ impl App {
                     run.panel.set_flag(k as u32, v);
                 } else if let (Some(k), Some(v)) = (s.vals.iter().position(|n| n.0 == id), args["value"].as_str()) {
                     run.panel.set_val(k as u32, Datum::text(v));
+                } else if let (Some(k), Some(t)) = (s.vals.iter().position(|n| n.0 == id), s.lists.iter().find(|l| l.0 == id)) {
+                    run.panel.set_val(k as u32, Datum::from_json(&t.1, &args["value"]));
                 }
                 Ok(Value::Null)
             }

@@ -1,5 +1,6 @@
 // The program as the editor holds it, and where everything is on the diagram.
 import list from '../engine/catalogue.json'
+import { toLine } from './lists'
 
 export type Props = Record<string, any>
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -66,6 +67,7 @@ export function size(n: Node): { w: number; h: number } {
   if (spec(n.kind).panel) return { w: 58, h: 26 }
   if (n.kind === 'num_const') return { w: Math.max(34, String(n.props.value ?? 0).length * 7.5 + 14), h: 22 }
   if (n.kind === 'bool_const') return { w: 34, h: 22 }
+  if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (n.kind === 'subvi') return { w: Math.round(Math.min(150, Math.max(50, (n.ports?.title.length ?? 0) * 6.6 + 24))), h: Math.max(36, rows * 16 + 4) }

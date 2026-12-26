@@ -226,6 +226,7 @@ impl Value {
             Type::I32 => Value::Num(v.as_f64().unwrap_or(0.0)).to_i32(),
             Type::Bool => Value::Bool(v.as_bool().unwrap_or(false)),
             Type::Str => Value::text(v.as_str().unwrap_or("")),
+            Type::Arr(t) => Value::array(t, v.as_array().into_iter().flatten().map(|v| Value::from_json(t, v)).collect()),
             t => t.blank(),
         }
     }

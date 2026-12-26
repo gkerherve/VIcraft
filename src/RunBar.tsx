@@ -2,7 +2,7 @@
 // when the pointer rests on a button.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
-import { use } from './store'
+import { toggleGrid, use } from './store'
 
 export function RunBar({ act }: { act: (name: string) => void }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
@@ -15,6 +15,12 @@ export function RunBar({ act }: { act: (name: string) => void }) {
       <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status">{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
     </>
   )
+}
+
+/** Each window has its own grid. Alt moves freely while it is on. */
+export function GridButton() {
+  const grid = use((s) => s.grid)
+  return <button className={grid ? 'on' : ''} aria-pressed={grid} onClick={toggleGrid} data-tip={`Snap to grid: ${grid ? 'on' : 'off'}|Things you move or resize line up on the grid. Hold Alt to place one freely. Ctrl+G`} aria-label="Snap to grid"><Icon name="grid" /></button>
 }
 
 /** Shows the `data-tip` ("name|help") of what the pointer is on. */

@@ -1,5 +1,6 @@
 import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as E from './edit'
+import { fromLine, isList, toLine } from './lists'
 import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
 import { Icon } from './icons'
 import { layWires } from './tidy'
@@ -42,9 +43,11 @@ function touchTerm(t: Term) {
 function create(t: Term, what: 'constant' | 'control' | 'indicator') {
   const type = (t.dir === 'out' ? get().types[key(t)] : undefined) ?? t.type
   const base = ({ i32: 'num', bool: 'bool', str: 'str' } as Record<string, string>)[type] ?? 'num'
-  const kind = what === 'constant' ? `${base}_const` : what === 'control' ? `${base}_control` : type.startsWith('[') ? 'array_indicator' : `${base}_indicator`
+  const list = isList(type) ? type : type.startsWith('[') ? '[dbl]' : undefined
+  const kind = list && what !== 'indicator' ? (what === 'constant' ? 'array_const' : 'array_control') : what === 'constant' ? `${base}_const` : what === 'control' ? `${base}_control` : type.startsWith('[') ? 'array_indicator' : `${base}_indicator`
   const props: Record<string, any> = {}
-  if (base === 'num' && kind !== 'array_indicator') props.rep = type === 'i32' ? 'i32' : 'dbl'
+  if (list && what !== 'indicator') props.type = list
+  else if (base === 'num' && kind !== 'array_indicator') props.rep = type === 'i32' ? 'i32' : 'dbl'
   if (t.dir === 'in' && what !== 'indicator') {
     const v = get().doc.nodes.find((n) => n.id === t.node)?.inputs[t.port] ?? t.default
     if (v != null) props.value = v
@@ -176,7 +179,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const common = { style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
   if (s.panel) {
-    const t = n.props.rep ? n.props.rep : type ?? { bool_control: 'bool', bool_indicator: 'bool', str_control: 'str', str_indicator: 'str' }[n.kind] ?? 'dbl'
+    const t = n.props.rep ? n.props.rep : n.props.type ?? type ?? { bool_control: 'bool', bool_indicator: 'bool', str_control: 'str', str_indicator: 'str' }[n.kind] ?? 'dbl'
     const c = look(t).colour
     body = <div {...common} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, color: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? '∿' : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
@@ -199,13 +202,14 @@ function nodeMenu(n: Node): (MenuItem | null)[] {
 }
 
 function Constant({ n, common, className }: { n: Node; common: any; className: string }) {
-  const c = look(n.kind === 'num_const' ? n.props.rep : n.kind === 'bool_const' ? 'bool' : 'str').colour
+  const array = n.kind === 'array_const'
+  const c = look(array ? n.props.type : n.kind === 'num_const' ? n.props.rep : n.kind === 'bool_const' ? 'bool' : 'str').colour
   const [text, setText] = useState<string | null>(null)
   const props = { ...common, className: `node const ${className}`, style: { ...common.style, borderColor: c, color: c } }
   if (n.kind === 'bool_const') return <div {...props} onDoubleClick={() => edit((d) => E.setProps(d, n.id, { value: !n.props.value }))}>{n.props.value ? 'T' : 'F'}</div>
-  if (text === null) return <div {...props} onDoubleClick={() => setText(String(n.props.value ?? ''))}>{n.kind === 'str_const' ? visibleText(String(n.props.value)) || ' ' : n.props.value}</div>
+  if (text === null) return <div {...props} onDoubleClick={() => setText(array ? toLine(n.props.value) : String(n.props.value ?? ''))}>{array ? <span>[{toLine(n.props.value)}]</span> : n.kind === 'str_const' ? visibleText(String(n.props.value)) || ' ' : n.props.value}</div>
   const done = () => {
-    let value: any = n.kind === 'str_const' ? text.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t') : Number(text.replace(',', '.'))
+    let value: any = array ? fromLine(n.props.type, text) ?? n.props.value : n.kind === 'str_const' ? text.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t') : Number(text.replace(',', '.'))
     if (n.kind === 'num_const' && (Number.isNaN(value) || !text.trim())) value = n.props.value
     if (n.props.rep === 'i32') value = Math.round(value)
     setText(null)
@@ -327,7 +331,7 @@ export function DiagramView() {
   const doc = use((s) => s.doc)
   const wiring = use((s) => s.wiring)
   const drawing = use((s) => s.drawing)
-  const placing = use((s) => s.placing)
+  const placing = use((s) => s.placing), grid = use((s) => s.grid)
   const host = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ x: 20, y: 20, k: 1 })
   const [mouse, setMouse] = useState({ x: 0, y: 0 })
@@ -394,8 +398,11 @@ export function DiagramView() {
     let moved = false
     follow((m) => {
       const p = toWorld(m.clientX, m.clientY)
-      const dx = snap(p.x - from.x), dy = snap(p.y - from.y)
-      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+      if (!moved && Math.abs(p.x - from.x) + Math.abs(p.y - from.y) < 4) return
+      // The one taken hold of lands on the grid; the others keep their places beside it.
+      const held = first.nodes.find((q) => q.id === id)!, far = how === 'size' ? { x: held.x + held.w!, y: held.y + held.h! } : held
+      const on = get().grid && !m.altKey
+      const dx = on ? E.toGrid(far.x, p.x - from.x) : snap(p.x - from.x), dy = on ? E.toGrid(far.y, p.y - from.y) : snap(p.y - from.y)
       moved = true
       if (how === 'size') edit((d) => E.follow(first, E.change(d, id, () => { const n = first.nodes.find((q) => q.id === id)!; return { w: Math.max(100, n.w! + dx), h: Math.max(80, n.h! + dy) } })), step)
       else edit((d) => E.follow(first, { ...d, nodes: d.nodes.map((n) => { const o = moving.has(n.id) && first.nodes.find((q) => q.id === n.id); return o ? { ...n, x: o.x + dx, y: o.y + dy } : n }) }), step)
@@ -424,6 +431,10 @@ export function DiagramView() {
       setRubber(null)
       if (kind) {
         if (box.w < 20) box = { ...box, w: 320, h: 220 }
+        if (get().grid) {
+          const x = box.x + E.toGrid(box.x, 0), y = box.y + E.toGrid(box.y, 0)
+          box = { ...box, x, y, w: box.w + E.toGrid(x + box.w, 0), h: box.h + E.toGrid(y + box.h, 0) }
+        }
         edit((d) => { const [next, n] = E.addStructure(d, kind, box); set({ selected: new Set([n.id]), drawing: null }); return next })
         return
       }
@@ -435,12 +446,12 @@ export function DiagramView() {
   }
   const line = wiring && (wiring.dir === 'out' ? route(wiring, mouse) : route(mouse, wiring))
   return (
-    <div ref={host} className={`diagram ${drawing ? 'drawing' : ''} ${wiring || placing ? 'wiring' : ''}`} onPointerDown={down}
+    <div ref={host} className={`diagram ${grid ? 'grid' : ''} ${drawing ? 'drawing' : ''} ${wiring || placing ? 'wiring' : ''}`} onPointerDown={down}
       onPointerMove={(e) => { if (wiring || placing) setMouse(toWorld(e.clientX, e.clientY)) }}
       onPointerUp={(e) => { if (get().placing && e.button === 0) put(get().placing!, toWorld(e.clientX, e.clientY)) }}
       onPointerDownCapture={(e) => setMouse(toWorld(e.clientX, e.clientY))}
       onContextMenu={(e) => { e.preventDefault(); set({ wiring: null, drawing: null, placing: null }) }}
-      style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${20 * view.k}px ${20 * view.k}px` }}>
+      style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: Array(2).fill(`${E.gridStep * (view.k < 0.6 ? 2 : 1) * view.k}px`).join(' ') }}>
       <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <Layer at={{ parent: null, frame: 0 }} nodes={doc.nodes} wires={doc.wires} grab={grab} />
         {line && <svg className="wires rubber"><path d={'M' + line.map((p) => p.join(' ')).join('L')} /></svg>}

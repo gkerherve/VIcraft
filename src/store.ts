@@ -39,6 +39,8 @@ interface State {
   types: Record<string, string>
   coerced: Set<string>
   highlight: boolean
+  /** This window has a grid that things snap to. */
+  grid: boolean
   /** Outputs ("node:port") whose values are shown. */
   probes: string[]
   running: boolean
@@ -56,9 +58,11 @@ interface State {
   ports: { serial: string[]; board: string[] }
 }
 
+const gridKey = `klab-grid-${role}`
+const kept = localStorage.getItem(gridKey)
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false,
+  around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, properties: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -154,7 +158,7 @@ export function quietly(f: (d: Doc) => Doc) {
   }
   set({ doc })
 }
-const keep = (id: string, value: number | boolean | string) =>
+const keep = (id: string, value: any) =>
   quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) }))
 export function undo() {
   const doc = state.past.at(-1)
@@ -171,6 +175,11 @@ export function redo() {
   check()
 }
 export const say = (e: unknown) => set({ message: String(e instanceof Error ? e.message : e) })
+
+export function toggleGrid() {
+  set({ grid: !state.grid })
+  localStorage.setItem(gridKey, state.grid ? 'on' : 'off')
+}
 
 let timer = 0
 function check() {
@@ -222,7 +231,7 @@ export function setProbes(probes: string[]) {
   call('watch', { level: level() }).catch(say)
 }
 /** A control was used. */
-export function setValue(id: string, value: number | boolean | string, latch = false) {
+export function setValue(id: string, value: any, latch = false) {
   if (state.running) {
     setLive({ ...live, values: { ...live.values, [id]: value } })
     call('set', { id, value }).catch(say)

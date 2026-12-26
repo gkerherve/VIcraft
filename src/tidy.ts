@@ -43,7 +43,7 @@ function cost(way: Line[], w: Wire, all: Box[], taken: Line[], room: Box | null)
     for (const t of taken) {
       if (t.level === l.level) {
         const over = Math.min(t.to, l.to) - Math.max(t.from, l.from)
-        if (t.source === l.source) { if (over > 0) c += t.at === l.at ? -over * 0.6 : Math.abs(t.at - l.at) < 9 ? 70 : 0 } else if (over > 0 && Math.abs(t.at - l.at) < 6) c += 250 + over
+        if (t.source === l.source) { if (over > 0) c += t.at === l.at ? -over * 0.6 : Math.abs(t.at - l.at) < 9 ? 70 : 0 } else if (over > -8 && Math.abs(t.at - l.at) < 6) c += 250 + over // end to end they would look like one
       } else if (t.source !== l.source && t.at > l.from && t.at < l.to && l.at > t.from && l.at < t.to) c += 22
     }
   })

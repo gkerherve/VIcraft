@@ -1,5 +1,5 @@
 import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
-import { add } from './edit'
+import { add, toGrid } from './edit'
 import { Icon } from './icons'
 import { Inspector } from './Inspector'
 import { type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
@@ -14,23 +14,25 @@ const faces: Record<string, [string, Props, string][]> = {
   num_indicator: [['Numeric Indicator', { style: 'numeric' }, '1.23'], ['Gauge', { style: 'gauge' }, '◔'], ['Tank', { style: 'tank' }, '▥'], ['Thermometer', { style: 'thermometer' }, '🌡']],
   str_control: [['String Control', { style: 'text' }, 'abc'], ['File Path Control', { style: 'path' }, '…/']],
   bool_control: [['Switch', { style: 'switch' }, '◐—'], ['Push Button', { style: 'button', action: 'latch' }, '▣'], ['Stop Button', { style: 'stop', action: 'latch' }, 'STOP']],
+  array_control: [['Numeric Array Control', { type: '[dbl]' }, '[1.2]'], ['Integer Array Control', { type: '[i32]' }, '[12]'], ['Boolean Array Control', { type: '[bool]' }, '[TF]'], ['String Array Control', { type: '[str]' }, '[abc]']],
   bool_indicator: [['Round LED', { style: 'led' }, '●']],
 }
-const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', num_const: '1.2', bool_const: 'T', str_const: '"a"' }
+const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
 
 const entry = (s: Spec): Entry => ({ kind: s.kind, title: s.title, group: s.group, symbol: s.symbol ?? symbols[s.kind] ?? '', panel: !!s.panel, colour: tint(s) })
 function tint(s: Spec) {
   const t = (s.out[0]?.type ?? s.in[0]?.type ?? '').replace(/[[\]]/g, '')
   return colours[t === 'rep' || t === 'N' || t === 'D' || t === 'plot' || t === 'curve' || t === 'xy' ? 'dbl' : t === 'L' || t === 'B' ? 'bool' : t] ?? '#4a5160'
 }
-export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol })) : [entry(s)]))
+export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol, ...(props.type ? { colour: colours[props.type.slice(1, -1)] } : {}) })) : [entry(s)]))
   .concat([{ kind: 'num_const', title: 'Integer constant', group: 'Numeric', symbol: '12', props: { rep: 'i32' }, panel: false, colour: colours.i32 }])
 
 
 /** Puts what was picked on the diagram, its middle at the point. */
 export function put(e: Entry, at: { x: number; y: number }) {
+  const free = [at.x - 18, at.y - 14], [x, y] = get().grid ? free.map((v) => v + toGrid(v, 0)) : free
   edit((d) => {
-    const [next, n] = add(d, e.kind, at.x - 18, at.y - 14, { props: e.props })
+    const [next, n] = add(d, e.kind, x, y, { props: e.props })
     set({ selected: new Set([n.id]), placing: null })
     return next
   })

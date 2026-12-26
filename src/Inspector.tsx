@@ -1,4 +1,5 @@
 import * as E from './edit'
+import { convert, listTypes } from './lists'
 import { type Node, inputs, spec, typeName } from './model'
 import { rename } from './subvi'
 import { edit, findPorts, use } from './store'
@@ -44,6 +45,7 @@ export function Inspector() {
       <h3>{s.title}: properties</h3>
       {wrong && <p className="wrong">{wrong}</p>}
       {n.kind === 'subvi' && <Field label="Name"><input value={n.ports?.title ?? ''} onChange={(e) => { const name = e.target.value; edit((d) => rename(d, n.props.sub, name), `sub${n.props.sub}`) }} /></Field>}
+      {(n.kind === 'array_control' || n.kind === 'array_const') && <Field label="Elements"><select value={n.props.type} onChange={(e) => { const type = e.target.value; edit((d) => E.setProps(d, n.id, { type, value: convert(type, n.props.value) })) }}>{listTypes.map(([t, w]) => <option key={t} value={t}>{w}</option>)}</select></Field>}
       {n.kind === 'wire_in' && <Choice n={n} name="type" label="Carries" options={[...new Set([...carried, n.props.type as string])].map((t) => [t, t === 'err' || t === 'board' || t === 'serial' ? typeName(t) : t.startsWith('{') ? `cluster ${t}` : typeName(t)])} />}
       {(s.panel || s.group === 'Sub-VIs') && <Field label="Label"><input value={n.label} onChange={(e) => { const label = e.target.value; edit((d) => E.change(d, n.id, { label }), `label${n.id}`) }} /></Field>}
       {(numeric || n.kind === 'num_const') && <Choice n={n} name="rep" label="Representation" options={[['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]} />}

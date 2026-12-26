@@ -59,6 +59,8 @@ export function Plot({ n }: { n: Node }) {
       x1 = -Infinity
       for (const [xs] of xy) for (const x of xs) if (x != null) { if (x < x0) x0 = x; if (x > x1) x1 = x }
       if (!(x1 > x0)) [x0, x1] = Number.isFinite(x0) ? [x0 - 1, x0 + 1] : [0, 1]
+      // Room for the dots at both ends.
+      else if (/point|both/.test(n.props.looks ?? '')) { const m = (x1 - x0) * 0.02; x0 -= m; x1 += m }
       for (const [, ys] of xy) ys.forEach(see)
     } else if (value?.plots) {
       traces = value.plots
