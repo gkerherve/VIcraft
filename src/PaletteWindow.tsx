@@ -2,17 +2,17 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { role } from './link'
 import { Palette } from './Toolbars'
-import { keptDark, wear } from './theme'
+import { keptDark, keptDeep, wear } from './theme'
 import { type Shown, type Tell, hearTools, only, tellTools, toolsWindow } from './toolsLink'
 
 const placeKey = `klab-palette-window-${role}`
 
 export function PaletteWindow() {
-  const [shown, setShown] = useState<Shown>({ dark: keptDark(), some: false, running: false, held: '', subs: [] })
+  const [shown, setShown] = useState<Shown>({ dark: keptDark(), deep: keptDeep(), some: false, running: false, held: '', subs: [] })
   const [over, setOver] = useState('')
   useEffect(() => {
     hearTools<Tell>((m) => {
-      if (m.t === 'shown') { wear(m.shown.dark); setShown(m.shown) }
+      if (m.t === 'shown') { wear(m.shown.dark, m.shown.deep); setShown(m.shown) }
       else if (m.t === 'find') dispatchEvent(new Event('klab-find'))
       else if (m.t === 'moved') localStorage.setItem(placeKey, JSON.stringify([m.x, m.y]))
       else {

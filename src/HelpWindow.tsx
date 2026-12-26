@@ -13,7 +13,7 @@ export function HelpWindow() {
     // Values that change come only from where the pointer was last.
     hearTold((m) => setTold((now) => (m.fresh || m.from === now.from ? m : now)))
     hearTools<Tell>((m) => {
-      if (m.t === 'shown') wear(m.shown.dark)
+      if (m.t === 'shown') wear(m.shown.dark, m.shown.deep)
       else if (m.t === 'moved') localStorage.setItem(placeKey, JSON.stringify([m.x, m.y]))
     }).then(() => tellTools({ do: 'hello' }))
     try { const [x, y] = JSON.parse(localStorage.getItem(placeKey)!); toolsWindow('move', x, y) } catch { /* Not moved yet. */ }

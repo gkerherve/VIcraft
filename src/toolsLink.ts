@@ -21,7 +21,7 @@ export type Ask =
   | { do: 'over'; kind: string; sub?: string }
 /** A tool by its name; a sub-VI of one's own by its key. */
 export interface Tool { title: string; sub?: string }
-export interface Shown { dark: boolean; some: boolean; running: boolean; held: string; subs: [key: string, name: string][] }
+export interface Shown { dark: boolean; deep: boolean; some: boolean; running: boolean; held: string; subs: [key: string, name: string][] }
 /** From the window to its palette. */
 export type Tell = { t: 'shown'; shown: Shown } | { t: 'find' } | { t: 'at'; x: number; y: number } | { t: 'moved'; x: number; y: number }
 

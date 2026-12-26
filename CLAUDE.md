@@ -73,6 +73,14 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 
 `splash` (the start-up image) and `start` (Getting Started, with What's New) are windows of `src/Start.tsx`; they ask the diagram's window for everything (`src/startLink.ts`). The diagram and the panel stay hidden until a program is opened (`arrange` in `main.rs` shows them and puts Getting Started away). A version with something new for the user gets an entry at the top of `src/news.ts`.
 
+## Themes
+
+`theme.ts` keeps two settings: dark (`:root.dark`, colours by `light-dark()`) and 3D (`:root.deep`). In the 3D theme a control without a look of its own wears `solid`, the look that is called 3D in the palette. Both are at the end of `style.css`; light comes from the upper left.
+
 ## The front panel's palette
 
 `src/faces.ts` lists every shape of a control; the palette, the right-click menu, the Style menu, sizes and pictures follow it. Each look (`skins`) has all groups again in the palette: "Silver: Paths" holds "File Path Control (Silver)" (`inGroup`, `byTitle`). Titles of tools must be unique: a palette's own window sends only the title. Decorations are nodes of kind `decor` with the parent `#panel`, so that no diagram shows them, and the engine leaves them out before it checks a program.
+
+## Tests
+
+`driver_talks_to_the_real_firmware` runs the firmware as a program on this computer. While other suites keep the processor busy it can end with “Samples were lost”: run `cargo test` by itself.

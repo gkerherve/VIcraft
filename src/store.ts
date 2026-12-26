@@ -8,7 +8,7 @@ import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
 import type { Doc, Part, Term } from './model'
 import * as S from './subvi'
-import { bars, keepDark, keptDark, wear } from './theme'
+import { bars, keepTheme, keptDark, keptDeep, wear } from './theme'
 import { sizes } from './windowSize'
 import type { Entry } from './entries'
 
@@ -66,6 +66,8 @@ interface State {
   /** The help window: what the thing under the pointer is. */
   help: boolean
   dark: boolean
+  /** The theme with light and shadow on everything. */
+  deep: boolean
   /** What the mouse does on the diagram. */
   tool: Tool
   /** From the program itself to the one around the sub-VI shown. */
@@ -104,7 +106,7 @@ const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  dark: keptDark(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  dark: keptDark(), deep: keptDeep(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -156,7 +158,7 @@ export async function connectWindows(act: (name: string) => void) {
       case 'message': return set({ message: m.text })
       case 'ask': case 'told': return void dispatchEvent(new CustomEvent(`klab-${m.t}`, { detail: m }))
       case 'help': return set({ help: m.on })
-      case 'theme': wear(m.dark); return set({ dark: m.dark })
+      case 'theme': wear(m.dark, m.deep); return set({ dark: m.dark, deep: m.deep })
       case 'do': return act(m.name)
       case 'find': set({ selected: new Set([m.id]) }); return void dispatchEvent(new CustomEvent('klab-found', { detail: m.id }))
     }
@@ -288,13 +290,12 @@ export function togglePalette() {
   set({ palette: !state.palette })
   localStorage.setItem(paletteKey, state.palette ? 'on' : 'off')
 }
-export function toggleDark() {
-  const dark = !state.dark
-  wear(dark)
-  set({ dark })
-  keepDark(dark)
+export function chooseTheme(dark: boolean, deep: boolean) {
+  wear(dark, deep)
+  set({ dark, deep })
+  keepTheme(dark, deep)
   bars(dark)
-  send({ t: 'theme', dark })
+  send({ t: 'theme', dark, deep })
 }
 export function toggleHelp(on = !state.help) {
   set({ help: on })
@@ -446,7 +447,11 @@ export async function openEmpty() {
 }
 export async function load(doc: Doc, path: string | null) {
   begun = true
-  if (state.running) await abort()
+  if (state.running) {
+    await abort()
+    // The next look at the engine sees that it has ended; then a new one may start.
+    for (let k = 0; state.running && k < 50; k++) await new Promise((r) => setTimeout(r, 20))
+  }
   joined = ''
   doc = layWires(tidy(doc))
   set({ around: [], doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })

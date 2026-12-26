@@ -84,8 +84,8 @@ function Dial({ n, value }: { n: Node; value: number }) {
       <path d={`M${p(38, 0)}A38 38 0 ${half ? 0 : 1} 1 ${p(38, 1)}`} className="track" />
       <path d={`M${p(38, 0)}A38 38 0 ${f * sweep > 180 ? 1 : 0} 1 ${p(38, f)}`} className="fill" />
       {ticks(min, max, 5).map((v) => { const t = (v - min) / (max - min); return <g key={v}><path d={`M${p(42, t)}L${p(45, t)}`} className="tick" />{words && <text x={50 + (style === 'dial' ? 30.5 : 28) * Math.cos(turn(t))} y={52 + (style === 'dial' ? 30.5 : 28) * Math.sin(turn(t))}>{v}</text>}</g> })}
-      {style === 'knob' ? <><circle cx="50" cy="50" r="29" className="cap" /><path d={`M${p(14, f)}L${p(26, f)}`} className="mark" /></>
-        : style === 'dial' ? <><circle cx="50" cy="50" r="19" className="cap" /><path d={`M${p(8, f)}L${p(23, f)}`} className="mark" /></>
+      {style === 'knob' ? <><circle cx="50" cy="50" r="29" className="cap" /><circle cx="50" cy="50" r="29" className="sheen" fill="url(#sheen)" /><path d={`M${p(14, f)}L${p(26, f)}`} className="mark" /></>
+        : style === 'dial' ? <><circle cx="50" cy="50" r="19" className="cap" /><circle cx="50" cy="50" r="19" className="sheen" fill="url(#sheen)" /><path d={`M${p(8, f)}L${p(23, f)}`} className="mark" /></>
           : <><path d={`M50 50L${p(33, f)}`} className="needle" /><circle cx="50" cy="50" r="4" className="hub" /></>}
     </svg>
   )
@@ -291,6 +291,8 @@ function Face({ n }: { n: Node }) {
 }
 
 function Widget({ n, found }: { n: Node; found: boolean }) {
+  // In the 3D theme, what has no look of its own is 3D as well.
+  const deep = use((s) => s.deep), skin = n.props.skin || (deep && n.kind !== 'decor' ? 'solid' : '')
   /** The text of a decoration is being changed. */
   const [typing, setTyping] = useState(false)
   const chosen = use((s) => s.selected.has(n.id))
@@ -326,7 +328,7 @@ function Widget({ n, found }: { n: Node; found: boolean }) {
     findOther(n.id)
   }
   return (
-    <div data-widget={n.id} className={`widget ${n.kind} ${n.props.skin ? `skin ${n.props.skin}` : ''} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
+    <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
       onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       {n.kind !== 'decor' && <label>{n.label}</label>}
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
@@ -409,3 +411,6 @@ export function PanelView() {
     </div>
   )
 }
+
+/** Light on round things, for the 3D look. */
+export const Shades = () => <svg className="shades" aria-hidden="true"><radialGradient id="sheen" cx=".34" cy=".26" r=".85"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".4" stopColor="#fff" stopOpacity=".15" /><stop offset=".7" stopColor="#000" stopOpacity=".08" /><stop offset="1" stopColor="#000" stopOpacity=".42" /></radialGradient></svg>

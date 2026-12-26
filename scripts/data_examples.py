@@ -219,7 +219,7 @@ KN = [("knob", "Knob", 130, 150), ("dial", "Dial", 130, 150), ("pot", "Pointer k
 p = A("Gallery: mixing desk, every knob and slider in one chart", "gallery-knobs")
 with p.loop("while") as l:
     refs = [p.ask(f"k{k}", t, at, num(s, 0, 5 if s == "stars" else 10, (k * 3) % 10 if s != "stars" else 3, "i32" if s == "stars" else "dbl"), "num_control") for k, ((s, t, *_), at) in enumerate(rows(KN))]
-    p.o("graph", p.many(*refs), id="all", label="All of them, from left to right", props=dict(auto=False, min=0, max=10, look="stairs"), panel=(20, 640, 800, 180)); p.stop(l, (840, 640, 120, 64))
+    p.o("graph", p.many(*refs), id="all", label="All of them, from left to right", props=dict(auto=False, min=0, max=10, look="stairs"), panel=(20, 660, 800, 180)); p.stop(l, (840, 660, 120, 64))
 p.save()
 p = A("Gallery: choices and texts", "gallery-choices"); it = "Slow, Normal, Fast"
 with p.loop("while") as l:
@@ -227,6 +227,6 @@ with p.loop("while") as l:
     p.show(p.many(*c), "nr", "The numbers they give", (20, 180, 190, 160), {}, "array_indicator")
     a = [p.ask(f"t{k}", t, (x, y, w, h), dict(style=s, value=v), "str_control") for k, ((s, t, w, h, v), (x, y, w, h)) in enumerate(rows([("line", "Single line", 200, 58, "12.4 mV"), ("search", "Search", 200, 58, "peak"), ("note", "Note", 170, 140, "Change the filter on Monday"), ("code", "Code", 260, 130, "x = 1\ny = x + 2")], y=360))]
     for k, ((s, t, w, h, src), at) in enumerate(rows([("lcd", "LCD", 200, 84, 0), ("badge", "Badge", 120, 58, 1), ("bubble", "Bubble", 220, 100, 2), ("paper", "Paper", 220, 150, 3), ("banner", "Banner", 280, 66, 0), ("terminal", "Terminal", 280, 120, 3), ("headline", "Headline", 240, 70, 0)], y=530)): p.words(a[src], f"s{k}", t, at, s)
-    p.stop(l, (850, 20, 110, 64))
+    p.stop(l, (900, 20, 110, 64))
 p.save()
 def neat(): subprocess.run(["node", os.path.join(HERE, "neat.mjs"), *made], cwd=os.path.join(HERE, ".."), check=True)

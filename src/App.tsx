@@ -7,7 +7,7 @@ import { copyCommand, startMcp, teach } from './mcp'
 import { inApp, onMenu, product, role, send, title, windows } from './link'
 import { hasFrames, spec } from './model'
 import { MenuView } from './Menu'
-import { PanelView } from './Panel'
+import { PanelView, Shades } from './Panel'
 import { Icon } from './icons'
 import { cleanUp } from './tidy'
 import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
@@ -186,7 +186,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><PanelView />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
