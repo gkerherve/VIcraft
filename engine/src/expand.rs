@@ -93,6 +93,11 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
             if !wires.iter().any(|w| w.to.node == n.id && w.to.port == c.id) {
                 let q = own.iter_mut().find(|q| q.id == id).unwrap();
                 match c.kind.as_str() {
+                    // No wire is no error, as on any other block.
+                    "wire_in" if c.text("type") == "err" => {
+                        own.retain(|q| q.id != id);
+                        ways.retain(|w| w.from.node != id);
+                    }
                     "wire_in" => wrong(format!("The input “{}” is not wired.", c.label)),
                     kind => {
                         q.kind = kind.replace("_control", "_const");

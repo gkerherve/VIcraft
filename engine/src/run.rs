@@ -712,6 +712,16 @@ impl Run {
                         }
                         if d == Dev::I2cRead { vec![Value::Ints(Arc::new(got.iter().map(|&b| b as i32).collect()))] } else { vec![] }
                     }
+                    Dev::Command => {
+                        let byte = |v: i32, what: &str| u8::try_from(v).map_err(|_| format!("The {what} is {v}; it goes from 0 to 255."));
+                        let data = x[2].floats().iter().map(|v| byte(*v as i32, "byte")).collect::<Result<Vec<_>, _>>()?;
+                        let got = b.command(byte(x[1].int(), "command")?, &data)?;
+                        vec![Value::Ints(Arc::new(got.iter().map(|&b| b as i32).collect()))]
+                    }
+                    Dev::Info => {
+                        let (analog, digital, step) = b.info();
+                        vec![Value::Int(analog as i32), Value::Int(digital as i32), Value::Num(step)]
+                    }
                     Dev::StreamStart => vec![Value::Num(b.stream_start(pin()?, x[2].num())?)],
                     Dev::StreamRead => vec![Value::nums(b.stream_read(x[1].int().max(0) as usize, &self.halt)?)],
                     _ => {

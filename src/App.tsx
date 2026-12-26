@@ -9,9 +9,10 @@ import { Icon } from './icons'
 import { cleanUp } from './tidy'
 import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
+import { Help, HelpButton } from './Help'
 import { StatusBar } from './StatusBar'
-import { LeftBar, Palette, RightBar } from './Toolbars'
-import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, togglePalette, undo, use, useLive } from './store'
+import { Palette, findTool } from './Toolbars'
+import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
@@ -31,6 +32,7 @@ function Toolbar() {
       <button onClick={() => act('clean-up')} data-tip="Clean up the diagram|Sets out the blocks and wires neatly. Ctrl+U" aria-label="Clean up the diagram"><Icon name="clean" /></button>
       <GridButton />
       <PaletteButton />
+      <HelpButton />
       <hr />
       <button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
       <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button>
@@ -96,7 +98,7 @@ const acts: Record<string, () => void> = {
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
   subvi: createSub, back: () => closeSub(),
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
-  grid: toggleGrid, palette: togglePalette, step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
+  grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   switch: () => windows('switch'), tile: () => windows('tile'),
 }
@@ -108,17 +110,17 @@ function act(name: string) {
   last = { name, at: performance.now() }
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
   if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
-  if (role === 'panel' && !['switch', 'tile', 'grid', 'palette'].includes(name)) return void send({ t: 'do', name })
+  if (role === 'panel' && !['switch', 'tile', 'grid', 'palette', 'help'].includes(name)) return void send({ t: 'do', name })
   acts[name]?.()
 }
-const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', g: 'grid', k: 'palette', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
+const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', g: 'grid', k: 'palette', h: 'help', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
 
 function keys(e: KeyboardEvent) {
   const k = e.key.toLowerCase()
   if (e.ctrlKey || e.metaKey) {
     if (k === ' ' && role === 'diagram') {
       e.preventDefault()
-      return void dispatchEvent(new Event('klab-find'))
+      return void findTool()
     }
     const name = e.shiftKey ? ({ z: 'redo', s: 'save-as' } as Record<string, string>)[k] : shortcuts[k]
     if (!name || (typing() && ['z', 'y', 'a'].includes(k))) return
@@ -146,7 +148,7 @@ function keys(e: KeyboardEvent) {
 }
 
 export function App() {
-  const palette = use((s) => s.palette)
+  const palette = use((s) => s.palette), help = use((s) => s.help || (role === 'diagram' && s.tool === 'ask'))
   const name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
   useEffect(() => {
     title(`${changed ? '• ' : ''}${product} – ${name} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
@@ -157,16 +159,16 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><PaletteButton /><GridButton /></header><PanelView />{palette && <Palette />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><PanelView />{palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
       <main>
-        {!palette && <LeftBar />}
         <DiagramView />
-        {palette ? <Palette /> : <RightBar />}
+        {palette && <Palette />}
       </main>
       <StatusBar />
+      {help && <Help />}
       <Probes />
       <Problems />
       <MenuView />

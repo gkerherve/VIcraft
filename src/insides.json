@@ -1,0 +1,3802 @@
+{
+ "arduino_analog_read": {
+  "name": "Analog Read",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 0,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 360,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 2,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 420,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "info",
+    "kind": "arduino_info",
+    "x": 170,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 310,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 1
+    },
+    "inputs": {}
+   },
+   {
+    "id": "volts",
+    "kind": "mul",
+    "x": 740,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "lo",
+    "kind": "array_index",
+    "x": 520,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 0
+    }
+   },
+   {
+    "id": "hi",
+    "kind": "array_index",
+    "x": 520,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 1
+    }
+   },
+   {
+    "id": "k256",
+    "kind": "num_const",
+    "x": 520,
+    "y": 230,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 256,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "up",
+    "kind": "mul",
+    "x": 600,
+    "y": 180,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "sum",
+    "kind": "add",
+    "x": 670,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 850,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "out",
+    "kind": "num_indicator",
+    "x": 850,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "volts",
+    "props": {
+     "style": "numeric",
+     "rep": "dbl",
+     "value": 0,
+     "min": 0,
+     "max": 10
+    },
+    "inputs": {},
+    "panel": {
+     "x": 200,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 850,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "info",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "info",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "info",
+     "port": "board"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "info",
+     "port": "error out"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "lo",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "hi",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "hi",
+     "port": "element"
+    },
+    "to": {
+     "node": "up",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "k256",
+     "port": "value"
+    },
+    "to": {
+     "node": "up",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "lo",
+     "port": "element"
+    },
+    "to": {
+     "node": "sum",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "up",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "sum",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w14",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "sum",
+     "port": "x+y"
+    },
+    "to": {
+     "node": "volts",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w15",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "info",
+     "port": "volts per step"
+    },
+    "to": {
+     "node": "volts",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w16",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w17",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "volts",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w18",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_digital_read": {
+  "name": "Digital Read",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 2,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "flag",
+    "kind": "bool_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "pull-up",
+    "props": {
+     "style": "switch",
+     "action": "switch",
+     "value": false
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 360,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 3,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 420,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "bit",
+    "kind": "bool_to_num",
+    "x": 180,
+    "y": 165,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 310,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 2
+    },
+    "inputs": {}
+   },
+   {
+    "id": "lo",
+    "kind": "array_index",
+    "x": 520,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 0
+    }
+   },
+   {
+    "id": "on",
+    "kind": "gt0",
+    "x": 600,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 700,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "out",
+    "kind": "bool_indicator",
+    "x": 700,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "level",
+    "props": {
+     "style": "led"
+    },
+    "inputs": {},
+    "panel": {
+     "x": 200,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 700,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "flag",
+     "port": "value"
+    },
+    "to": {
+     "node": "bit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "bit",
+     "port": "0, 1"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "lo",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "lo",
+     "port": "element"
+    },
+    "to": {
+     "node": "on",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "on",
+     "port": "result"
+    },
+    "to": {
+     "node": "out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_digital_write": {
+  "name": "Digital Write",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 13,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "flag",
+    "kind": "bool_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "level",
+    "props": {
+     "style": "switch",
+     "action": "switch",
+     "value": false
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 360,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 4,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 420,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "bit",
+    "kind": "bool_to_num",
+    "x": 180,
+    "y": 165,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 310,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 2
+    },
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 560,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 560,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "flag",
+     "port": "value"
+    },
+    "to": {
+     "node": "bit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "bit",
+     "port": "0, 1"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_pwm": {
+  "name": "PWM Write",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 9,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "x",
+    "kind": "num_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "duty %",
+    "props": {
+     "style": "numeric",
+     "rep": "dbl",
+     "value": 0,
+     "min": 0,
+     "max": 100
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 580,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 5,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 640,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "top",
+    "kind": "num_const",
+    "x": 130,
+    "y": 215,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 100,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "fit",
+    "kind": "in_range",
+    "x": 200,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "zero",
+    "kind": "num_const",
+    "x": 130,
+    "y": 245,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 0,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "k",
+    "kind": "num_const",
+    "x": 270,
+    "y": 225,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 2.55,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "mul",
+    "kind": "mul",
+    "x": 320,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "rnd",
+    "kind": "round",
+    "x": 380,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "whole",
+    "kind": "to_i32",
+    "x": 440,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 530,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 2
+    },
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 780,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 780,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "top",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "upper"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "x",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "zero",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "lower"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "fit",
+     "port": "coerced"
+    },
+    "to": {
+     "node": "mul",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "k",
+     "port": "value"
+    },
+    "to": {
+     "node": "mul",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "mul",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "rnd",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "rnd",
+     "port": "nearest"
+    },
+    "to": {
+     "node": "whole",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "whole",
+     "port": "i32"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w14",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w15",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_servo": {
+  "name": "Servo Write",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 9,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "x",
+    "kind": "num_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "angle °",
+    "props": {
+     "style": "numeric",
+     "rep": "dbl",
+     "value": 0,
+     "min": 0,
+     "max": 180
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 480,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 6,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 540,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "top",
+    "kind": "num_const",
+    "x": 130,
+    "y": 215,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 180,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "fit",
+    "kind": "in_range",
+    "x": 200,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "zero",
+    "kind": "num_const",
+    "x": 130,
+    "y": 245,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 0,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "rnd",
+    "kind": "round",
+    "x": 280,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "whole",
+    "kind": "to_i32",
+    "x": 340,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 430,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 2
+    },
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 680,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 680,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "top",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "upper"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "x",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "zero",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "lower"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "fit",
+     "port": "coerced"
+    },
+    "to": {
+     "node": "rnd",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "rnd",
+     "port": "nearest"
+    },
+    "to": {
+     "node": "whole",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "whole",
+     "port": "i32"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_tone": {
+  "name": "Tone",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 8,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "x",
+    "kind": "num_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "Hz (0: off)",
+    "props": {
+     "style": "numeric",
+     "rep": "dbl",
+     "value": 0,
+     "min": 0,
+     "max": 2000
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 600,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 7,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 660,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "top",
+    "kind": "num_const",
+    "x": 130,
+    "y": 215,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 65535,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "fit",
+    "kind": "in_range",
+    "x": 200,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "zero",
+    "kind": "num_const",
+    "x": 130,
+    "y": 245,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 0,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "rnd",
+    "kind": "round",
+    "x": 280,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "whole",
+    "kind": "to_i32",
+    "x": 340,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "k256",
+    "kind": "num_const",
+    "x": 340,
+    "y": 225,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 256,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "two",
+    "kind": "quotient",
+    "x": 420,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 550,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 3
+    },
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 800,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 800,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "top",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "upper"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "x",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "zero",
+     "port": "value"
+    },
+    "to": {
+     "node": "fit",
+     "port": "lower"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "fit",
+     "port": "coerced"
+    },
+    "to": {
+     "node": "rnd",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "rnd",
+     "port": "nearest"
+    },
+    "to": {
+     "node": "whole",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "whole",
+     "port": "i32"
+    },
+    "to": {
+     "node": "two",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "k256",
+     "port": "value"
+    },
+    "to": {
+     "node": "two",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "two",
+     "port": "remainder"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "two",
+     "port": "quotient"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 2"
+    }
+   },
+   {
+    "id": "w14",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w15",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w16",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_pulse": {
+  "name": "Pulse Width",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 7,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "flag",
+    "kind": "bool_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "high pulse",
+    "props": {
+     "style": "switch",
+     "action": "switch",
+     "value": true
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 360,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 11,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 420,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "none",
+    "kind": "num_const",
+    "x": 180,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 255,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "bit",
+    "kind": "bool_to_num",
+    "x": 180,
+    "y": 165,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 310,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 3
+    },
+    "inputs": {}
+   },
+   {
+    "id": "us",
+    "kind": "to_dbl",
+    "x": 740,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "lo",
+    "kind": "array_index",
+    "x": 520,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 0
+    }
+   },
+   {
+    "id": "hi",
+    "kind": "array_index",
+    "x": 520,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 1
+    }
+   },
+   {
+    "id": "k256",
+    "kind": "num_const",
+    "x": 520,
+    "y": 230,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 256,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "up",
+    "kind": "mul",
+    "x": 600,
+    "y": 180,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "sum",
+    "kind": "add",
+    "x": 670,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 850,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "out",
+    "kind": "num_indicator",
+    "x": 850,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "µs (0: none)",
+    "props": {
+     "style": "numeric",
+     "rep": "dbl",
+     "value": 0,
+     "min": 0,
+     "max": 10
+    },
+    "inputs": {},
+    "panel": {
+     "x": 200,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 850,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "flag",
+     "port": "value"
+    },
+    "to": {
+     "node": "bit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "none",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "bit",
+     "port": "0, 1"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 2"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "lo",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "hi",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "hi",
+     "port": "element"
+    },
+    "to": {
+     "node": "up",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "k256",
+     "port": "value"
+    },
+    "to": {
+     "node": "up",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "lo",
+     "port": "element"
+    },
+    "to": {
+     "node": "sum",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w14",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "up",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "sum",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w15",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "sum",
+     "port": "x+y"
+    },
+    "to": {
+     "node": "us",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w16",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w17",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "us",
+     "port": "dbl"
+    },
+    "to": {
+     "node": "out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w18",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_distance": {
+  "name": "Ultrasonic Distance",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "trigger pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 7,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "echo",
+    "kind": "num_control",
+    "x": 40,
+    "y": 160,
+    "parent": null,
+    "frame": 0,
+    "label": "echo pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 8,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 110,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 360,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 11,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 420,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "one",
+    "kind": "num_const",
+    "x": 180,
+    "y": 215,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 1,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 310,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 3
+    },
+    "inputs": {}
+   },
+   {
+    "id": "k",
+    "kind": "num_const",
+    "x": 740,
+    "y": 195,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 0.01715,
+     "rep": "dbl"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cm",
+    "kind": "mul",
+    "x": 810,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "lo",
+    "kind": "array_index",
+    "x": 520,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 0
+    }
+   },
+   {
+    "id": "hi",
+    "kind": "array_index",
+    "x": 520,
+    "y": 170,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {
+     "index": 1
+    }
+   },
+   {
+    "id": "k256",
+    "kind": "num_const",
+    "x": 520,
+    "y": 230,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 256,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "up",
+    "kind": "mul",
+    "x": 600,
+    "y": 180,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "sum",
+    "kind": "add",
+    "x": 670,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "any",
+    "kind": "gt0",
+    "x": 740,
+    "y": 235,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "bit",
+    "kind": "bool_to_num",
+    "x": 810,
+    "y": 235,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "div",
+    "kind": "div",
+    "x": 890,
+    "y": 140,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 990,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "out",
+    "kind": "num_indicator",
+    "x": 990,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "cm (NaN: none)",
+    "props": {
+     "style": "numeric",
+     "rep": "dbl",
+     "value": 0,
+     "min": 0,
+     "max": 10
+    },
+    "inputs": {},
+    "panel": {
+     "x": 200,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 990,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "echo",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 1"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "one",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 2"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "lo",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "hi",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "hi",
+     "port": "element"
+    },
+    "to": {
+     "node": "up",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "k256",
+     "port": "value"
+    },
+    "to": {
+     "node": "up",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "lo",
+     "port": "element"
+    },
+    "to": {
+     "node": "sum",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "up",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "sum",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w14",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "sum",
+     "port": "x+y"
+    },
+    "to": {
+     "node": "cm",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w15",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "k",
+     "port": "value"
+    },
+    "to": {
+     "node": "cm",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w16",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "sum",
+     "port": "x+y"
+    },
+    "to": {
+     "node": "any",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w17",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "any",
+     "port": "result"
+    },
+    "to": {
+     "node": "bit",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w18",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cm",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "div",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w19",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "bit",
+     "port": "0, 1"
+    },
+    "to": {
+     "node": "div",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w20",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w21",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "div",
+     "port": "x÷y"
+    },
+    "to": {
+     "node": "out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w22",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ },
+ "arduino_count": {
+  "name": "Count Pulses",
+  "nodes": [
+   {
+    "id": "board",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {
+     "type": "board"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "pin",
+    "kind": "num_control",
+    "x": 40,
+    "y": 100,
+    "parent": null,
+    "frame": 0,
+    "label": "pin",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 2,
+     "min": 0,
+     "max": 20
+    },
+    "inputs": {},
+    "panel": {
+     "x": 20,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err",
+    "kind": "wire_in",
+    "x": 40,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error in",
+    "props": {
+     "type": "err"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "no",
+    "kind": "num_const",
+    "x": 360,
+    "y": 75,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 12,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "cmd",
+    "kind": "arduino_command",
+    "x": 420,
+    "y": 40,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "data",
+    "kind": "array_build",
+    "x": 310,
+    "y": 120,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "n": 1
+    },
+    "inputs": {}
+   },
+   {
+    "id": "rev",
+    "kind": "array_reverse",
+    "x": 510,
+    "y": 110,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "zero",
+    "kind": "num_const",
+    "x": 510,
+    "y": 175,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 0,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "f",
+    "kind": "for",
+    "x": 580,
+    "y": 90,
+    "parent": null,
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {},
+    "w": 220,
+    "h": 130,
+    "tunnels": [
+     {
+      "id": "b",
+      "kind": "in",
+      "y": 40,
+      "index": true
+     },
+     {
+      "id": "s",
+      "kind": "shift",
+      "y": 95,
+      "index": false
+     }
+    ]
+   },
+   {
+    "id": "k256",
+    "kind": "num_const",
+    "x": 620,
+    "y": 195,
+    "parent": "f",
+    "frame": 0,
+    "label": "",
+    "props": {
+     "value": 256,
+     "rep": "i32"
+    },
+    "inputs": {}
+   },
+   {
+    "id": "up",
+    "kind": "mul",
+    "x": 680,
+    "y": 170,
+    "parent": "f",
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "sum",
+    "kind": "add",
+    "x": 740,
+    "y": 140,
+    "parent": "f",
+    "frame": 0,
+    "label": "",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "board_out",
+    "kind": "wire_out",
+    "x": 870,
+    "y": 30,
+    "parent": null,
+    "frame": 0,
+    "label": "board",
+    "props": {},
+    "inputs": {}
+   },
+   {
+    "id": "out",
+    "kind": "num_indicator",
+    "x": 870,
+    "y": 130,
+    "parent": null,
+    "frame": 0,
+    "label": "count",
+    "props": {
+     "style": "numeric",
+     "rep": "i32",
+     "value": 0,
+     "min": 0,
+     "max": 10
+    },
+    "inputs": {},
+    "panel": {
+     "x": 200,
+     "y": 20,
+     "w": 150,
+     "h": 70
+    }
+   },
+   {
+    "id": "err_out",
+    "kind": "wire_out",
+    "x": 870,
+    "y": 220,
+    "parent": null,
+    "frame": 0,
+    "label": "error out",
+    "props": {},
+    "inputs": {}
+   }
+  ],
+  "wires": [
+   {
+    "id": "w1",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "no",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "command"
+    }
+   },
+   {
+    "id": "w2",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "board",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "board"
+    }
+   },
+   {
+    "id": "w3",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "err",
+     "port": "value"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "error in"
+    }
+   },
+   {
+    "id": "w4",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "pin",
+     "port": "value"
+    },
+    "to": {
+     "node": "data",
+     "port": "element 0"
+    }
+   },
+   {
+    "id": "w5",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "data",
+     "port": "array"
+    },
+    "to": {
+     "node": "cmd",
+     "port": "data"
+    }
+   },
+   {
+    "id": "w6",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "answer"
+    },
+    "to": {
+     "node": "rev",
+     "port": "array"
+    }
+   },
+   {
+    "id": "w7",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "rev",
+     "port": "reversed"
+    },
+    "to": {
+     "node": "f",
+     "port": "b:a"
+    }
+   },
+   {
+    "id": "w8",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "zero",
+     "port": "value"
+    },
+    "to": {
+     "node": "f",
+     "port": "s:init"
+    }
+   },
+   {
+    "id": "w9",
+    "parent": "f",
+    "frame": 0,
+    "from": {
+     "node": "f",
+     "port": "s:get"
+    },
+    "to": {
+     "node": "up",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w10",
+    "parent": "f",
+    "frame": 0,
+    "from": {
+     "node": "k256",
+     "port": "value"
+    },
+    "to": {
+     "node": "up",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w11",
+    "parent": "f",
+    "frame": 0,
+    "from": {
+     "node": "f",
+     "port": "b:b"
+    },
+    "to": {
+     "node": "sum",
+     "port": "x"
+    }
+   },
+   {
+    "id": "w12",
+    "parent": "f",
+    "frame": 0,
+    "from": {
+     "node": "up",
+     "port": "x×y"
+    },
+    "to": {
+     "node": "sum",
+     "port": "y"
+    }
+   },
+   {
+    "id": "w13",
+    "parent": "f",
+    "frame": 0,
+    "from": {
+     "node": "sum",
+     "port": "x+y"
+    },
+    "to": {
+     "node": "f",
+     "port": "s:put"
+    }
+   },
+   {
+    "id": "w14",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "board"
+    },
+    "to": {
+     "node": "board_out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w15",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "f",
+     "port": "s:out"
+    },
+    "to": {
+     "node": "out",
+     "port": "value"
+    }
+   },
+   {
+    "id": "w16",
+    "parent": null,
+    "frame": 0,
+    "from": {
+     "node": "cmd",
+     "port": "error out"
+    },
+    "to": {
+     "node": "err_out",
+     "port": "value"
+    }
+   }
+  ]
+ }
+}

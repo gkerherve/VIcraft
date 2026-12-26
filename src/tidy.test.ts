@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import * as E from './edit'
 import { type Doc, home, isStructure, route, same, size } from './model'
+import { insides } from './subvi'
 import { cleanUp, layWires } from './tidy'
 
 /** Wires that run through a node, and nodes that lie on each other. */
@@ -41,4 +42,10 @@ test('a wire laid by hand stays where it is', () => {
   const w = d.wires.find((q) => !q.parent || !isStructure(d.nodes.find((n) => n.id === q.from.node)!))!
   const m = E.movePart(d, w.id, 1, 9)
   expect(layWires(m).wires.find((q) => q.id === w.id)!.bend).toEqual(m.wires.find((q) => q.id === w.id)!.bend)
+})
+
+test.each(Object.keys(insides))('the inside of %s is neat', (k) => {
+  const d = E.tidy({ ...insides[k] })
+  expect(d.wires).toHaveLength(insides[k].wires.length)
+  expect(mess(layWires(d))).toEqual([])
 })

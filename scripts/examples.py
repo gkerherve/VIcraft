@@ -278,3 +278,68 @@ p.n("g", "xy_graph", 640, 170, label="Fit", props=dict(auto=True, xlabel="Positi
 for k, (o, t) in enumerate((("positions", "Position"), ("widths", "Width (FWHM)"), ("areas", "Area"))): p.n(f"o{k}", "array_indicator", 640, 40 + 50 * k if k < 2 else 230, label=t, panel=(680 + 130 * k, 90, 125, 220)); p.w(None, f"fit.{o}>o{k}.value")
 p.n("r", "num_indicator", 640, 290, label="R²", props=dict(num(), format="fixed", digits=5), panel=(680, 330, 130, 64))
 p.w(None, "file.value>rd.path", "rd.rows>cx.table", "rd.rows>cy.table", "cx.values>fit.X", "cy.values>fit.Y", "n.value>fit.peaks", "fit.curves>g.value", "fit.R²>r.value"); p.save()
+
+# --- What is inside the Arduino blocks, to be opened and changed: src/insides.json.
+# The engine runs the blocks themselves; engine/tests check that both do the same.
+insides = {}
+class Inside(P):
+    """A block built from Send Command. Labels are the block's own terminals, in their order."""
+    def __init__(s, kind, name, command, inputs, x=420):
+        P.__init__(s, name, ""); s.kind, s.x = kind, x
+        s.n("board", "wire_in", 40, 30, label="board", props=dict(type="board"))
+        for k, (id, label, kind, props) in enumerate(inputs): s.n(id, kind, 40, 100 + 60 * k, label=label, props=props, panel=(20, 20 + 90 * k, 150, 70))
+        low = s.low = 100 + 60 * max(2, len(inputs))
+        s.n("err", "wire_in", 40, low, label="error in", props=dict(type="err"))
+        s.n("no", "num_const", x - 60, 75, props=i32(command))
+        s.n("cmd", "arduino_command", x, 40)
+        s.w(None, "no.value>cmd.command")
+        if s.kind != "arduino_analog_read": s.w(None, "board.value>cmd.board", "err.value>cmd.error in")
+    def bytes(s, *from_, x=None):
+        s.n("data", "array_build", x or s.x - 110, 120, props=dict(n=len(from_)))
+        s.w(None, *[f"{f}>data.element {k}" for k, f in enumerate(from_)], "data.array>cmd.data")
+    def word(s):
+        """The first two bytes of the answer as one number, low byte first."""
+        x = s.x + 100
+        s.n("lo", "array_index", x, 100, inputs=dict(index=0)); s.n("hi", "array_index", x, 170, inputs=dict(index=1))
+        s.n("k256", "num_const", x, 230, props=i32(256)); s.n("up", "mul", x + 80, 180); s.n("sum", "add", x + 150, 130)
+        s.w(None, "cmd.answer>lo.array", "cmd.answer>hi.array", "hi.element>up.x", "k256.value>up.y", "lo.element>sum.x", "up.x×y>sum.y")
+        return "sum.x+y"
+    def end(s, x, value=None, label="", kind="num_indicator", props=None):
+        s.n("board_out", "wire_out", x, 30, label="board"); s.w(None, "cmd.board>board_out.value")
+        if value: s.n("out", kind, x, 130, label=label, props=props or num(), panel=(200, 20, 150, 70)); s.w(None, f"{value}>out.value")
+        s.n("err_out", "wire_out", x, s.low, label="error out"); s.w(None, "cmd.error out>err_out.value")
+        insides[s.kind] = s.part()
+pin = lambda v, label="pin", id="pin": (id, label, "num_control", num(hi=20, value=v, rep="i32"))
+flag = lambda label, v=False: ("flag", label, "bool_control", dict(style="switch", action="switch", value=v))
+
+q = Inside("arduino_analog_read", "Analog Read", 2, [pin(0)])
+q.n("info", "arduino_info", 170, 40); q.w(None, "board.value>info.board", "err.value>info.error in", "info.board>cmd.board", "info.error out>cmd.error in")
+q.bytes("pin.value"); q.n("volts", "mul", 740, 130); q.w(None, f"{q.word()}>volts.x", "info.volts per step>volts.y"); q.end(850, "volts.x×y", "volts")
+q = Inside("arduino_digital_read", "Digital Read", 3, [pin(2), flag("pull-up")])
+q.n("bit", "bool_to_num", 180, 165); q.w(None, "flag.value>bit.x"); q.bytes("pin.value", "bit.0, 1")
+q.n("lo", "array_index", 520, 130, inputs=dict(index=0)); q.n("on", "gt0", 600, 130); q.w(None, "cmd.answer>lo.array", "lo.element>on.x"); q.end(700, "on.result", "level", "bool_indicator", dict(style="led"))
+q = Inside("arduino_digital_write", "Digital Write", 4, [pin(13), flag("level")])
+q.n("bit", "bool_to_num", 180, 165); q.w(None, "flag.value>bit.x"); q.bytes("pin.value", "bit.0, 1"); q.end(560)
+def limited(q, most):
+    """The number, kept from 0 to `most` and whole."""
+    q.n("top", "num_const", 130, 215, props=dbl(most)); q.n("fit", "in_range", 200, 170); q.w(None, "top.value>fit.upper", "x.value>fit.x", "zero.value>fit.lower"); q.n("zero", "num_const", 130, 245, props=dbl(0))
+q = Inside("arduino_pwm", "PWM Write", 5, [pin(9), ("x", "duty %", "num_control", num(hi=100))], 640)
+limited(q, 100); q.n("k", "num_const", 270, 225, props=dbl(2.55)); q.n("mul", "mul", 320, 170); q.n("rnd", "round", 380, 170); q.n("whole", "to_i32", 440, 170)
+q.w(None, "fit.coerced>mul.x", "k.value>mul.y", "mul.x×y>rnd.x", "rnd.nearest>whole.x"); q.bytes("pin.value", "whole.i32"); q.end(780)
+q = Inside("arduino_servo", "Servo Write", 6, [pin(9), ("x", "angle °", "num_control", num(hi=180))], 540)
+limited(q, 180); q.n("rnd", "round", 280, 170); q.n("whole", "to_i32", 340, 170); q.w(None, "fit.coerced>rnd.x", "rnd.nearest>whole.x"); q.bytes("pin.value", "whole.i32"); q.end(680)
+q = Inside("arduino_tone", "Tone", 7, [pin(8), ("x", "Hz (0: off)", "num_control", num(hi=2000))], 660)
+limited(q, 65535); q.n("rnd", "round", 280, 170); q.n("whole", "to_i32", 340, 170); q.n("k256", "num_const", 340, 225, props=i32(256)); q.n("two", "quotient", 420, 170)
+q.w(None, "fit.coerced>rnd.x", "rnd.nearest>whole.x", "whole.i32>two.x", "k256.value>two.y"); q.bytes("pin.value", "two.remainder", "two.quotient"); q.end(800)
+q = Inside("arduino_pulse", "Pulse Width", 11, [pin(7), flag("high pulse", True)])
+q.n("none", "num_const", 180, 100, props=i32(255)); q.n("bit", "bool_to_num", 180, 165); q.w(None, "flag.value>bit.x"); q.bytes("none.value", "pin.value", "bit.0, 1"); q.n("us", "to_dbl", 740, 130); q.w(None, f"{q.word()}>us.x"); q.end(850, "us.dbl", "µs (0: none)")
+q = Inside("arduino_distance", "Ultrasonic Distance", 11, [pin(7, "trigger pin"), pin(8, "echo pin", "echo")])
+q.n("one", "num_const", 180, 215, props=i32(1)); q.bytes("pin.value", "echo.value", "one.value")
+q.n("k", "num_const", 740, 195, props=dbl(0.01715)); q.n("cm", "mul", 810, 130); q.w(None, f"{q.word()}>cm.x", "k.value>cm.y")
+# No echo: 0 divided by 0, which is NaN.
+q.n("any", "gt0", 740, 235); q.n("bit", "bool_to_num", 810, 235); q.n("div", "div", 890, 140); q.w(None, "sum.x+y>any.x", "any.result>bit.x", "cm.x×y>div.x", "bit.0, 1>div.y"); q.end(990, "div.x÷y", "cm (NaN: none)")
+q = Inside("arduino_count", "Count Pulses", 12, [pin(2)])
+q.bytes("pin.value"); q.n("rev", "array_reverse", 510, 110); q.n("zero", "num_const", 510, 175, props=i32(0))
+q.n("f", "for", 580, 90, w=220, h=130, tunnels=[("b", "in", 40, 1), ("s", "shift", 95)]); q.n("k256", "num_const", 620, 195, "f", props=i32(256)); q.n("up", "mul", 680, 170, "f"); q.n("sum", "add", 740, 140, "f")
+q.w(None, "cmd.answer>rev.array", "rev.reversed>f.b:a", "zero.value>f.s:init"); q.w("f", "f.s:get>up.x", "k256.value>up.y", "f.b:b>sum.x", "up.x×y>sum.y", "sum.x+y>f.s:put"); q.end(870, "f.s:out", "count", props=num(rep="i32"))
+json.dump(insides, open(os.path.join(HERE, "..", "src", "insides.json"), "w"), indent=1, ensure_ascii=False)

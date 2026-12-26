@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { role } from './link'
-import { toggleGrid, togglePalette, use } from './store'
+import { get, toggleGrid, togglePalette, use } from './store'
 
 export function RunBar({ act, step }: { act: (name: string) => void; step?: boolean }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
@@ -24,10 +24,10 @@ export function GridButton() {
   return <button className={grid ? 'on' : ''} aria-pressed={grid} onClick={toggleGrid} data-tip={`Snap to grid: ${grid ? 'on' : 'off'}|Things you move or resize line up on the grid. Hold Alt to place one freely. Ctrl+G`} aria-label="Snap to grid"><Icon name="grid" /></button>
 }
 
-/** One movable window with everything in it, instead of the side bars. */
+/** One movable window with everything in it. */
 export function PaletteButton() {
   const on = use((s) => s.palette)
-  return <button className={on ? 'on' : ''} aria-pressed={on} onClick={togglePalette} data-tip={role === 'diagram' ? 'Floating palette|Everything in one small window you can move. The bars at the sides hide while it is open. Ctrl+K' : 'Floating palette|All controls and indicators in one small window you can move. Ctrl+K'} aria-label="Floating palette"><Icon name="palette" /></button>
+  return <button className={on ? 'on' : ''} aria-pressed={on} onClick={togglePalette} data-tip={role === 'diagram' ? 'Floating palette|Everything in one small window you can move. Ctrl+K' : 'Floating palette|All controls and indicators in one small window you can move. Ctrl+K'} aria-label="Floating palette"><Icon name="palette" /></button>
 }
 
 /** Shows the `data-tip` ("name|help") of what the pointer is on. */
@@ -43,7 +43,7 @@ export function Tip() {
       on = el
       clearTimeout(timer)
       setTip(null)
-      if (el) timer = window.setTimeout(() => el.isConnected && setTip({ text: el.getAttribute('data-tip')!, r: el.getBoundingClientRect() }), 200)
+      if (el) timer = window.setTimeout(() => el.isConnected && setTip({ text: el.getAttribute('data-tip')!.split('|').slice(0, get().help && el.matches('[data-kind]') ? 1 : 9).join('|'), r: el.getBoundingClientRect() }), 200)
     }
     const off = () => { on = null; clearTimeout(timer); setTip(null) }
     document.addEventListener('pointerover', over)

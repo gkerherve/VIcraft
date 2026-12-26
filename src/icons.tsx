@@ -25,6 +25,11 @@ const paths: Record<string, React.ReactNode> = {
   break: <circle cx="8" cy="8" r="5" fill="#d43030" stroke="none" />,
   palette: <><path d="M5 4V2.500h9V11h-2" /><rect x="2" y="5" width="9" height="9" rx="1.200" /><path d="M2 7.800h9M5 10h.1M8 10h.1M5 12h.1M8 12h.1" /></>,
   grid: <path d="M2.500 2.500h11v11h-11zM6.200 2.500v11M9.800 2.500v11M2.500 6.200h11M2.500 9.800h11" />,
+  delete: <path d="M3 4.500h10M6 4.500V3h4v1.500M4.500 4.500l.6 8.500h5.800l.6-8.500M6.800 7v4M9.200 7v4" />,
+  copy: <path d="M6 6h7.500v7.500H6zM10 6V2.500H2.500V10H6" />,
+  all: <path strokeDasharray="2 1.800" d="M2.500 2.500h11v11h-11z" />,
+  hidden: <><path d="M1.800 8S4 4 8 4s6.200 4 6.200 4S12 12 8 12 1.800 8 1.800 8zM3 13.500l10-11" /></>,
+  help: <><path d="M2.500 2.500h11v11h-11zM2.500 5h11" /><path d="M6.700 7.700a1.400 1.400 0 1 1 2 1.300c-.5.200-.7.400-.7.900M8 11.500v.1" /></>,
   find: <path d="M7 11.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM10.300 10.300 14 14" />,
 }
 export const Icon = ({ name }: { name: string }) => (

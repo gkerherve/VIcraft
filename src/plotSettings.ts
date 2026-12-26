@@ -41,7 +41,7 @@ export function plotSettings(n: Node): MenuItem[] {
       const c = () => curve(p(), k)
       const put = (v: Curve, name = '') => give({ curves: Array.from({ length: Math.max(k + 1, p().curves?.length ?? 0) }, (_, j) => ({ ...p().curves?.[j], ...(j === k ? v : {}) })) }, name && `${name}${k}`)
       const of = (text: string, list: [string, string][], key: 'look' | 'dash' | 'marker'): MenuItem => ({ text, note: list.find((o) => o[0] === c()[key])?.[1], sub: () => list.map(([v, t]) => ({ text: t, stay: true, ticked: c()[key] === v, do: () => put({ [key]: v }) })) })
-      return group(c().name || `${stat ? 'Group' : 'Curve'} ${k}`, () => [
+      return { dot: c().colour, ...group(c().name || `${stat ? 'Group' : 'Curve'} ${k}`, () => [
         { text: 'Name', field: { value: c().name, give: (v) => put({ name: v }, 'name') } },
         ...(stat ? [] : [of('Look', looks, 'look')]),
         { text: 'Colour', dot: c().colour, sub: () => [{ text: '', colours: { list: swatches(p()), value: c().colour, give: (v) => put({ colour: v }, 'colour') } }] },
@@ -50,7 +50,7 @@ export function plotSettings(n: Node): MenuItem[] {
           of('Line style', dashes, 'dash'), of('Point', markers, 'marker'),
           { text: 'Point size', field: { value: c().size, number: true, give: (v: number) => put({ size: Math.max(1, Math.min(40, v)) }, 'size') } } as MenuItem,
           { text: 'On an axis at the right', stay: true, ticked: c().right, do: () => put({ right: !c().right }) } as MenuItem,
-          { text: 'Hidden', stay: true, ticked: c().hide, do: () => put({ hide: !c().hide }) } as MenuItem])])
+          { text: 'Hidden', stay: true, ticked: c().hide, do: () => put({ hide: !c().hide }) } as MenuItem])]) }
     })
   }))
   if (stat && !['histogram', 'box', 'violin'].includes(view)) out.push(words('cats', 'Names, comma between'))

@@ -48,7 +48,7 @@ pub enum Op {
 pub enum Dev {
     SerialOpen(u32), SerialWrite, SerialRead, SerialReadLine, SerialWaiting, SerialFlush, Close,
     BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
-    Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite,
+    Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite, Command, Info,
     FileWrite, FileRead, FileRow, FileTable,
 }
 
@@ -601,6 +601,8 @@ impl Builder<'_> {
             "arduino_i2c_scan" => Op::Dev(Dev::I2cScan),
             "arduino_i2c_read" => Op::Dev(Dev::I2cRead),
             "arduino_i2c_write" => Op::Dev(Dev::I2cWrite),
+            "arduino_command" => Op::Dev(Dev::Command),
+            "arduino_info" => Op::Dev(Dev::Info),
             "file_write" => Op::Dev(Dev::FileWrite),
             "file_read" => Op::Dev(Dev::FileRead),
             "file_row" => Op::Dev(Dev::FileRow),

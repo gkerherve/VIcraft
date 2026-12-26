@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import * as E from './edit'
-import { type Doc, inputs, outputs, terms } from './model'
+import { type Doc, inputs, outputs, spec, terms } from './model'
 import * as S from './subvi'
 
 const t = (d: Doc, id: string, port: string) => terms(d.nodes.find((n) => n.id === id)!).find((q) => q.port === port)!
@@ -54,4 +54,24 @@ test('a changed sub-VI changes its blocks, and lost terminals lose their wires',
   expect([...S.used(f, f.subs![k].nodes)]).toHaveLength(1)
   expect(Object.keys(f.subs!)).toHaveLength(2)
   expect(f.subs![key]).toBeUndefined()
+})
+
+test('a ready-made block that is changed inside becomes a sub-VI, wired as before', () => {
+  let d: Doc = { name: 't', nodes: [], wires: [] }
+  const put = (kind: string, x: number, more = {}) => { const [next, n] = E.add(d, kind, x, 0, more); d = next; return n.id }
+  const o = put('arduino_open', 0), b = put('arduino_digital_write', 100, { inputs: { pin: 7 } }), c = put('arduino_close', 200), l = put('bool_const', 0)
+  for (const [p, q, r, s] of [[o, 'board', b, 'board'], [l, 'value', b, 'level'], [o, 'error out', b, 'error in'], [b, 'board', c, 'board'], [b, 'error out', c, 'error in']]) d = E.connect(d, t(d, p, q), t(d, r, s), 'any')
+  const e = S.own(d, b, S.insides.arduino_digital_write), n = e.nodes.find((q) => q.id === b)!
+  expect(n.kind).toBe('subvi')
+  expect(inputs(n).map((p) => p.label)).toEqual(['board', 'pin', 'level', 'error in'])
+  expect(outputs(n).map((p) => p.label)).toEqual(['board', 'error out'])
+  expect(n.inputs).toEqual({ pin: 7 })
+  expect(e.wires).toHaveLength(5)
+})
+test('the insides have the terminals of their blocks, in the same order', () => {
+  for (const [k, p] of Object.entries(S.insides)) {
+    const s = spec(k), q = S.portsOf(p)
+    expect(q.in.map((x) => x.label)).toEqual(s.in.map((x) => x.name))
+    expect(q.out.map((x) => x.label)).toEqual(s.out.map((x) => x.name))
+  }
 })

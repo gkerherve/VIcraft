@@ -3,10 +3,15 @@
 // the same one change together.
 import { add, descendants, newId, tidy } from './edit'
 import { isList } from './lists'
+import inside from './insides.json' with { type: 'json' }
 import { type Doc, type Node, type Part, type Port, type Wire, home, isStructure, inputs, same, size, spec, wireType } from './model'
 
 const isIn = (n: Node) => n.kind.endsWith('_control') || n.kind === 'wire_in'
 const isOut = (n: Node) => n.kind.endsWith('_indicator') || n.kind === 'wire_out'
+
+/** What ready-made blocks do, built from smaller ones; by kind of block.
+ *  Labels are the block's own terminals. Written by scripts/examples.py. */
+export const insides = inside as unknown as Record<string, Part>
 
 /** The terminals a program has as a block: top to bottom as on its diagram. */
 export function portsOf(p: Part): NonNullable<Node['ports']> {
@@ -152,4 +157,15 @@ export function create(doc: Doc, chosen: Set<string>, types: Record<string, stri
     nodes: [...doc.nodes.filter((n) => !all.has(n.id)), node],
     wires: [...doc.wires.filter((w) => !all.has(w.from.node) && !all.has(w.to.node)), ...out],
   }), block]
+}
+
+/** Makes a ready-made block a sub-VI of its own, wired as it was. */
+export function own(d: Doc, id: string, sub: Doc): Doc {
+  const key = `own-${id}`, part: Part = { name: sub.name, nodes: sub.nodes, wires: sub.wires }, p = portsOf(part)
+  const to = (list: Port[], name: string) => list.find((q) => q.label === name)?.name ?? name
+  return refresh({
+    ...d, subs: { ...d.subs, ...sub.subs, [key]: part },
+    nodes: d.nodes.map((n) => (n.id === id ? { ...n, kind: 'subvi', props: { sub: key }, ports: p, inputs: Object.fromEntries(Object.entries(n.inputs).map(([k, v]) => [to(p.in, k), v])) } : n)),
+    wires: d.wires.map((w) => (w.to.node === id ? { ...w, to: { node: id, port: to(p.in, w.to.port) } } : w)).map((w) => (w.from.node === id ? { ...w, from: { node: id, port: to(p.out, w.from.port) } } : w)),
+  })
 }

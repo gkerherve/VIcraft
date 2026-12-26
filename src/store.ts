@@ -32,6 +32,9 @@ export interface MenuItem {
   do?: () => void
   ticked?: boolean
   off?: boolean
+  /** A drawing of its own, and its colour; else `signs.tsx` has one by the name. */
+  sign?: string
+  tint?: string
   /** What is chosen now, in grey. */
   note?: string
   sub?: () => (MenuItem | null)[]
@@ -53,8 +56,10 @@ interface Level { doc: Doc; past: Doc[]; future: Doc[]; /** The sub-VI opened. *
 export type Tool = 'auto' | 'select' | 'wire' | 'hand' | 'ask' | 'probe' | 'break'
 
 interface State {
-  /** The floating palette is open; the bars at the sides are hidden then. */
+  /** The floating palette is open. */
   palette: boolean
+  /** The help window: what the thing under the pointer is. */
+  help: boolean
   /** What the mouse does on the diagram. */
   tool: Tool
   /** From the program itself to the one around the sub-VI shown. */
@@ -87,11 +92,12 @@ interface State {
 }
 
 const gridKey = `klab-grid-${role}`
-const paletteKey = `klab-palette-${role}`
+const helpKey = `klab-help-${role}`
+const paletteKey = `klab-palette-open-${role}`
 const kept = localStorage.getItem(gridKey)
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  tool: 'auto', palette: localStorage.getItem(paletteKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -269,6 +275,10 @@ export function togglePalette() {
   set({ palette: !state.palette })
   localStorage.setItem(paletteKey, state.palette ? 'on' : 'off')
 }
+export function toggleHelp(on = !state.help) {
+  set({ help: on })
+  localStorage.setItem(helpKey, on ? 'on' : 'off')
+}
 export const getLive = () => live
 export async function abort() {
   await call('abort').catch(say)
@@ -321,8 +331,10 @@ async function poll() {
 const now = (s: State, k: number) => s.around[k]?.doc ?? s.doc
 export const dirty = (s: State) => (now(s, 0) !== s.saved && (now(s, 0).nodes.length > 0 || s.path !== null)) || s.around.some((l, k) => now(s, k + 1) !== l.saved)
 /** The program with the changes made in the sub-VIs now open put into it. */
+const insideKey = 'inside:'
 function put(l: Level, sub: Doc): Doc {
   if (sub === l.was) return l.doc
+  if (l.key.startsWith(insideKey)) return layWires(S.own(l.doc, l.key.slice(insideKey.length), sub))
   const part: Part = { name: sub.name, nodes: sub.nodes, wires: sub.wires }
   return S.refresh({ ...l.doc, subs: { ...l.doc.subs, ...sub.subs, [l.key]: part } })
 }
@@ -336,7 +348,16 @@ const fresh = { selected: new Set<string>(), wiring: null, probes: [], problems:
 /** Shows what is in a sub-VI, to be changed or tried on its own. */
 export function openSub(key: string) {
   const p = state.doc.subs?.[key]
-  if (!p || !still()) return
+  if (p) enter(key, p)
+}
+/** Shows what a ready-made block does, built from smaller blocks. Once it is
+ *  changed, that block becomes a sub-VI of its own; the others stay. */
+export function openInside(id: string) {
+  const n = state.doc.nodes.find((q) => q.id === id), p = n && S.insides[n.kind]
+  if (p) enter(insideKey + id, p)
+}
+function enter(key: string, p: Part) {
+  if (!still()) return
   if (state.around.some((l) => l.key === key)) return say(`“${p.name}” is already open.`)
   const doc = layWires({ ...p, subs: state.doc.subs })
   joined = ''

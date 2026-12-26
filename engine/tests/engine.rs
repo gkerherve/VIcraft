@@ -431,6 +431,11 @@ fn driver_talks_to_the_real_firmware() {
     assert_eq!(a.pulse(None, 9, true).unwrap(), 0.0);
     assert_eq!((a.count(3).unwrap(), a.count(3).unwrap()), (3, 3));
     assert!(a.count(5).unwrap_err().contains("pin 5"));
+    // Commands as they are: what the insides of the blocks send.
+    assert_eq!(a.command(2, &[3]).unwrap(), [44, 1]);
+    assert_eq!(a.command(11, &[7, 8, 1]).unwrap(), 1166u32.to_le_bytes());
+    assert!(a.command(9, &[]).unwrap_err().contains("Fast Sampling") && a.command(2, &[99]).unwrap_err().contains("refused"));
+    assert_eq!(a.info().0, 6);
     assert!((a.analog_read(3).unwrap() - 300.0 * 5.0 / 1023.0).abs() < 1e-9);
     child.kill().unwrap();
     child.wait().unwrap();
@@ -686,6 +691,69 @@ fn peaks_are_found_and_fitted() {
                     assert_eq!(peaks(&x, &y, Ask { count, shape, background }).fit.len(), x.len());
                 }
             }
+        }
+    }
+}
+
+/// Each Arduino block and the sub-VI made of what is inside it do the same.
+#[test]
+fn the_insides_of_the_arduino_blocks_do_what_the_blocks_do() {
+    let insides: Value = serde_json::from_str(include_str!("../../src/insides.json")).unwrap();
+    let catalogue: Value = serde_json::from_str(include_str!("../catalogue.json")).unwrap();
+    // On pins whose value does not change with time, or not by much.
+    let set = |kind: &str| match kind {
+        "arduino_analog_read" => (json!({"pin": 4}), 0.0),
+        "arduino_digital_read" => (json!({"pin": 13}), 0.0),
+        "arduino_digital_write" => (json!({"level": true}), 0.0),
+        "arduino_pwm" => (json!({"duty %": 40.0}), 0.0),
+        "arduino_servo" => (json!({"angle °": 77.7}), 0.0),
+        "arduino_tone" => (json!({"Hz (0: off)": 440.0}), 0.0),
+        "arduino_count" => (json!({}), 3.0),
+        _ => (json!({}), 2.0),
+    };
+    assert_eq!(insides.as_object().unwrap().len(), 9);
+    for (kind, part) in insides.as_object().unwrap() {
+        let s = catalogue.as_array().unwrap().iter().find(|s| s["kind"] == *kind).unwrap();
+        let (given, near) = set(kind);
+        let label = |id: &Value| part["nodes"].as_array().unwrap().iter().find(|n| n["id"] == *id).unwrap()["label"].clone();
+        let port = |name: &str, dir: &str| part["nodes"].as_array().unwrap().iter()
+            .find(|n| n["label"] == name && (n["kind"].as_str().unwrap().ends_with("_control") || n["kind"] == "wire_in") == (dir == "in")).unwrap_or_else(|| panic!("{kind}: no {name}"))["id"].as_str().unwrap().to_string();
+        // Every terminal is there, once, and unwired ones have the block's own value.
+        for p in s["in"].as_array().unwrap() {
+            let id = port(p["name"].as_str().unwrap(), "in");
+            assert_eq!(label(&json!(id)), p["name"]);
+            if !p["default"].is_null() {
+                let n = part["nodes"].as_array().unwrap().iter().find(|n| n["id"] == json!(id)).unwrap();
+                assert_eq!(n["props"]["value"], p["default"], "{kind} {}", p["name"]);
+            }
+        }
+        let inner: serde_json::Map<String, Value> = given.as_object().unwrap().iter().map(|(k, v)| (port(k, "in"), v.clone())).collect();
+        let middle = s["out"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).find(|n| *n != "board" && *n != "error out");
+        // The block, or its inside; then pins 5, 13 and 9 tell what it did.
+        let run = |own: bool| {
+            let mut nodes = vec![("o", "arduino_open", "", json!({"port": "Simulated"})), if own { ("b", "subvi", "", { let mut p = inner.clone(); p.insert("sub".into(), json!("s")); Value::Object(p) }) } else { ("b", kind.as_str(), "", given.clone()) },
+                ("a5", "arduino_analog_read", "", json!({"pin": 5})), ("d", "arduino_digital_read", "", json!({"pin": 13})), ("v5", "num_indicator", "", none()), ("v13", "bool_indicator", "", none())];
+            let port = |name: &str, dir: &str| if own { port(name, dir) } else { name.to_string() };
+            let mut wires = vec![format!("o.board>b.{}", port("board", "in")), format!("b.{}>a5.board", port("board", "out")), "a5.board>d.board".into(), "a5.volts>v5.value".into(), "d.level>v13.value".into()];
+            for (name, v) in given.as_object().unwrap().iter().filter(|(k, _)| *k != "pin") {
+                nodes.push(("k", if v.is_boolean() { "bool_const" } else { "num_const" }, "", json!({"value": v})));
+                wires.push(format!("k.value>b.{}", port(name, "in")));
+            }
+            if let Some(m) = middle {
+                nodes.push(("out", if m == "level" { "bool_indicator" } else { "num_indicator" }, "", none()));
+                wires.push(format!("b.{}>out.value", port(m, "out")));
+            }
+            let mut p = program(&nodes, &wires.iter().map(String::as_str).collect::<Vec<_>>());
+            p["subs"] = json!({"s": part});
+            let s = finish(p);
+            assert_eq!(s["failure"], Value::Null, "{kind}");
+            s["values"].clone()
+        };
+        let (a, b) = (run(false), run(true));
+        assert_eq!((&a["v5"], &a["v13"]), (&b["v5"], &b["v13"]), "{kind}");
+        match (a["out"].as_f64(), b["out"].as_f64()) {
+            (Some(x), Some(y)) => assert!((x - y).abs() <= near + 1e-9 || kind == "arduino_pulse" && x == y, "{kind}: {x} and {y}"),
+            _ => assert_eq!(a["out"], b["out"], "{kind}"),
         }
     }
 }

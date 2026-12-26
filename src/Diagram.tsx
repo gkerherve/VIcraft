@@ -6,11 +6,12 @@ import { findOther } from './link'
 import { Icon } from './icons'
 import { layWires } from './tidy'
 import { put } from './Toolbars'
-import { Asked, ToolBox, useTool } from './Tools'
+import { ToolBox, useTool } from './Tools'
 import { eventMenu, eventName, settings } from './settings'
 import { palette } from './Toolbars'
 import { cleanUp } from './tidy'
-import { createSub, toggleBreak, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive } from './store'
+import { insides } from './subvi'
+import { createSub, openInside, toggleBreak, toggleHelp, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
@@ -181,7 +182,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
     const own = settings(n)
-    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'What is this?', do: () => toggleHelp(true) }, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
@@ -193,7 +194,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}><b>{n.ports?.title ?? '?'}</b></div>
   else {
     const device = s.group === 'Arduino' || s.group === 'Serial'
-    body = <div {...common} className={`node fn ${device ? s.group.toLowerCase() : ''} ${st.className}`}>{device && <small>{s.group === 'Arduino' ? 'ARDUINO' : 'SERIAL'}</small>}<b>{s.symbol}</b></div>
+    body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? s.group.toLowerCase() : ''} ${st.className}`}>{device && <small>{s.group === 'Arduino' ? 'ARDUINO' : 'SERIAL'}</small>}<b>{s.symbol}</b></div>
   }
   const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
   return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{n.stop && <Stop x={n.x} y={n.y} />}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
@@ -203,6 +204,7 @@ const Stop = ({ x, y }: { x: number; y: number }) => <div className="stop-mark" 
 
 function nodeMenu(n: Node): (MenuItem | null)[] {
   if (n.kind === 'subvi') return [{ text: 'Open sub-VI', do: () => openSub(n.props.sub) }, null]
+  if (insides[n.kind]) return [{ text: 'Look inside', do: () => openInside(n.id) }, null]
   return []
 }
 
@@ -500,8 +502,8 @@ export function DiagramView() {
         <button onClick={fit} data-tip="Show all of the program|Ctrl+0" aria-label="Show all"><Icon name="fit" /></button>
       </div>
       <ToolBox />
-      {tool === 'ask' && <Asked />}
-      {!doc.nodes.length && <p className="hint">Right-click for everything you can put here, or pick it from the toolbars at the sides.</p>}
+      
+      {!doc.nodes.length && <p className="hint">Right-click for everything you can put here, or pick it from the floating palette (Ctrl+K).</p>}
       {drawing && <p className="hint">Drag a box for the {spec(drawing).title}. What is inside it goes into it.</p>}
     </div>
   )

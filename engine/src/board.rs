@@ -36,7 +36,24 @@ pub trait Board: Send {
     fn stream_start(&mut self, pin: u8, hertz: f64) -> Result<f64, String>;
     fn stream_read(&mut self, count: usize, halt: &AtomicBool) -> Result<Vec<f64>, String>;
     fn stream_stop(&mut self) -> Result<(), String>;
+    /// Sends one command of the firmware as it is, and gives the bytes of the
+    /// answer: what the ready-made blocks are built from.
+    fn command(&mut self, command: u8, data: &[u8]) -> Result<Vec<u8>, String>;
+    /// Analog pins, digital pins, and volts for one step of the converter.
+    fn info(&self) -> (u8, u8, f64);
 }
+
+/// Sampling keeps count of what comes, so it has blocks of its own.
+fn allowed(command: u8, length: usize) -> Result<(), String> {
+    match command {
+        8 | 9 => Err("Commands 8 and 9 sample quickly: use Start Fast Sampling and Stop Fast Sampling.".into()),
+        1..=12 if length <= MOST_DATA => Ok(()),
+        1..=12 => Err(format!("At most {MOST_DATA} bytes go with a command.")),
+        _ => Err(format!("The kLab firmware has no command {command}.")),
+    }
+}
+/// As much as the firmware takes in one frame.
+const MOST_DATA: usize = 16;
 
 pub fn open(port: &str, halt: &AtomicBool) -> Result<Box<dyn Board>, String> {
     if port == SIMULATED {
@@ -270,6 +287,16 @@ impl<L: Read + Write + Send> Board for Arduino<L> {
         self.stream = None;
         self.ask(9, &[], Duration::from_millis(500)).map(|_| ())
     }
+    fn command(&mut self, command: u8, data: &[u8]) -> Result<Vec<u8>, String> {
+        allowed(command, data.len())?;
+        if command == 11 && self.stream.is_some() {
+            return Err("Pulses cannot be timed during fast sampling.".into());
+        }
+        self.ask(command, data, Duration::from_millis(500))
+    }
+    fn info(&self) -> (u8, u8, f64) {
+        (self.analog_pins, self.digital_pins, self.volts_per_count)
+    }
 }
 
 /// The board goes on sampling after we have gone unless told.
@@ -392,6 +419,30 @@ impl Board for Simulated {
         }
         self.stream = Some((pin, rate, began, last));
         (given..last).map(|k| self.volts(pin, at(k))).collect()
+    }
+    fn command(&mut self, command: u8, data: &[u8]) -> Result<Vec<u8>, String> {
+        allowed(command, data.len())?;
+        let step = 5.0 / 1023.0;
+        let word = |v: f64| (v as u16).to_le_bytes().to_vec();
+        Ok(match (command, data) {
+            (1, _) => vec![b'k', b'L', PROTOCOL, 6, 20, 10, 0x88, 0x13],
+            (2, &[pin]) => word((self.analog_read(pin)? / step).round()),
+            (3, &[pin, pull_up]) => word(self.digital_read(pin, pull_up != 0)? as u8 as f64),
+            (4, &[pin, level]) => self.digital_write(pin, level != 0).map(|_| vec![])?,
+            (5, &[pin, duty]) => self.pwm(pin, duty as f64 / 255.0).map(|_| vec![])?,
+            (6, &[pin, angle]) => self.servo(pin, angle as f64).map(|_| vec![])?,
+            (7, &[pin, lo, hi]) => self.tone(pin, u16::from_le_bytes([lo, hi]) as f64).map(|_| vec![])?,
+            (10, [address, read, write @ ..]) => match self.i2c(*address, write, *read)? {
+                Some(got) => [vec![1], got].concat(),
+                None => vec![0],
+            },
+            (11, &[trigger, pin, high]) => (self.pulse((trigger != 255).then_some(trigger), pin, high != 0)? as u32).to_le_bytes().to_vec(),
+            (12, &[pin]) => self.count(pin)?.to_le_bytes().to_vec(),
+            _ => return Err(format!("Command {command} wants another number of bytes than {}.", data.len())),
+        })
+    }
+    fn info(&self) -> (u8, u8, f64) {
+        (6, 20, 5.0 / 1023.0)
     }
     fn stream_stop(&mut self) -> Result<(), String> {
         self.stream = None;
