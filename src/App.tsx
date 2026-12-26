@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { DiagramView, brief, copySelected, deleteSelected } from './Diagram'
+import { DiagramView, copySelected, deleteSelected } from './Diagram'
 import * as E from './edit'
 import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
@@ -11,6 +11,7 @@ import { hasFrames, spec } from './model'
 import { MenuView } from './Menu'
 import { PanelView, Shades } from './Panel'
 import { Icon } from './icons'
+import { Probes } from './Probes'
 import { cleanUp } from './tidy'
 import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
@@ -20,7 +21,7 @@ import { news } from './news'
 import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
+import { abort, check, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
 
 function Toolbar() {
   const highlight = use((s) => s.highlight), of = use((s) => s.of)
@@ -79,21 +80,6 @@ function reveal(id: string | null) {
 }
 
 addEventListener('klab-found', (e) => { if (role === 'diagram') reveal((e as CustomEvent<string>).detail) })
-
-function Probes() {
-  const probes = use((s) => s.probes), nodes = use((s) => s.doc.nodes)
-  const wires = useLive((l) => l.wires)
-  if (!probes.length) return null
-  return (
-    <div className="probes">
-      <h4>Probes</h4>
-      {probes.map((p, k) => {
-        const n = nodes.find((q) => p.startsWith(`${q.id}:`))
-        return <div key={p}><i>{k + 1}</i><span>{n ? n.label || spec(n.kind).title : 'gone'}</span><output>{wires?.[p] === undefined ? 'not run' : brief(wires[p])}</output><button title="Remove probe" onClick={() => setProbes(probes.filter((q) => q !== p))}>✕</button></div>
-      })}
-    </div>
-  )
-}
 
 const zoom = (by: number) => void dispatchEvent(new CustomEvent('klab-zoom', { detail: by }))
 /** Everything the menu bar and the keys can ask for. */

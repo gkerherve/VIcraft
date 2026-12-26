@@ -188,6 +188,35 @@ async fn sub_window(app: AppHandle, window: WebviewWindow, what: String, key: St
     }.map_err(|e| e.to_string())
 }
 
+/// The probes' window. `place` is where the user had it: x, y, width, height.
+#[tauri::command]
+async fn probe_window(app: AppHandle, window: WebviewWindow, show: bool, place: Option<[f64; 4]>) -> Result<(), String> {
+    (|| {
+        if let Some(w) = app.get_webview_window("probes") {
+            return if !show { w.hide() } else if w.is_visible()? { Ok(()) } else { w.show() };
+        }
+        if !show {
+            return Ok(());
+        }
+        let on_a_screen = |p: &[f64; 4]| app.available_monitors().is_ok_and(|l| l.iter().any(|m| {
+            let (at, s): (LogicalPosition<f64>, LogicalSize<f64>) = (m.position().to_logical(m.scale_factor()), m.size().to_logical(m.scale_factor()));
+            p[0] > at.x - p[2] + 80.0 && p[0] < at.x + s.width - 80.0 && p[1] >= at.y && p[1] < at.y + s.height - 60.0
+        }));
+        let [x, y, w, h] = match place.filter(on_a_screen) {
+            Some(p) => p,
+            None => {
+                let f = window.scale_factor()?;
+                let (at, s): (LogicalPosition<f64>, LogicalSize<f64>) = (window.outer_position()?.to_logical(f), window.outer_size()?.to_logical(f));
+                [at.x + (s.width - 400.0).max(20.0), at.y + (s.height - 380.0).max(60.0), 360.0, 300.0]
+            }
+        };
+        let w = tauri::WebviewWindowBuilder::new(&app, "probes", tauri::WebviewUrl::App("index.html?probes".into()))
+            .title("Probes").inner_size(w, h).min_inner_size(220.0, 110.0).position(x, y).focused(false).always_on_top(true).skip_taskbar(true).minimizable(false).maximizable(false)
+            .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).build()?;
+        tools::follow(&app, &w)
+    })().map_err(|e| e.to_string())
+}
+
 /// Puts the Arduino sketch in Documents/VIcraft and shows its folder.
 fn firmware(app: &AppHandle) -> Result<(), String> {
     let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("VIcraft").join("VIcraft_Arduino");
@@ -251,12 +280,13 @@ fn main() {
             let focused = app.webview_windows().into_iter().find(|(_, w)| w.is_focused().unwrap_or(false)).map(|(l, _)| l);
             let front = match focused {
                 Some(l) if tools::owner_of(&l).is_some() => tools::front(app, tools::owner_of(&l).unwrap_or(0)),
+                Some(l) if l == "probes" => tools::front(app, 0),
                 Some(l) if l != tools::HELP && l != "splash" => l,
                 _ => "main".into(),
             };
             let _ = app.emit_to(front.as_str(), "menu", e.id().as_ref());
         })
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, picture, tools::palette])
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, probe_window, picture, tools::palette])
         .setup(|app| {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.
@@ -283,6 +313,8 @@ fn main() {
                         "start" if !seen(w.app_handle(), "main") => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
                         "start" => w.hide(),
                         "splash" => Ok(()),
+                        // As in LabVIEW: closed, there are no probes any more.
+                        "probes" => w.emit("probe-ask", serde_json::json!({ "do": "clear" })).and_then(|_| w.hide()),
                         l if l.starts_with("subpanel-") => w.hide(),
                         l if l.starts_with("sub-") => w.emit_to(l, "menu", "back"),
                         l if l == tools::HELP || l.starts_with("tools-") => { tools::shut(w.app_handle(), l); Ok(()) }

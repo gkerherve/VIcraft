@@ -126,6 +126,12 @@ mod native {
     }
 }
 
+/// The probes' window: gone with VIcraft when another program is in front.
+pub fn follow(app: &AppHandle, w: &WebviewWindow) -> tauri::Result<()> {
+    let w = w.clone();
+    app.run_on_main_thread(move || native::prepare(&w))
+}
+
 pub fn prepare(app: &AppHandle) {
     [first(0), first(1), HELP.into()].iter().filter_map(|l| app.get_webview_window(l)).for_each(|w| native::prepare(&w));
 }
@@ -203,6 +209,13 @@ pub fn moved(app: &AppHandle, label: &str) {
         }
         return;
     }
+    // The groups opened from a palette go with it.
+    if let Some(k) = owner_of(label).filter(|_| !is_group(label)) {
+        let open: Vec<String> = now(app, |n| n.wins.iter().filter(|(l, w)| is_group(l) && owner_of(l) == Some(k) && w.open && !w.placed).map(|(l, _)| l.clone()).collect());
+        if let Some(at) = group_place(app, k) {
+            open.iter().filter_map(|l| app.get_webview_window(l)).for_each(|w| { let _ = w.set_position(at); });
+        }
+    }
     if owner_of(label).is_none() || is_group(label) || !now(app, |n| n.of(label).placed) {
         return;
     }
@@ -265,6 +278,15 @@ pub fn shut(app: &AppHandle, label: &str) {
     }
 }
 
+/// Beside its palette, on the side where there is room.
+fn group_place(app: &AppHandle, k: usize) -> Option<LogicalPosition<f64>> {
+    let p = app.get_webview_window(&first(k))?;
+    let (from, m) = (place(&p)?, p.current_monitor().ok()??);
+    let edge = m.position().to_logical::<f64>(m.scale_factor()).x + m.size().to_logical::<f64>(m.scale_factor()).width;
+    let right = from.x + WIDTH + 4.0;
+    Some(LogicalPosition::new(if right + WIDTH <= edge { right } else { from.x - WIDTH - 4.0 }, from.y))
+}
+
 /// Opens a group in its own window beside the palette; once more closes it.
 fn group(app: &AppHandle, k: usize, name: &str, number: u64) -> tauri::Result<()> {
     let label = format!("{}-{number}", first(k));
@@ -291,10 +313,8 @@ fn group(app: &AppHandle, k: usize, name: &str, number: u64) -> tauri::Result<()
             w
         }
     };
-    if let Some((from, m)) = app.get_webview_window(&first(k)).and_then(|p| Some((place(&p)?, p.current_monitor().ok()??))) {
-        let edge = m.position().to_logical::<f64>(m.scale_factor()).x + m.size().to_logical::<f64>(m.scale_factor()).width;
-        let right = from.x + WIDTH + 4.0;
-        w.set_position(LogicalPosition::new(if right + WIDTH <= edge { right } else { from.x - WIDTH - 4.0 }, from.y))?;
+    if let Some(at) = group_place(app, k) {
+        w.set_position(at)?;
     }
     now(app, |n| n.of(&label).open = true);
     sync(app);

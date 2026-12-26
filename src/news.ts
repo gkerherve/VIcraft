@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 50, title: 'Probes in a window of their own', points: ['Put it anywhere. Numbers show their course, arrays a curve and a table, clusters every part.', 'A group opened from the palette moves along with it.'] },
   { version: 49, title: 'A yellow light bulb', points: ['The button of Highlight execution is a yellow bulb, and shines while it is on.'] },
   { version: 48, title: 'Coloured terminals', points: ['On the diagram, the terminals of controls and indicators are filled: orange for DBL, blue for whole numbers, green for TF, pink for texts.'] },
   { version: 47, title: 'Highlight execution is a film', points: ['Switch on the lamp and run: each block lights up as it works, and each value travels along its wire as a dot.'] },
