@@ -46,9 +46,10 @@ fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> ta
     let Some(m) = (if fresh { &main } else { &panel }).current_monitor()?.or(app.primary_monitor()?) else { return Ok(()) };
     let area = m.work_area();
     let (at, size): (LogicalPosition<f64>, LogicalSize<f64>) = (area.position.to_logical(m.scale_factor()), area.size.to_logical(m.scale_factor()));
-    // Sizes are without the title bar.
+    // Where both sizes are told the same, as on a Mac, a size set has the title
+    // bar in it, and the page gets that much less.
     let bar = main.outer_size()?.height.saturating_sub(main.inner_size()?.height) as f64 / m.scale_factor();
-    let bar = if bar > 0.0 { bar } else { 28.0 };
+    let (bar, more) = if bar > 0.0 { (bar, 0.0) } else { (28.0, 28.0) };
     // Never the whole screen: nine tenths of it at most.
     let (most_w, most_h) = (size.width * 0.9, size.height * 0.9 - bar);
     let fit = |(w, h): (f64, f64)| (w.min(most_w), h.min(most_h));
@@ -67,7 +68,7 @@ fn arrange(app: &AppHandle, panel_size: (f64, f64), main_size: (f64, f64)) -> ta
     };
     let place = |w: &WebviewWindow, x: f64, y: f64, width: f64, height: f64| {
         w.unmaximize()?;
-        w.set_size(LogicalSize::new(width, height))?;
+        w.set_size(LogicalSize::new(width, height + more))?;
         w.set_position(LogicalPosition::new(x, y))?;
         w.show()
     };

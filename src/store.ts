@@ -406,7 +406,7 @@ export async function insertSub(): Promise<string | null> {
 export async function fitWindows() {
   await windows('tile', sizes(state.doc, role === 'panel' || state.palette))
   // Once the page has its new size.
-  setTimeout(() => dispatchEvent(new CustomEvent('klab-zoom', { detail: 0 })), 150)
+  setTimeout(() => { dispatchEvent(new Event('klab-fitted')); requestAnimationFrame(() => dispatchEvent(new CustomEvent('klab-zoom', { detail: 0 }))) }, 150)
 }
 export async function load(doc: Doc, path: string | null) {
   if (state.running) await abort()

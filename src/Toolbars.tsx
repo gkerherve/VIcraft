@@ -134,6 +134,8 @@ export function Palette() {
   // It stays at the edge when the window changes.
   const [, again] = useState(0)
   useEffect(() => { const f = () => again((k) => k + 1); f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
+  // Beside the program again when the windows are fitted to it.
+  useEffect(() => { const f = () => setAt({ x: 1e5, y: 52 }); addEventListener('klab-fitted', f); return () => removeEventListener('klab-fitted', f) }, [])
   // Always so that its title can be taken hold of.
   const inside = (p: { x: number; y: number }) => ({ x: Math.max(0, Math.min(innerWidth - (box.current?.offsetWidth ?? 200) - 2, p.x)), y: Math.max(36, Math.min(innerHeight - (box.current?.offsetHeight ?? 330) - 26, p.y)) })
   const drag = (e: RPointer<HTMLElement>) => {
