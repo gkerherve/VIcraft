@@ -4,6 +4,7 @@
 use klab_engine::api::App;
 use serde_json::Value;
 use std::sync::Arc;
+use tauri_plugin_dialog::DialogExt;
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindow, WindowEvent, Wry};
 
@@ -69,6 +70,15 @@ async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<Ap
     }.map_err(|e| e.to_string())
 }
 
+/// Puts the Arduino sketch in Documents/kLab and shows its folder.
+fn firmware(app: &AppHandle) -> Result<(), String> {
+    let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("kLab").join("kLab_Arduino");
+    let sketch = include_str!("../../firmware/kLab_Arduino/kLab_Arduino.ino");
+    std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("kLab_Arduino.ino"), sketch)).map_err(|e| e.to_string())?;
+    let show = if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" };
+    std::process::Command::new(show).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, if keys.is_empty() { None } else { Some(keys) });
     let line = || PredefinedMenuItem::separator(app);
@@ -85,7 +95,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("select-all", "Select All", "CmdOrCtrl+A")?, &item("duplicate", "Duplicate", "CmdOrCtrl+D")?, &item("broken", "Remove Broken Wires", "CmdOrCtrl+B")?,
     ])?;
     let operate = Submenu::with_items(app, "Operate", true, &[
-        &item("run", "Run", "CmdOrCtrl+R")?, &item("abort", "Abort Execution", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?,
+        &item("run", "Run", "CmdOrCtrl+R")?, &item("abort", "Abort Execution", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
     ])?;
     let window = Submenu::with_items(app, "Window", true, &[
         &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Tile Left and Right", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
@@ -100,6 +110,12 @@ fn main() {
         .menu(menu)
         // The window in front knows whether a text is being typed there.
         .on_menu_event(|app, e| {
+            if e.id() == "firmware" {
+                if let Err(m) = firmware(app) {
+                    app.dialog().message(format!("Could not save the Arduino sketch: {m}")).show(|_| {});
+                }
+                return;
+            }
             let front = if app.get_webview_window("panel").is_some_and(|w| w.is_focused().unwrap_or(false)) { "panel" } else { "main" };
             let _ = app.emit_to(front, "menu", e.id().as_ref());
         })

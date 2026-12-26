@@ -88,7 +88,7 @@ impl<L: Read + Write> Arduino<L> {
                 continue;
             }
             if h[2] != PROTOCOL {
-                return Err("The board has another version of the kLab firmware. Upload the one that came with this kLab.".into());
+                return Err("The board has another version of the kLab firmware. Upload the new sketch (menu Operate, Get the Arduino Sketch).".into());
             }
             a.analog_pins = h[3];
             a.digital_pins = h[4];
@@ -96,7 +96,7 @@ impl<L: Read + Write> Arduino<L> {
             a.volts_per_count = u16::from_le_bytes([h[6], h[7]]) as f64 / 1000.0 / counts;
             return Ok(a);
         }
-        Err("The board does not answer. Upload firmware/kLab_Arduino to it with the Arduino IDE, and close the IDE's Serial Monitor.".into())
+        Err("The board does not answer. Upload the kLab sketch to it once with the Arduino IDE (menu Operate, Get the Arduino Sketch), and close the IDE's Serial Monitor.".into())
     }
 
     fn ask(&mut self, command: u8, data: &[u8], patience: Duration) -> Result<Vec<u8>, String> {
