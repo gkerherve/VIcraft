@@ -136,8 +136,8 @@
   {
    "id": "sm",
    "kind": "sig_smooth",
-   "x": 500,
-   "y": 140,
+   "x": 480,
+   "y": 160,
    "parent": "l",
    "frame": 0,
    "label": "",
@@ -147,13 +147,15 @@
   {
    "id": "pk",
    "kind": "sig_peaks",
-   "x": 600,
+   "x": 590,
    "y": 280,
    "parent": "l",
    "frame": 0,
    "label": "",
    "props": {},
-   "inputs": {}
+   "inputs": {
+    "width": 25
+   }
   },
   {
    "id": "f",
@@ -309,7 +311,7 @@
   {
    "id": "stop",
    "kind": "bool_control",
-   "x": 1000,
+   "x": 960,
    "y": 480,
    "parent": "l",
    "frame": 0,

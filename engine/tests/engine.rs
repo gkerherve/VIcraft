@@ -242,7 +242,10 @@ fn spectrum_filters_and_fit() {
     let x: Vec<f64> = (0..9).map(|k| k as f64).collect();
     let (m, c) = line(&x, &x.iter().map(|x| 2.0 * x - 1.0).collect::<Vec<_>>());
     assert!((m - 2.0).abs() < 1e-12 && (c + 1.0).abs() < 1e-12);
-    assert_eq!(peaks(&[0.0, 2.0, 0.0, 5.0, 5.0, 1.0, 3.0], 1.0), [1, 3]);
+    let v = [0.0, 2.0, 0.0, 5.0, 5.0, 1.0, 3.0];
+    assert_eq!(peaks(&v, 1.0, 1), [1, 3]);
+    assert_eq!(peaks(&v, 1.0, 3), [3]);
+    assert_eq!(peaks(&[0.0, 4.0, 1.0, 4.0, 0.0], 0.0, 3), [1]);
     assert_eq!(smooth(&[0.0, 3.0, 6.0], 3), [1.5, 3.0, 4.5]);
     assert_eq!(histogram(&[0.0, 1.0, 1.0, 4.0], 2), (vec![1.0, 3.0], vec![3.0, 1.0]));
     assert_eq!(integral(&[1.0, 1.0, 3.0], 0.5), [0.0, 0.5, 1.5]);

@@ -84,15 +84,21 @@ pub fn line(x: &[f64], y: &[f64]) -> (f64, f64) {
     (m, my - m * mx)
 }
 
-/// Tops above the threshold; a flat top counts once, at its start.
-pub fn peaks(v: &[f64], threshold: f64) -> Vec<usize> {
-    let mut out = vec![];
+/// Tops above the threshold, each the highest point for `width` samples to
+/// either side, so that noise on a peak does not count as more peaks. A flat
+/// top counts once, at its start.
+pub fn peaks(v: &[f64], threshold: f64, width: usize) -> Vec<usize> {
+    let mut out: Vec<usize> = vec![];
     let mut rise = None;
     for k in 1..v.len() {
         if v[k] > v[k - 1] {
             rise = Some(k);
         } else if v[k] < v[k - 1] {
-            if let Some(r) = rise.take().filter(|&r| v[r] > threshold) {
+            let Some(r) = rise.take().filter(|&r| v[r] > threshold) else { continue };
+            let around = &v[r.saturating_sub(width)..r.saturating_add(width).saturating_add(1).min(v.len())];
+            // Of two equal tops close together, the first.
+            let twin = out.last().is_some_and(|&p| r - p <= width && v[p] == v[r]);
+            if !twin && around.iter().all(|&a| !(a > v[r])) {
                 out.push(r);
             }
         }

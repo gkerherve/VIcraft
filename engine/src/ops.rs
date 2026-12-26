@@ -297,7 +297,7 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
         }
         SigPeaks => {
             let v = x[0].floats();
-            let at = signal::peaks(&v, x[1].num());
+            let at = signal::peaks(&v, x[1].num(), index(x[2]));
             out[1] = Value::nums(at.iter().map(|&k| v[k]).collect());
             Value::Ints(Arc::new(at.iter().map(|&k| k as i32).collect()))
         }

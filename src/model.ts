@@ -111,7 +111,7 @@ export function typeName(t: string): string {
 export function look(type: string | undefined): { colour: string; width: number } {
   if (!type) return { colour: '#555b66', width: 1.6 }
   if (type.startsWith('{')) return { colour: '#8a5a2b', width: 3 }
-  const depth = type.lastIndexOf('[') + 1
+  const depth = type.match(/^\[*/)![0].length
   return { colour: colours[type.replace(/[[\]]/g, '')] ?? '#8a5a2b', width: 1.8 + depth * 1.8 }
 }
 

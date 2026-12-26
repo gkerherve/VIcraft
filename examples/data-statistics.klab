@@ -195,7 +195,7 @@
     "auto": true,
     "min": 0,
     "max": 10,
-    "looks": "both",
+    "looks": "bars",
     "xlabel": "°C",
     "ylabel": "Readings"
    },

@@ -165,11 +165,12 @@ function Widget({ n }: { n: Node }) {
 
 export function PanelView() {
   const nodes = use((s) => s.doc.nodes)
+  const name = use((s) => s.doc.name)
   const shown = nodes.filter((n) => n.panel)
   return (
     <div className="panel" onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
       onContextMenu={(e) => e.preventDefault()}>
-      {shown.map((n) => <Widget key={n.id} n={n} />)}
+      {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}
       {!shown.length && <p className="hint">Controls and indicators from the Block Diagram window show here.</p>}
     </div>
   )

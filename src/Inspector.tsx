@@ -51,7 +51,7 @@ export function Inspector() {
       {plot && <><Field label="Autoscale Y"><input type="checkbox" checked={!!n.props.auto} onChange={(e) => { const auto = e.target.checked; edit((d) => E.setProps(d, n.id, { auto })) }} /></Field>{!n.props.auto && <><Num n={n} name="min" label="Y minimum" /><Num n={n} name="max" label="Y maximum" /></>}</>}
       {plot && <>
         <Text n={n} name="names" label="Curve names, comma between" />
-        <Text n={n} name="looks" label="Drawn as: line, points or both" />
+        <Text n={n} name="looks" label="Drawn as: line, points, both or bars" />
         <Text n={n} name="xlabel" label="X axis" /><Text n={n} name="ylabel" label="Y axis" />
       </>}
       {n.kind === 'str_control' && <Choice n={n} name="style" label="Style" options={[['text', 'Text'], ['path', 'File path']]} />}

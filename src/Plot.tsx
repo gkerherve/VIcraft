@@ -68,9 +68,16 @@ export function Plot({ n }: { n: Node }) {
       x1 = start + dx * Math.max(1, ...traces.map((t) => t.count - 1))
     }
     for (const t of traces) { t.lo.forEach(see); t.hi.forEach(see) }
+    const bars = String(n.props.looks ?? '').includes('bar')
     if (!n.props.auto) [lo, hi] = [n.props.min ?? 0, n.props.max ?? 10]
     else if (!(hi >= lo)) [lo, hi] = [0, 1]
-    else { const m = (hi - lo || Math.abs(hi) || 1) * 0.06; lo -= m; hi += m }
+    else {
+      // Bars stand on zero and need room at both ends.
+      if (bars) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); const m = (x1 - x0) * 0.03; x0 -= m; x1 += m }
+      const m = (hi - lo || Math.abs(hi) || 1) * 0.06
+      if (!bars || lo < 0) lo -= m
+      hi += m
+    }
     if (!(hi > lo)) hi = lo + 1
     // The engine thins curves out to the picture's width: more when zoomed.
     const all = x1 - x0
@@ -109,9 +116,16 @@ export function Plot({ n }: { n: Node }) {
     const pen = (k: number) => { g.strokeStyle = g.fillStyle = inks[k % inks.length]; g.beginPath() }
     const looks = list(n.props.looks)
     const look = (k: number) => looks[k] ?? looks[looks.length - 1]
-    const dot = (x: number, y: number) => { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill() }
+    const dot = (x: number, y: number) => { g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); g.lineWidth = 1; g.strokeStyle = '#10151c'; g.stroke() }
     xy?.forEach(([xs, ys], k) => {
       pen(k)
+      if (look(k).includes('bar')) {
+        let gap = Infinity
+        for (let j = 1; j < xs.length; j++) gap = Math.min(gap, Math.abs(xs[j] - xs[j - 1]) || Infinity)
+        const wide = Math.max(1, Number.isFinite(gap) ? (gap / (x1 - x0)) * pw * 0.9 : 20)
+        xs.forEach((x, j) => { if (x != null && ys[j] != null) g.fillRect(X(x) - wide / 2, Math.min(Y(ys[j]), Y(0)), wide, Math.abs(Y(ys[j]) - Y(0))) })
+        return
+      }
       if (!look(k).includes('point')) {
         let on = false
         xs.forEach((x, j) => {
@@ -121,7 +135,7 @@ export function Plot({ n }: { n: Node }) {
         })
         g.stroke()
       }
-      if (look(k) !== 'line' && look(k) !== '') xs.forEach((x, j) => { if (x != null && ys[j] != null) dot(X(x), Y(ys[j])) })
+      if (look(k).includes('point') || look(k) === 'both') xs.forEach((x, j) => { if (x != null && ys[j] != null) dot(X(x), Y(ys[j])) })
     })
     traces.forEach((t, k) => {
       pen(k)
