@@ -1,0 +1,25 @@
+{
+  "data": {
+    "x": ["i32", "x: from the panel's left"], "y": ["i32", "y: from the panel's top"], "button": ["i32", "button: 1 left, 2 right, 3 middle"], "clicks": ["i32", "clicks: 2 for a double click"], "wheel": ["i32", "wheel: turned down is more than 0"],
+    "key": ["str", "key: what was typed, or its name"], "code": ["i32", "code: number of the key"], "mods": ["str", "mods: shift, ctrl, alt, cmd"],
+    "width": ["i32", "width of the panel"], "height": ["i32", "height of the panel"], "value": ["dbl", "value sent along"], "text": ["str", "text sent along"], "source": ["str", "source: label of the control"]
+  },
+  "events": [
+    { "id": "mouse_down", "title": "Mouse Down", "on": ["control", "pane"], "gives": ["x", "y", "button", "clicks", "mods", "source"] },
+    { "id": "mouse_up", "title": "Mouse Up", "on": ["control", "pane"], "gives": ["x", "y", "button", "mods", "source"] },
+    { "id": "double_click", "title": "Double Click", "on": ["control", "pane"], "gives": ["x", "y", "button", "mods", "source"] },
+    { "id": "mouse_move", "title": "Mouse Move", "on": ["control", "pane"], "gives": ["x", "y", "mods", "source"] },
+    { "id": "mouse_enter", "title": "Mouse Enter", "on": ["control", "pane"], "gives": ["x", "y", "source"] },
+    { "id": "mouse_leave", "title": "Mouse Leave", "on": ["control", "pane"], "gives": ["x", "y", "source"] },
+    { "id": "mouse_wheel", "title": "Mouse Wheel", "on": ["control", "pane"], "gives": ["x", "y", "wheel", "mods", "source"] },
+    { "id": "key_down", "title": "Key Down", "on": ["control", "pane"], "gives": ["key", "code", "mods", "source"] },
+    { "id": "key_repeat", "title": "Key Repeat", "on": ["control", "pane"], "gives": ["key", "code", "mods", "source"] },
+    { "id": "key_up", "title": "Key Up", "on": ["control", "pane"], "gives": ["key", "code", "mods", "source"] },
+    { "id": "focus", "title": "Key Focus Enter", "on": ["control"], "gives": ["source"] },
+    { "id": "blur", "title": "Key Focus Leave", "on": ["control"], "gives": ["source"] },
+    { "id": "resize", "title": "Panel Resize", "on": ["pane"], "gives": ["width", "height"] },
+    { "id": "activate", "title": "Panel Activation", "on": ["pane"], "gives": [] },
+    { "id": "deactivate", "title": "Panel Deactivation", "on": ["pane"], "gives": [] },
+    { "id": "user", "title": "User Event", "on": ["user"], "gives": ["value", "text"] }
+  ]
+}

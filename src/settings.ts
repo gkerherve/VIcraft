@@ -1,4 +1,5 @@
 // What can be set of a node, as entries for its right-click menu.
+import { cut, eventKind, events, split, userEvents } from './events'
 import * as E from './edit'
 import { convert, listTypes } from './lists'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
@@ -89,17 +90,25 @@ export function settings(n: Node): MenuItem[] {
 }
 
 /** Event structure: what the frame shown waits for. */
-export function eventMenu(n: Node): MenuItem[] {
+export function eventMenu(n: Node): (MenuItem | null)[] {
   const list: string[] = n.props.frames, f = n.show ?? 0, own = split(list[f])
   const others = new Set(list.flatMap((l, k) => (k === f ? [] : split(l))))
   const item = (word: string, text: string): MenuItem => ({ text, ticked: own.includes(word), off: others.has(word), do: () => {
     const next = own.includes(word) ? own.filter((w) => w !== word) : [...own, word]
     edit((d) => E.setProps(d, n.id, { frames: list.map((l, k) => (k === f ? next.join(',') : l)) }))
   } })
-  const controls = get().doc.nodes.filter((q) => q.kind.endsWith('_control'))
-  return [item('timeout', 'Timeout: nothing has happened for a while'), ...controls.map((c) => item(`change:${c.id}`, `“${c.label}”: value change`))]
+  const doc = get().doc, own_ = (id: string) => own.some((w) => cut(w)[1] === id)
+  const parts = doc.nodes.filter((q) => q.panel && q.kind !== 'decor' && spec(q.kind).panel)
+  const kinds = (on: string, id: string) => events.filter((e) => e.on.includes(on)).map((e) => item(`${e.id}:${id}`, e.title))
+  const named = [...new Set([...userEvents(doc), ...list.flatMap(split).filter((w) => w.startsWith('user:')).map((w) => w.slice(5))])]
+  return [item('timeout', 'Timeout: nothing has happened for a while'), null,
+    ...parts.map((c): MenuItem => ({ text: `“${c.label}”`, ticked: own_(c.id), sub: () => [...(c.kind.endsWith('_control') ? [item(`change:${c.id}`, 'Value Change')] : []), ...kinds('control', c.id)] })), null,
+    { text: 'Front Panel', ticked: own_('*'), sub: () => kinds('pane', '*') },
+    { text: 'User events', ticked: own.some((w) => w.startsWith('user:')), sub: () => (named.length ? named.map((u) => item(`user:${u.replace(/,/g, ' ')}`, `“${u}”`)) : [{ text: 'Put “Generate User Event” on the diagram first', off: true, do: () => {} }]) }]
 }
-const split = (l = '') => l.split(',').map((w) => w.trim()).filter(Boolean)
 export function eventName(label: string, name: (id: string) => string | undefined): string {
-  return split(label).map((w) => (w === 'timeout' ? 'Timeout' : `“${name(w.slice(7)) ?? 'gone'}”: value change`)).join(', ') || 'choose an event…'
+  return split(label).map((w) => {
+    const [what, id] = cut(w), title = eventKind(what)?.title ?? 'Value Change'
+    return what === 'timeout' ? 'Timeout' : what === 'user' ? `User event “${id}”` : `${id === '*' ? 'Front Panel' : `“${name(id) ?? 'gone'}”`}: ${title}`
+  }).join(', ') || 'choose an event…'
 }

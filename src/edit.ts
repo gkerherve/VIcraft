@@ -337,7 +337,7 @@ export function removeFrame(d: Doc, id: string, f: number): Doc {
   const shift = <T extends Diagram>(q: T): T => (q.parent === id && q.frame > f ? { ...q, frame: q.frame - 1 } : q)
   // An event frame's own terminals are named after its number.
   const port = (w: Wire): Wire => {
-    const m = n.kind === 'event' && w.from.node === id && w.from.port.match(/^(new|old):(\d+)$/)
+    const m = n.kind === 'event' && w.from.node === id && w.from.port.match(/^([a-z]+):(\d+)$/)
     return m && +m[2] > f ? { ...w, from: { node: id, port: `${m[1]}:${+m[2] - 1}` } } : w
   }
   return tidy({
@@ -354,7 +354,7 @@ export function duplicate(d: Doc, ids: Set<string>, by = 20): [Doc, Set<string>]
   let out: Doc = { ...d, nodes: [...d.nodes] }
   for (const n of nodes) {
     // An event structure listens to the copies of the controls it is copied with.
-    if (n.kind === 'event') n.props.frames = n.props.frames.map((l: string) => l.replace(/change:([^,\s]+)/g, (_, c) => `change:${name.get(c) ?? c}`))
+    if (n.kind === 'event') n.props.frames = n.props.frames.map((l: string) => l.replace(/([a-z_]+):([^,]+)/g, (all, what, c) => (what === 'user' ? all : `${what}:${name.get(c.trim()) ?? c}`)))
     if (spec(n.kind).panel) {
       n.label = freshLabel(out, n)
       n.panel = panelSpot(out, n)

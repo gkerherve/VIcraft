@@ -668,6 +668,41 @@ fn event_structures_wait_for_the_user() {
     app.call("abort", none()).unwrap();
 }
 
+/// Mouse, keys and user events: what each tells, and in order.
+#[test]
+fn event_structures_hear_the_mouse_and_keys() {
+    let app = App::default();
+    let p = program(&[
+        ("lamp", "bool_indicator", "", none()), ("z", "num_const", "", i(0)),
+        ("l", "while", "", json!({"tunnels": ["c shift"]})),
+        ("e", "event", "l", json!({"frames": ["mouse_down:*,mouse_up:lamp", "key_down:*", "user:go", "mouse_move:*"], "tunnels": ["c in", "n out default", "stop out default"]})),
+        ("x", "num_indicator", "e", none()), ("who", "str_indicator", "e", none()),
+        ("key", "str_indicator", "e#1", none()), ("send", "event_send", "e#1", none()), ("t", "bool_const", "e#1", json!({"value": false})),
+        ("got", "str_indicator", "e#2", none()), ("yes", "bool_const", "e#2", json!({"value": true})),
+        ("mx", "num_indicator", "e#3", none()), ("w", "wait", "e#3", none()), ("inc", "inc", "e#3", none()), ("n", "num_indicator", "l", none()),
+    ], &["z.value>l.c:init", "l|l.c:get>e.c:a", "l|e.n:b>l.c:put", "l|e.n:b>n.value", "l|e.stop:b>l.stop", "e|e.x:0>x.value", "e|e.source:0>who.value", "e|e.c:b>e.n:a",
+        "e#1|e.key:1>key.value", "e#1|e.key:1>send.text", "e#1|e.c:b>e.n:a", "e#2|e.text:2>got.value", "e#2|yes.value>e.stop:a", "e#2|e.c:b>e.n:a",
+        "e#3|e.x:3>mx.value", "e#3|e.c:b>inc.x", "e#3|inc.x+1>e.n:a"]);
+    let mut p = p;
+    for n in p["nodes"].as_array_mut().unwrap() {
+        if n["id"] == "send" { n["inputs"] = json!({"name": "go"}); }
+        if n["id"] == "w" { n["inputs"] = json!({"milliseconds": 60}); }
+    }
+    app.call("run", json!({ "program": p })).unwrap();
+    let list = |l: Value| { app.call("events", json!({ "list": l })).unwrap(); };
+    list(json!([{"event": "mouse_down", "on": "*", "data": {"x": 12, "source": "a"}}]));
+    let s = wait(&app, |s| s["values"]["x"] == 12.0);
+    assert_eq!(s["values"]["who"], "a");
+    // While the structure is busy, a moving mouse leaves only its last place.
+    list(json!((0..50).map(|k| json!({"event": "mouse_move", "on": "*", "data": {"x": k}})).collect::<Vec<_>>()));
+    let s = wait(&app, |s| s["values"]["mx"] == 49.0);
+    assert!(s["values"]["n"].as_f64().unwrap() <= 3.0, "{s}");
+    // Nobody waits for this one. The key then sends an event of the program's own.
+    list(json!([{"event": "mouse_up", "on": "*", "data": {"x": 1}}, {"event": "key_down", "on": "*", "data": {"key": "q"}}]));
+    let s = wait(&app, |s| s["running"] == false);
+    assert_eq!((&s["values"]["key"], &s["values"]["got"], &s["values"]["x"], &s["failure"]), (&json!("q"), &json!("q"), &json!(12.0), &Value::Null));
+}
+
 #[test]
 fn event_structures_say_what_is_wrong() {
     let with = |frames: Value| { let mut p = eventful(-1); p["nodes"][3]["props"]["frames"] = frames; problems(p).join(" ") };
@@ -676,6 +711,9 @@ fn event_structures_say_what_is_wrong() {
     assert!(with(json!(["timeout", "change:gain", "change:gone"])).contains("frame 2 waits for is gone"));
     assert!(with(json!(["timeout", "change:gain", "change:ok,change:gain"])).contains("Two frames wait for"));
     assert!(with(json!(["timeout", "change:gain,change:ok", "timeout"])).contains("different types"));
+    assert!(with(json!(["timeout", "change:gain", "mouse_down:gone"])).contains("frame 2 waits for is gone"));
+    assert!(with(json!(["timeout", "change:gain", "resize:gain"])).contains("is gone"));
+    assert!(with(json!(["timeout", "change:gain", "wink:gain"])).contains("There is no event “wink”"));
     let mut p = eventful(5);
     p["nodes"][3]["props"]["frames"] = json!(["change:x", "change:gain", "change:ok"]);
     assert!(problems(p).join(" ").contains("no frame for it"));

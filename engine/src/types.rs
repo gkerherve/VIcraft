@@ -245,6 +245,7 @@ fn structure(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(S
     if n.kind == "event" {
         out.push(("time".into(), Type::Dbl));
         for (f, label) in n.frames().iter().enumerate() {
+            out.extend(gives(label).into_iter().filter_map(|(name, ty)| Some((format!("{name}:{f}"), Type::parse(&ty)?))));
             // The value before and after, if all its controls are of one type.
             let all: Vec<_> = changes(label).map(|id| g.nodes.iter().find(|c| c.id == id).and_then(control)).collect();
             if let Some(Some(ty)) = all.first() && all.iter().all(|t| t.as_ref() == Some(ty)) {

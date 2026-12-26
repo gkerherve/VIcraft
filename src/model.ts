@@ -1,4 +1,5 @@
 // The program as the editor holds it, and where everything is on the diagram.
+import { given } from './events'
 import { isShape } from './pictures'
 import list from '../engine/catalogue.json'
 import { toLine } from './lists'
@@ -107,8 +108,8 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   if (n.kind === 'case') out.push(t('?', 'case selector', 'in', at, 0, h / 2))
   if (n.kind === 'event') {
     out.push(t('timeout', 'timeout in ms (-1: waits for ever)', 'in', at, 0, 20, 'i32'))
-    const given = [['time', 'time of the event (s)'], ...(String(n.props.frames?.[frame] ?? '').includes('change:') ? [[`old:${frame}`, 'value before'], [`new:${frame}`, 'new value']] : [])]
-    given.forEach(([port, name], k) => out.push(t(port, name, 'out', inside, 48, h - 14 - 18 * (given.length - 1 - k), k ? 'any' : 'dbl')))
+    const list = [['time', 'time of the event (s)', 'dbl'], ...(String(n.props.frames?.[frame] ?? '').includes('change:') ? [[`old:${frame}`, 'value before', 'any'], [`new:${frame}`, 'new value', 'any']] : []), ...given(n.props.frames?.[frame]).map(([g, type, words]) => [`${g}:${frame}`, words, type])]
+    list.forEach(([port, name, type], k) => out.push(t(port, name, 'out', inside, 48, h - 14 - 18 * (list.length - 1 - k), type)))
   }
   for (const q of n.tunnels ?? []) {
     const y = tunnelY(n, q)

@@ -230,6 +230,77 @@ p.n("stop", "bool_control", 480, 330, "e", "Stop", dict(style="stop", action="la
 p.n("count", "num_indicator", 790, 200, "l", "Events", num(), panel=(530, 110, 110, 64))
 p.w(None, "zero.value>l.s:init"); p.w("l", "l.s:get>e.c:a", "e.n:b>l.s:put", "e.n:b>count.value", "e.q:b>l.stop"); p.save()
 
+# Every kind of event.
+def loop(name, file, frames, shifts, w=700, h=420, timeout=-1):
+    """A While Loop round an event structure; each shift register goes through it."""
+    p = P(name, file)
+    p.n("l", "while", 150, 40, w=w, h=h, tunnels=[(s, "shift", 60 + 40 * k) for k, s in enumerate(shifts)])
+    p.n("e", "event", 230, 80, "l", w=w - 200, h=h - 110, props=dict(frames=frames), inputs=dict(timeout=timeout), show=0, tunnels=[(s + "i", "in", 60 + 40 * k) for k, s in enumerate(shifts)] + [(s + "o", "out", 60 + 40 * k) for k, s in enumerate(shifts)] + [("q", "out", h - 150)])
+    p.N[-1]["tunnels"][-1]["default"] = True
+    p.w("l", *(f"l.{s}:get>e.{s}i:a" for s in shifts), *(f"e.{s}o:b>l.{s}:put" for s in shifts), "e.q:b>l.stop")
+    return p
+def through(p, frame, *shifts): p.w("e", *(f"e.{s}i:b>e.{s}o:a" for s in shifts), frame=frame)
+def stopping(p, frame, panel, *shifts):
+    p.n("stop", "bool_control", 380, 300, "e", "Stop", dict(style="stop", action="latch", value=False), panel=panel, frame=frame); p.w("e", "stop.value>e.q:a", frame=frame); through(p, frame, *shifts)
+
+p = loop("Events: draw with the mouse", "events-draw", ["mouse_move:*", "mouse_down:*", "mouse_up:*", "change:clear", "change:stop"], ["d", "x", "y"], 760, 440)
+p.n("nx", "array_const", 40, 90, props=dict(type="[dbl]", value=[])); p.n("ny", "array_const", 40, 135, props=dict(type="[dbl]", value=[])); p.n("no", "bool_const", 40, 180, props=dict(value=False)); p.w(None, "nx.value>l.x:init", "ny.value>l.y:init", "no.value>l.d:init")
+p.n("c", "case", 330, 110, "e", w=240, h=190, props=dict(frames=["True", "False"]), show=0, tunnels=[("x", "in", 30), ("y", "in", 60), ("mx", "in", 130), ("my", "in", 160), ("xo", "out", 40), ("yo", "out", 80)])
+p.n("ax", "array_append", 440, 130, "c"); p.n("neg", "neg", 380, 250, "c"); p.n("ay", "array_append", 440, 210, "c")
+p.w("e", "e.di:b>c.?", "e.xi:b>c.x:a", "e.yi:b>c.y:a", "e.x:0>c.mx:a", "e.y:0>c.my:a", "c.xo:b>e.xo:a", "c.yo:b>e.yo:a", "e.di:b>e.do:a")
+p.w("c", "c.x:b>ax.array", "c.mx:b>ax.element", "c.y:b>ay.array", "c.my:b>neg.x", "neg.−x>ay.element", "ax.array>c.xo:a", "ay.array>c.yo:a"); p.w("c", "c.x:b>c.xo:a", "c.y:b>c.yo:a", frame=1)
+p.n("m1", "num_const", 310, 260, "e", props=dbl(-1), frame=1); p.n("gap", "sqrt", 390, 252, "e", frame=1); p.n("bx", "array_append", 500, 120, "e", frame=1); p.n("by", "array_append", 500, 200, "e", frame=1); p.n("yes", "bool_const", 500, 280, "e", props=dict(value=True), frame=1)
+p.w("e", "m1.value>gap.x", "e.xi:b>bx.array", "gap.√x>bx.element", "e.yi:b>by.array", "gap.√x>by.element", "bx.array>e.xo:a", "by.array>e.yo:a", "yes.value>e.do:a", frame=1)
+p.n("up", "bool_const", 500, 280, "e", props=dict(value=False), frame=2); p.w("e", "up.value>e.do:a", frame=2); through(p, 2, "x", "y")
+p.n("clear", "bool_control", 330, 280, "e", "Clear", dict(style="button", action="latch", value=False, text="Clear"), panel=(20, 20, 110, 70), frame=3); p.n("nil", "array_const", 450, 140, "e", props=dict(type="[dbl]", value=[]), frame=3); p.w("e", "nil.value>e.xo:a", "nil.value>e.yo:a", frame=3); through(p, 3, "d")
+stopping(p, 4, (140, 20, 110, 70), "x", "y", "d")
+p.n("b", "bundle", 800, 200, "l", props=dict(n=2)); p.n("g", "xy_graph", 860, 200, "l", "Hold the button down and draw anywhere on this panel", dict(auto=False, min=-500, max=0, xauto=False, xmin=0, xmax=660), panel=(20, 110, 640, 420))
+p.N[0]["w"] = 960; p.w("l", "e.xo:b>b.element 0", "e.yo:b>b.element 1", "b.cluster>g.value"); p.save()
+
+p = loop("Events: arrow keys move a point", "events-keys", ["key_down:*,key_repeat:*", "key_up:*", "change:stop"], ["x", "y"], 900, 440)
+p.n("zero", "num_const", 40, 110, props=dbl(0)); p.w(None, "zero.value>l.x:init", "zero.value>l.y:init")
+for q, a, b, y in (("x", "ArrowRight", "ArrowLeft", 100), ("y", "ArrowUp", "ArrowDown", 230)):
+    for k, name in enumerate((a, b)):
+        p.n(f"{q}{k}", "str_const", 330, y + 46 * k, "e", props=dict(value=name)); p.n(f"{q}q{k}", "eq", 460, y + 40 * k, "e"); p.n(f"{q}n{k}", "bool_to_num", 530, y + 40 * k, "e"); p.w("e", f"{q}{k}.value>{q}q{k}.x", f"e.key:0>{q}q{k}.y", f"{q}q{k}.result>{q}n{k}.x")
+    p.n(f"{q}d", "sub", 610, y + 20, "e"); p.n(f"{q}a", "add", 690, y, "e"); p.w("e", f"{q}n0.0, 1>{q}d.x", f"{q}n1.0, 1>{q}d.y", f"e.{q}i:b>{q}a.x", f"{q}d.x−y>{q}a.y", f"{q}a.x+y>e.{q}o:a")
+p.n("key", "str_indicator", 780, 330, "e", "Key", dict(style="line"), panel=(20, 20, 170, 58)); p.n("code", "num_indicator", 780, 290, "e", "Its number", dict(num(), rep="i32"), panel=(200, 20, 120, 64)); p.w("e", "e.key:0>key.value", "e.code:0>code.value")
+p.n("last", "str_indicator", 450, 200, "e", "Let go of", dict(style="line"), panel=(330, 20, 150, 58), frame=1); p.w("e", "e.key:1>last.value", frame=1); through(p, 1, "x", "y")
+stopping(p, 2, (490, 14, 110, 70), "x", "y")
+p.n("bx", "array_build", 960, 120, "l", props=dict(n=1)); p.n("by", "array_build", 960, 190, "l", props=dict(n=1)); p.n("b", "bundle", 1010, 150, "l", props=dict(n=2)); p.n("g", "xy_graph", 1060, 160, "l", "Press the arrow keys", dict(auto=False, min=-10, max=10, xauto=False, xmin=-10, xmax=10, look="points", marker=9), panel=(20, 100, 580, 380))
+p.N[0]["w"] = 1020; p.w("l", "e.xo:b>bx.element 0", "e.yo:b>by.element 0", "bx.array>b.element 0", "by.array>b.element 1", "b.cluster>g.value"); p.save()
+
+p = loop("Events: hover, wheel and double click", "events-hover", ["mouse_enter:lamp", "mouse_leave:lamp", "mouse_wheel:tank", "double_click:tank", "resize:*", "change:stop"], ["v"], 700, 420)
+p.n("five", "num_const", 40, 90, props=dbl(5)); p.w(None, "five.value>l.v:init")
+p.n("t", "bool_const", 400, 160, "e", props=dict(value=True)); p.n("lamp", "bool_indicator", 850, 400, "l", "Point at me", dict(style="led"), panel=(20, 20, 130, 110))
+p.w("e", "t.value>e.h:a"); through(p, 0, "v")
+p.n("f", "bool_const", 400, 160, "e", props=dict(value=False), frame=1); p.w("e", "f.value>e.h:a", frame=1); through(p, 1, "v")
+p.n("k", "num_const", 330, 250, "e", props=dbl(-0.01), frame=2); p.n("m", "mul", 420, 230, "e", frame=2); p.n("a", "add", 500, 150, "e", frame=2); p.n("ten", "num_const", 480, 100, "e", props=dbl(10), frame=2); p.n("nul", "num_const", 480, 270, "e", props=dbl(0), frame=2); p.n("r", "in_range", 590, 140, "e", frame=2)
+p.w("e", "e.wheel:2>m.x", "k.value>m.y", "e.vi:b>a.x", "m.x×y>a.y", "a.x+y>r.x", "ten.value>r.upper", "nul.value>r.lower", "r.coerced>e.vo:a", frame=2)
+p.n("back", "num_const", 450, 150, "e", props=dbl(5), frame=3); p.w("e", "back.value>e.vo:a", frame=3)
+p.n("wd", "num_indicator", 450, 200, "e", "Panel width", dict(num(), rep="i32"), panel=(320, 60, 140, 64), frame=4); p.n("ht", "num_indicator", 450, 260, "e", "Panel height", dict(num(), rep="i32"), panel=(320, 134, 140, 64), frame=4); p.w("e", "e.width:4>wd.value", "e.height:4>ht.value", frame=4); through(p, 4, "v")
+stopping(p, 5, (330, 220, 110, 70), "v")
+p.N[1]["tunnels"].append(dict(id="h", kind="out", y=150, index=False, default=True))
+p.n("tank", "num_indicator", 850, 110, "l", "Wheel, double-click", num("tank", 0, 10), panel=(170, 20, 130, 300)); p.N[0]["w"] = 820; p.w("l", "e.vo:b>tank.value", "e.h:b>lamp.value"); p.save()
+
+p = loop("Events: one loop tells another", "events-user", ["user:New value", "change:stop"], ["n"], 760, 330)
+p.n("zero", "num_const", 40, 90, props=i32(0)); p.w(None, "zero.value>l.n:init")
+p.n("inc", "inc", 420, 130, "e"); p.n("ch", "chart", 600, 200, "e", "What came", dict(auto=False, min=0, max=1, history=100), panel=(20, 90, 520, 260)); p.n("who", "str_indicator", 600, 270, "e", "Text sent along", dict(style="line"), panel=(20, 14, 200, 58)); p.w("e", "e.ni:b>inc.x", "inc.x+1>e.no:a", "e.value:0>ch.value", "e.text:0>who.value")
+stopping(p, 1, (430, 10, 110, 70), "n"); p.n("cnt", "num_indicator", 820, 100, "l", "Events", dict(num(), rep="i32"), panel=(240, 14, 120, 64)); p.w("l", "e.no:b>cnt.value")
+p.n("l2", "while", 150, 420, w=560, h=230, tunnels=[]); p.n("rnd", "random", 230, 480, "l2"); p.n("tx", "str_const", 210, 540, "l2", props=dict(value="from the other loop")); p.n("snd", "event_send", 420, 490, "l2", inputs=dict(name="New value")); p.n("w", "wait", 420, 580, "l2", inputs=dict(milliseconds=300)); p.w("l2", "rnd.number>snd.value", "tx.value>snd.text")
+p.n("off", "bool_control", 560, 580, "l2", "Stop sending", dict(style="stop", action="latch", value=False, text="Stop sending"), panel=(550, 10, 140, 70)); p.w("l2", "off.value>l2.stop"); p.save()
+
+p = loop("Events: see every one of them", "events-all", ["mouse_down:*", "mouse_up:*", "double_click:*", "mouse_wheel:*", "key_down:*", "key_up:*", "focus:text", "blur:text", "activate:*", "deactivate:*", "change:text", "change:stop"], ["t"], 860, 420)
+p.n("none", "str_const", 30, 90, props=dict(value="")); p.w(None, "none.value>l.t:init"); p.n("text", "str_control", 870, 330, "l", "Click here and type", dict(style="line", value=""), panel=(20, 14, 260, 58))
+for k, name in enumerate(["Mouse Down", "Mouse Up", "Double Click", "Mouse Wheel", "Key Down", "Key Up", "Key Focus Enter", "Key Focus Leave", "Panel Activation", "Panel Deactivation", "Value Change"]):
+    f = dict(frame=k); p.n(f"s{k}", "str_const", 330, 120, "e", props=dict(value=name + "  "), **f); more = []
+    if k < 4:
+        p.n(f"nx{k}", "num_to_str", 400, 170, "e", inputs=dict(precision=0), **f); p.n(f"ny{k}", "num_to_str", 400, 240, "e", inputs=dict(precision=0), **f); p.n(f"c{k}", "str_const", 330, 210, "e", props=dict(value=", "), **f); p.w("e", f"e.x:{k}>nx{k}.number", f"e.y:{k}>ny{k}.number", frame=k); more = [f"nx{k}.string", f"c{k}.value", f"ny{k}.string"]
+    elif k < 6: more = [f"e.key:{k}"]
+    elif k == 10: more = [f"e.new:{k}"]
+    p.n(f"nl{k}", "str_const", 470, 300, "e", props=dict(value="\n"), **f); every = [f"s{k}.value", *more, f"nl{k}.value", "e.ti:b"]
+    p.n(f"j{k}", "str_concat", 580, 150, "e", props=dict(n=len(every)), **f); p.w("e", *(f"{a}>j{k}.string {m}" for m, a in enumerate(every)), f"j{k}.string>e.to:a", frame=k)
+stopping(p, 11, (300, 10, 110, 70), "t"); p.n("cut", "str_subset", 860, 110, "l", inputs=dict(length=3000)); p.n("log", "str_indicator", 940, 110, "l", "Newest first", dict(style="code"), panel=(20, 90, 390, 380)); p.N[0]["w"] = 900; p.w("l", "e.to:b>cut.string", "cut.substring>log.value"); p.save()
+
 nums = lambda *v: dict(type="[dbl]", value=list(v))
 def pair(p, id, x, y, *of):
     """Arrays bundled for an XY graph."""
@@ -345,4 +416,5 @@ q.w(None, "cmd.answer>rev.array", "rev.reversed>f.b:a", "zero.value>f.s:init"); 
 json.dump(insides, open(os.path.join(HERE, "..", "src", "insides.json"), "w"), indent=1, ensure_ascii=False)
 
 import data_examples, more_examples  # noqa: they write theirs when read
+import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft"))))
 data_examples.neat()

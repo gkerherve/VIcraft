@@ -37,6 +37,8 @@ pub enum Op {
     Fun(Fun),
     ToDbl, ToI32,
     Wait, Metronome, Tick, Time,
+    /// Generate User Event.
+    Send,
     ReadNum(u32), ReadInt(u32), ReadBool(u32), Latch(u32), ReadVal(u32),
     ShowNum(u32), ShowBool(u32), ShowVal(u32), Chart(u32),
     Dev(Dev),
@@ -141,13 +143,16 @@ pub struct Waits {
     pub queue: u32,
     pub timeout: u32,
     pub on_timeout: Option<usize>,
-    /// The slots in each frame for the time, the new and the old value.
-    pub gives: Vec<[u32; 3]>,
+    /// The slots in each frame for what the event tells: "time", "new", "x"…
+    pub gives: Vec<Vec<(String, u32)>>,
 }
 
 /// A control whose changes an event structure waits for.
 #[derive(Debug)]
 pub struct Watched {
+    /// "change", or one of `model::events`.
+    pub event: String,
+    /// The control's id, "*" for the panel, or a user event's name.
     pub control: String,
     pub ty: Type,
     pub frame: usize,
@@ -402,6 +407,7 @@ fn inner(n: &Node, frame: usize) -> (Vec<String>, Vec<String>) {
             if changes(&n.frames()[frame]).next().is_some() {
                 b.extend([format!("new:{frame}"), format!("old:{frame}")]);
             }
+            b.extend(gives(&n.frames()[frame]).into_iter().map(|g| format!("{}:{frame}", g.0)));
         }
         _ => {}
     }
@@ -594,6 +600,7 @@ impl Builder<'_> {
         let p = &mut self.done.panel;
         match n.kind.as_str() {
             "wait" => Op::Wait,
+            "event_send" => Op::Send,
             "metronome" => Op::Metronome,
             "tick" => Op::Tick,
             "time" => Op::Time,
@@ -754,10 +761,28 @@ impl Builder<'_> {
                     }
                     continue;
                 }
-                let id = word.strip_prefix("change:").unwrap_or(word);
+                let (what, id) = word.split_once(':').unwrap_or(("change", word));
+                if what != "change" {
+                    let Some(kind) = events().get(what) else {
+                        self.bad.push(at(n, format!("There is no event “{what}”.")));
+                        continue;
+                    };
+                    let is = |on: &str| kind.on.iter().any(|o| o == on);
+                    let target = self.g.nodes.iter().find(|c| c.id == id);
+                    if what != "user" && n.id.contains('/') {
+                        self.bad.push(at(n, "In a sub-VI nobody can use the front panel, so an event structure there can only wait for user events and its timeout."));
+                    } else if list.iter().any(|w| w.event == what && w.control == id) {
+                        self.bad.push(at(n, format!("Two frames wait for “{}”.", kind.title)));
+                    } else if !(is("user") || id == "*" && is("pane") || is("control") && target.is_some()) {
+                        self.bad.push(at(n, format!("The control that frame {frame} waits for is gone. Click the frame's name to choose another.")));
+                    } else {
+                        list.push(Watched { event: what.into(), control: id.into(), ty: Type::Bool, frame });
+                    }
+                    continue;
+                }
                 match self.g.nodes.iter().find(|c| c.id == id).and_then(|c| Some((c, types::control(c)?))) {
-                    Some((c, _)) if list.iter().any(|w| w.control == id) => self.bad.push(at(n, format!("Two frames wait for “{}”.", c.label))),
-                    Some((_, ty)) => list.push(Watched { control: id.into(), ty, frame }),
+                    Some((c, _)) if list.iter().any(|w| w.event == "change" && w.control == id) => self.bad.push(at(n, format!("Two frames wait for “{}”.", c.label))),
+                    Some((_, ty)) => list.push(Watched { event: what.into(), control: id.into(), ty, frame }),
                     None if id.contains('/') => self.bad.push(at(n, "In a sub-VI nobody can change the controls, so an event structure there can only wait for its timeout.")),
                     None => self.bad.push(at(n, format!("The control that frame {frame} waits for is gone. Click the frame's name to choose another."))),
                 }
@@ -779,7 +804,7 @@ impl Builder<'_> {
         let timeout = timeout.unwrap_or_else(|| b.slot(Value::Int(fixed as i32), u32::MAX, None));
         self.done.events.push(list);
         let frames = labels.iter().map(|_| Frame { body: 0, when: vec![], enter: vec![], leave: vec![] }).collect();
-        (frames, Waits { queue: self.done.events.len() as u32 - 1, timeout, on_timeout, gives: vec![[u32::MAX; 3]; labels.len()] })
+        (frames, Waits { queue: self.done.events.len() as u32 - 1, timeout, on_timeout, gives: vec![vec![]; labels.len()] })
     }
 
     /// Reads the frames' labels: "True", "0", "1, 2", "3..5", "abc", "Default".
@@ -897,7 +922,10 @@ impl Builder<'_> {
             return;
         }
         if let Some(w) = &mut self.done.cases[c].waits {
-            w.gives[frame] = ["time".into(), format!("new:{frame}"), format!("old:{frame}")].map(|p| b.of.get(&(k, p)).copied().unwrap_or(u32::MAX));
+            w.gives[frame] = inner(n, frame).1.into_iter().filter(|p| !p.ends_with(":b")).filter_map(|p| {
+                let slot = *b.of.get(&(k, p.clone()))?;
+                Some((p.split(':').next().unwrap().to_string(), slot))
+            }).collect();
         }
         let (mut e, mut l) = (0, 0);
         for t in &n.tunnels {

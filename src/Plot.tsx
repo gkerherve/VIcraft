@@ -1,4 +1,5 @@
 // A graph on the front panel: what the mouse does with it. draw.ts draws it.
+import { heard } from './panelEvents'
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { type Box, type Seen, draw, value } from './draw'
 import type { Node } from './model'
@@ -63,7 +64,7 @@ export function Plot({ n }: { n: Node }) {
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = place(e)
     if (turns) turn.current = { ...p, ...spin }
-    else if (seen.current?.x) setFrom(p)
+    else if (seen.current?.x && !heard(get(), n.id, 'mouse_down', 'mouse_move')) setFrom(p)
   }
   const move = (e: RPointer) => {
     const p = place(e), t = turn.current
@@ -84,7 +85,7 @@ export function Plot({ n }: { n: Node }) {
     const c = canvas.current!
     const wheel = (e: WheelEvent) => {
       const s = seen.current, p = place(e)
-      if (!s?.x || !e.deltaY) return
+      if (!s?.x || !e.deltaY || heard(get(), n.id, 'mouse_wheel')) return
       e.preventDefault()
       const f = Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004)
       const box = piece({ x: p.x - (p.x - s.L) * f, y: p.y - (p.y - s.T) * f }, { x: p.x + (s.L + s.pw - p.x) * f, y: p.y + (s.T + s.ph - p.y) * f })

@@ -61,7 +61,10 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
         for q in &mut own {
             q.id = inside(&q.id);
             if q.kind == "event" {
-                let frames = q.frames().iter().map(|l| l.split(',').map(|w| w.trim().strip_prefix("change:").map_or(w.into(), |c| format!("change:{}", inside(c)))).collect::<Vec<_>>().join(",")).collect::<Vec<_>>();
+                let frames = q.frames().iter().map(|l| l.split(',').map(|w| match w.trim().split_once(':') {
+                    Some((what, id)) if what != "user" && id != "*" => format!("{what}:{}", inside(id)),
+                    _ => w.trim().to_string(),
+                }).collect::<Vec<_>>().join(",")).collect::<Vec<_>>();
                 q.props.insert("frames".into(), json!(frames));
             }
             q.parent = Some(q.parent.as_ref().map_or(n.id.clone(), |p| inside(p)));

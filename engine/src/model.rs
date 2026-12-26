@@ -112,8 +112,39 @@ impl Node {
     }
 }
 
-/// What a frame of an event structure is for: "timeout", or "change:<id>"
-/// for a control that the user changes; several with commas between.
+/// The events there are besides a change and the timeout, and what each tells.
+pub struct EventKind {
+    pub title: String,
+    pub on: Vec<String>,
+    /// Names and types, as "i32".
+    pub gives: Vec<(String, String)>,
+}
+pub fn events() -> &'static HashMap<String, EventKind> {
+    static ALL: OnceLock<HashMap<String, EventKind>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let all: serde_json::Value = serde_json::from_str(include_str!("../events.json")).expect("events.json");
+        let text = |v: &serde_json::Value| v.as_str().unwrap().to_string();
+        let list = |v: &serde_json::Value| v.as_array().unwrap().iter().map(text).collect::<Vec<_>>();
+        all["events"].as_array().unwrap().iter().map(|e| {
+            let gives = list(&e["gives"]).into_iter().map(|g| { let t = text(&all["data"][&g][0]); (g, t) }).collect();
+            (text(&e["id"]), EventKind { title: text(&e["title"]), on: list(&e["on"]), gives })
+        }).collect()
+    })
+}
+/// What a frame's events all tell: only what they have in common, as in
+/// LabVIEW, and nothing beside a value change.
+pub fn gives(label: &str) -> Vec<(String, String)> {
+    let words: Vec<&str> = label.split(',').map(str::trim).filter(|w| !w.is_empty() && *w != "timeout").collect();
+    let kinds: Option<Vec<_>> = words.iter().map(|w| events().get(w.split_once(':')?.0)).collect();
+    match kinds.as_deref() {
+        Some([first, rest @ ..]) => first.gives.iter().filter(|g| rest.iter().all(|k| k.gives.contains(g))).cloned().collect(),
+        _ => vec![],
+    }
+}
+
+/// What a frame of an event structure is for: "timeout", "change:<id>" for a
+/// control that the user changes, or another of `events` as "mouse_down:<id>",
+/// "key_down:*" for the panel, "user:<name>"; several with commas between.
 pub fn changes(label: &str) -> impl Iterator<Item = &str> {
     label.split(',').filter_map(|w| w.trim().strip_prefix("change:"))
 }

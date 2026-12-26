@@ -30,13 +30,16 @@ enum Device {
 }
 type DeviceSlot = Arc<Mutex<Option<Device>>>;
 
-/// Something the user did that an event structure waits for.
+/// Something that happened and an event structure waits for.
 struct Event {
     frame: usize,
-    time: f64,
-    new: Value,
-    old: Value,
+    /// A mouse on its way: only where it is now counts.
+    passing: bool,
+    /// What it tells, by name: "time", "new", "x"…
+    tells: Vec<(String, Value)>,
 }
+/// More than this in the queue of one structure is not kept.
+const WAITING: usize = 10_000;
 
 /// Seconds that all threads of the engine have kept a processor busy.
 fn processor_time() -> Option<f64> {
@@ -160,7 +163,7 @@ impl Run {
             find(s.flags.iter().map(|n| &n.0), id).map(|k| Value::Bool(self.panel.flag(k)))
                 .or_else(|| find(s.vals.iter().map(|n| &n.0), id).map(|k| self.panel.val(k)))
         };
-        let watched = |w: &&Watched| w.control == id;
+        let watched = |w: &&Watched| w.event == "change" && w.control == id;
         let ty = self.program.events.iter().flatten().find(watched).map(|w| &w.ty);
         let old = ty.and_then(now);
         if let (Some(k), Some(v)) = (find(s.nums.iter().map(|n| &n.0), id), v.as_f64()) {
@@ -178,13 +181,30 @@ impl Run {
         if old.to_json() == new.to_json() {
             return;
         }
-        let time = self.start.elapsed().as_secs_f64();
+        self.happened("change", id, vec![("new".into(), new), ("old".into(), old)]);
+    }
+    /// Tells the event structures that wait for it.
+    fn happened(&self, event: &str, id: &str, mut tells: Vec<(String, Value)>) {
+        tells.push(("time".into(), Value::Num(self.start.elapsed().as_secs_f64())));
+        let passing = event == "mouse_move";
         for (list, (queue, bell)) in self.program.events.iter().zip(&self.events) {
-            for w in list.iter().filter(watched) {
-                lock(queue).push_back(Event { frame: w.frame, time, new: new.clone(), old: old.clone() });
+            for w in list.iter().filter(|w| w.event == event && w.control == id) {
+                let mut q = lock(queue);
+                if passing && q.back().is_some_and(|e| e.passing && e.frame == w.frame) {
+                    q.pop_back();
+                }
+                if q.len() < WAITING {
+                    q.push_back(Event { frame: w.frame, passing, tells: tells.clone() });
+                }
                 bell.notify_one();
             }
         }
+    }
+    /// The mouse, a key or the window did something on the front panel.
+    pub fn event(&self, event: &str, id: &str, data: &serde_json::Value) {
+        let Some(kind) = crate::model::events().get(event) else { return };
+        let tells = kind.gives.iter().filter_map(|(name, ty)| Some((name.clone(), Value::from_json(&Type::parse(ty)?, &data[name])))).collect();
+        self.happened(event, id, tells);
     }
     /// Lets the next node run, then pauses again.
     pub fn step_on(&self) {
@@ -488,7 +508,7 @@ impl Run {
 
     /// An event structure: waits for the first thing that one of its frames
     /// is for. What happens while it is busy waits in the queue.
-    fn event(&self, c: &Case, w: &Waits, s: &mut [Value]) -> Result<(), Halt> {
+    fn await_event(&self, c: &Case, w: &Waits, s: &mut [Value]) -> Result<(), Halt> {
         let (queue, bell) = &self.events[w.queue as usize];
         let limit = s[w.timeout as usize].int();
         let end = (limit >= 0).then(|| Instant::now() + Duration::from_millis(limit as u64));
@@ -507,12 +527,12 @@ impl Run {
         };
         let k = e.as_ref().map_or(w.on_timeout.unwrap_or(0), |e| e.frame);
         let f = &c.frames[k];
-        let (time, new, old) = e.map_or_else(|| (self.start.elapsed().as_secs_f64(), None, None), |e| (e.time, Some(e.new), Some(e.old)));
+        let tells = e.map_or_else(|| vec![("time".to_string(), Value::Num(self.start.elapsed().as_secs_f64()))], |e| e.tells);
         {
             let mut t = lock(&self.slots[f.body]);
-            for (slot, v) in w.gives[k].iter().zip([Some(Value::Num(time)), new, old]) {
-                if let (Some(to), Some(v)) = (t.get_mut(*slot as usize), v) {
-                    *to = v;
+            for (name, v) in tells {
+                if let Some((_, slot)) = w.gives[k].iter().find(|g| g.0 == name) {
+                    t[*slot as usize] = v;
                 }
             }
         }
@@ -521,7 +541,7 @@ impl Run {
 
     fn case(&self, c: &Case, s: &mut [Value]) -> Result<(), Halt> {
         if let Some(w) = &c.waits {
-            return self.event(c, w, s);
+            return self.await_event(c, w, s);
         }
         if c.all {
             for (slot, first, blank) in &c.carry {
@@ -618,6 +638,10 @@ impl Run {
                 };
                 *until = Some(until.map_or(t, |u| u.max(t)));
                 return Ok(());
+            }
+            Op::Send => {
+                self.happened("user", v(0).str(), vec![("value".into(), Value::Num(v(1).num())), ("text".into(), v(2).clone())]);
+                v(3).clone()
             }
             Op::Loop(k) => return self.turns(k, s),
             Op::Case(k) => return self.case(&self.program.cases[k as usize], s),

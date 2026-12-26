@@ -95,6 +95,16 @@ impl App {
                 run.set(args["id"].as_str().unwrap_or(""), &args["value"]);
                 Ok(Value::Null)
             }
+            // What the mouse and the keys did on the front panel, in order.
+            "events" => {
+                let now = self.current.lock().unwrap();
+                if let Some((run, _)) = now.as_ref() {
+                    for e in args["list"].as_array().into_iter().flatten() {
+                        run.event(e["event"].as_str().unwrap_or(""), e["on"].as_str().unwrap_or(""), &e["data"]);
+                    }
+                }
+                Ok(Value::Null)
+            }
             "snapshot" => {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
                 Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))

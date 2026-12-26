@@ -1,3 +1,4 @@
+import { listen } from './panelEvents'
 import { Beacon, useFound } from './Beacon'
 import { themeOf } from './theme'
 import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
@@ -386,6 +387,7 @@ export function PanelView() {
     addEventListener('klab-carry', carry)
     return () => removeEventListener('klab-carry', carry)
   }, [])
+  useEffect(() => listen(box.current!, get), [])
   // Decorations lie behind what is used.
   const shown = nodes.filter((n) => n.panel).sort((a, b) => +(b.kind === 'decor') - +(a.kind === 'decor')), grid = use((s) => s.grid)
   return (

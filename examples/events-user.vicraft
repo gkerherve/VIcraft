@@ -1,0 +1,470 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Events: one loop tells another",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "l",
+   "kind": "while",
+   "x": 117,
+   "y": 40,
+   "w": 431,
+   "h": 282,
+   "tunnels": [
+    {
+     "id": "n",
+     "kind": "shift",
+     "y": 77,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "frames": [
+     "user:New value",
+     "change:stop"
+    ]
+   },
+   "inputs": {
+    "timeout": -1
+   },
+   "id": "e",
+   "kind": "event",
+   "x": 167,
+   "y": 70,
+   "w": 230,
+   "h": 216,
+   "show": 0,
+   "tunnels": [
+    {
+     "id": "ni",
+     "kind": "in",
+     "y": 47,
+     "index": false
+    },
+    {
+     "id": "no",
+     "kind": "out",
+     "y": 47,
+     "index": false
+    },
+    {
+     "id": "q",
+     "kind": "out",
+     "y": 63,
+     "index": false,
+     "default": true
+    }
+   ]
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "zero",
+   "kind": "num_const",
+   "x": 40,
+   "y": 106
+  },
+  {
+   "parent": "e",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "inc",
+   "kind": "inc",
+   "x": 262,
+   "y": 100
+  },
+  {
+   "parent": "e",
+   "frame": 0,
+   "label": "What came",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 1,
+    "history": 100
+   },
+   "inputs": {},
+   "id": "ch",
+   "kind": "chart",
+   "x": 251,
+   "y": 171,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 520,
+    "h": 260
+   }
+  },
+  {
+   "parent": "e",
+   "frame": 0,
+   "label": "Text sent along",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "who",
+   "kind": "str_indicator",
+   "x": 251,
+   "y": 234,
+   "panel": {
+    "x": 20,
+    "y": 14,
+    "w": 200,
+    "h": 58
+   }
+  },
+  {
+   "parent": "e",
+   "frame": 1,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 251,
+   "y": 117,
+   "panel": {
+    "x": 430,
+    "y": 10,
+    "w": 110,
+    "h": 70
+   }
+  },
+  {
+   "parent": "l",
+   "frame": 0,
+   "label": "Events",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "cnt",
+   "kind": "num_indicator",
+   "x": 440,
+   "y": 104,
+   "panel": {
+    "x": 240,
+    "y": 14,
+    "w": 120,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "l2",
+   "kind": "while",
+   "x": 40,
+   "y": 342,
+   "w": 344.8,
+   "h": 225,
+   "tunnels": []
+  },
+  {
+   "parent": "l2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "rnd",
+   "kind": "random",
+   "x": 146,
+   "y": 372
+  },
+  {
+   "parent": "l2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "from the other loop"
+   },
+   "inputs": {},
+   "id": "tx",
+   "kind": "str_const",
+   "x": 90,
+   "y": 432
+  },
+  {
+   "parent": "l2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "name": "New value"
+   },
+   "id": "snd",
+   "kind": "event_send",
+   "x": 295,
+   "y": 377
+  },
+  {
+   "parent": "l2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 300
+   },
+   "id": "w",
+   "kind": "wait",
+   "x": 90,
+   "y": 491
+  },
+  {
+   "parent": "l2",
+   "frame": 0,
+   "label": "Stop sending",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false,
+    "text": "Stop sending"
+   },
+   "inputs": {},
+   "id": "off",
+   "kind": "bool_control",
+   "x": 226.8,
+   "y": 491,
+   "panel": {
+    "x": 550,
+    "y": 10,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "n:get"
+   },
+   "to": {
+    "node": "e",
+    "port": "ni:a"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "no:b"
+   },
+   "to": {
+    "node": "l",
+    "port": "n:put"
+   },
+   "bend": [
+    434,
+    139,
+    533
+   ],
+   "auto": true
+  },
+  {
+   "id": "w3",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "q:b"
+   },
+   "to": {
+    "node": "l",
+    "port": "stop"
+   },
+   "bend": [
+    408
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "zero",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "n:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "e",
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "ni:b"
+   },
+   "to": {
+    "node": "inc",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "e",
+   "frame": 0,
+   "from": {
+    "node": "inc",
+    "port": "x+1"
+   },
+   "to": {
+    "node": "e",
+    "port": "no:a"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "e",
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "value:0"
+   },
+   "to": {
+    "node": "ch",
+    "port": "value"
+   },
+   "bend": [
+    221
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "e",
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "text:0"
+   },
+   "to": {
+    "node": "who",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "e",
+   "frame": 1,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "e",
+    "port": "q:a"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "e",
+   "frame": 1,
+   "from": {
+    "node": "e",
+    "port": "ni:b"
+   },
+   "to": {
+    "node": "e",
+    "port": "no:a"
+   },
+   "bend": [
+    180,
+    94,
+    384
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "no:b"
+   },
+   "to": {
+    "node": "cnt",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "l2",
+   "frame": 0,
+   "from": {
+    "node": "rnd",
+    "port": "number"
+   },
+   "to": {
+    "node": "snd",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "l2",
+   "frame": 0,
+   "from": {
+    "node": "tx",
+    "port": "value"
+   },
+   "to": {
+    "node": "snd",
+    "port": "text"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "l2",
+   "frame": 0,
+   "from": {
+    "node": "off",
+    "port": "value"
+   },
+   "to": {
+    "node": "l2",
+    "port": "stop"
+   }
+  }
+ ]
+}
