@@ -1,4 +1,5 @@
 //! What the functions of the palette do to values.
+use crate::signal;
 use crate::value::*;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -14,6 +15,7 @@ pub enum Fun {
     Bundle, Unbundle,
     StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr,
     ErrorStatus, MergeErrors,
+    SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist,
 }
 
 pub fn named(kind: &str) -> Option<Fun> {
@@ -34,6 +36,9 @@ pub fn named(kind: &str) -> Option<Fun> {
         "str_replace" => StrReplace, "str_upper" => StrUpper, "str_lower" => StrLower, "str_trim" => StrTrim,
         "num_to_str" => NumToStr, "str_to_num" => StrToNum, "str_to_bytes" => StrToBytes, "bytes_to_str" => BytesToStr,
         "error_status" => ErrorStatus, "merge_errors" => MergeErrors,
+        "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
+        "sig_low" => SigLow, "sig_high" => SigHigh, "sig_diff" => SigDiff, "sig_int" => SigInt, "sig_rms" => SigRms,
+        "sig_fit" => SigFit, "sig_peaks" => SigPeaks, "sig_hist" => SigHist,
         _ => return None,
     })
 }
@@ -260,10 +265,55 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             out[1] = Value::text(e.map_or("", |e| &e.message));
             Value::Bool(e.is_some())
         }
+        SigSine => {
+            let (a, w, p) = (x[1].num(), std::f64::consts::TAU * x[2].num() / x[3].num(), x[4].num().to_radians());
+            Value::nums((0..count(x[0])).map(|k| a * (w * k as f64 + p).sin()).collect())
+        }
+        SigRamp => {
+            let (n, a, b) = (count(x[0]), x[1].num(), x[2].num());
+            Value::nums((0..n).map(|k| if n < 2 { a } else { a + (b - a) * k as f64 / (n - 1) as f64 }).collect())
+        }
+        SigNoise => Value::nums((0..count(x[0])).map(|_| x[1].num() * (2.0 * random() - 1.0)).collect()),
+        SigFft => {
+            let (f, a) = signal::spectrum(&x[0].floats(), x[1].num());
+            out[1] = Value::nums(a);
+            Value::nums(f)
+        }
+        SigSmooth => Value::nums(signal::smooth(&x[0].floats(), index(x[1]))),
+        SigLow => Value::nums(signal::butterworth(&x[0].floats(), x[2].num() / x[1].num(), false)),
+        SigHigh => Value::nums(signal::butterworth(&x[0].floats(), x[2].num() / x[1].num(), true)),
+        SigDiff => Value::nums(signal::derivative(&x[0].floats(), x[1].num())),
+        SigInt => Value::nums(signal::integral(&x[0].floats(), x[1].num())),
+        SigRms => {
+            let v = x[0].floats();
+            Value::Num((v.iter().map(|a| a * a).sum::<f64>() / v.len() as f64).sqrt())
+        }
+        SigFit => {
+            let (px, py) = (x[0].floats(), x[1].floats());
+            let (m, c) = signal::line(&px, &py);
+            out[1] = Value::Num(c);
+            out[2] = Value::nums(px.iter().map(|x| m * x + c).collect());
+            Value::Num(m)
+        }
+        SigPeaks => {
+            let v = x[0].floats();
+            let at = signal::peaks(&v, x[1].num());
+            out[1] = Value::nums(at.iter().map(|&k| v[k]).collect());
+            Value::Ints(Arc::new(at.iter().map(|&k| k as i32).collect()))
+        }
+        SigHist => {
+            let (c, n) = signal::histogram(&x[0].floats(), index(x[1]).clamp(1, 100_000));
+            out[1] = Value::nums(n);
+            Value::nums(c)
+        }
         MergeErrors => x.iter().find(|v| matches!(v, Value::Err(Some(_)))).map_or(Value::Err(None), |v| (*v).clone()),
     };
 }
 
+/// How many samples to make: a slip must not fill the memory.
+fn count(v: &Value) -> usize {
+    index(v).min(50_000_000)
+}
 /// `like` is an empty array of the right type.
 fn pack(items: Vec<Value>, like: &Value) -> Value {
     match like {

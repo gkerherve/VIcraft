@@ -5,10 +5,12 @@
 pub mod api;
 pub mod board;
 pub mod compile;
+pub mod file;
 pub mod model;
 pub mod ops;
 pub mod panel;
 pub mod run;
 pub mod serial;
+pub mod signal;
 pub mod types;
 pub mod value;

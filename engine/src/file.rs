@@ -1,0 +1,44 @@
+//! Files. Texts read here keep characters as they are (UTF-8).
+use crate::value::Value;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
+
+/// A whole path is wanted: a program has no folder of its own to start from.
+fn place(path: &str) -> Result<PathBuf, String> {
+    let p = match path.trim().strip_prefix("~/") {
+        Some(rest) => PathBuf::from(std::env::var_os("HOME").or(std::env::var_os("USERPROFILE")).ok_or("There is no home folder.")?).join(rest),
+        None => PathBuf::from(path.trim()),
+    };
+    if p.is_absolute() { Ok(p) } else { Err(format!("“{path}” is not a whole path. Start it at / (or C:\\), or at ~/ for your home folder.")) }
+}
+
+pub fn write(path: &str, text: &str, append: bool) -> Result<(), String> {
+    OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(place(path)?)
+        .and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| format!("Could not write {path}: {e}"))
+}
+
+pub fn read(path: &str) -> Result<String, String> {
+    let b = fs::read(place(path)?).map_err(|e| format!("Could not read {path}: {e}"))?;
+    Ok(String::from_utf8_lossy(&b).into_owned())
+}
+
+/// The header goes first into a new or empty file.
+pub fn row(path: &str, row: &[f64], header: &str) -> Result<(), String> {
+    let mut t = String::new();
+    if !header.is_empty() && fs::metadata(place(path)?).map_or(0, |m| m.len()) == 0 {
+        t.push_str(header);
+        t.push('\n');
+    }
+    t.push_str(&row.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","));
+    t.push('\n');
+    write(path, &t, true)
+}
+
+/// Lines that start with a number; commas, semicolons, tabs or spaces.
+pub fn table(path: &str) -> Result<Value, String> {
+    let rows = read(path)?.lines()
+        .map(|l| l.split([',', ';', '\t', ' ']).map(str::trim).filter(|c| !c.is_empty()).map_while(|c| c.parse().ok()).collect::<Vec<f64>>())
+        .filter(|r| !r.is_empty()).map(Value::nums).collect();
+    Ok(Value::List(std::sync::Arc::new(rows)))
+}

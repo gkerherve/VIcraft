@@ -229,6 +229,55 @@ fn fast_sampling_on_the_simulated_board() {
 }
 
 #[test]
+fn spectrum_filters_and_fit() {
+    use klab_engine::signal::*;
+    let sine = |f: f64| (0..1000).map(|k| 3.0 * (std::f64::consts::TAU * f * k as f64 / 1000.0).sin()).collect::<Vec<_>>();
+    let (f, a) = spectrum(&sine(50.0), 1000.0);
+    assert_eq!((f.len(), f[50]), (501, 50.0));
+    assert!((a[50] - 3.0).abs() < 1e-9 && a[49] < 1e-9);
+    // At the cutoff a Butterworth filter leaves 1/√2; once it has settled.
+    let top = |v: Vec<f64>| v[500..].iter().copied().fold(0.0, f64::max);
+    assert!((top(butterworth(&sine(50.0), 0.05, false)) - 3.0 / 2f64.sqrt()).abs() < 0.02);
+    assert!(top(butterworth(&sine(2.0), 0.05, false)) > 2.98 && top(butterworth(&sine(2.0), 0.05, true)) < 0.02);
+    let x: Vec<f64> = (0..9).map(|k| k as f64).collect();
+    let (m, c) = line(&x, &x.iter().map(|x| 2.0 * x - 1.0).collect::<Vec<_>>());
+    assert!((m - 2.0).abs() < 1e-12 && (c + 1.0).abs() < 1e-12);
+    assert_eq!(peaks(&[0.0, 2.0, 0.0, 5.0, 5.0, 1.0, 3.0], 1.0), [1, 3]);
+    assert_eq!(smooth(&[0.0, 3.0, 6.0], 3), [1.5, 3.0, 4.5]);
+    assert_eq!(histogram(&[0.0, 1.0, 1.0, 4.0], 2), (vec![1.0, 3.0], vec![3.0, 1.0]));
+    assert_eq!(integral(&[1.0, 1.0, 3.0], 0.5), [0.0, 0.5, 1.5]);
+    assert_eq!(derivative(&[0.0, 1.0, 4.0], 1.0), [1.0, 2.0, 3.0]);
+}
+
+#[test]
+fn files_are_written_and_read() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("files");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("log.csv").to_str().unwrap().to_string();
+    let v = values(&[
+        ("p", "str_const", "", json!({"value": path})), ("three", "num_const", "", i(3)), ("f", "for", "", json!({"tunnels": ["p in"]})),
+        ("b", "array_build", "f", none()), ("sq", "square", "f", none()), ("w", "file_row", "f", json!({"header": "i,square"})),
+    ], &["three.value>f.N", "p.value>f.p:a", "f|f.i>b.element 0", "f|f.i>sq.x", "f|sq.x²>b.element 1", "f|b.array>w.row", "f|f.p:b>w.path"]);
+    assert_eq!(v, json!({}));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "i,square\n0,0\n1,1\n2,4\n");
+    let v = values(&[("p", "str_const", "", json!({"value": path})), ("r", "file_table", "", none()), ("a", "array_indicator", "", none())],
+        &["p.value>r.path", "r.rows>a.value"]);
+    assert_eq!(v["a"], json!([[0.0, 0.0], [1.0, 1.0], [2.0, 4.0]]));
+    let s = finish(program(&[("p", "str_const", "", json!({"value": "log.csv"})), ("r", "file_read", "", none())], &["p.value>r.path"]));
+    assert!(s["failure"]["message"].as_str().unwrap().contains("whole path"));
+}
+
+#[test]
+fn every_example_is_sound() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples");
+    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "klab")) {
+        let p = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        assert_eq!(problems(p), Vec::<String>::new(), "{}", f.display());
+    }
+}
+
+#[test]
 fn example_runs_on_the_simulated_board() {
     let p: Value = serde_json::from_str(include_str!("../../examples/arduino-live-chart.klab")).unwrap();
     assert_eq!(problems(p.clone()), Vec::<String>::new());

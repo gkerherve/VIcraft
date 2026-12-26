@@ -1,0 +1,253 @@
+{
+ "format": "klab",
+ "version": 1,
+ "name": "Serial: send and read a line",
+ "nodes": [
+  {
+   "id": "o",
+   "kind": "serial_open",
+   "x": 40,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Loopback",
+    "data": 8,
+    "parity": "none",
+    "stop": 1,
+    "flow": "none"
+   },
+   "inputs": {
+    "baud rate": 9600
+   }
+  },
+  {
+   "id": "cmd",
+   "kind": "str_control",
+   "x": 40,
+   "y": 230,
+   "parent": null,
+   "frame": 0,
+   "label": "Command",
+   "props": {
+    "value": "*IDN?"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 260,
+    "h": 70
+   }
+  },
+  {
+   "id": "nl",
+   "kind": "str_const",
+   "x": 60,
+   "y": 290,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "\n"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "cat",
+   "kind": "str_concat",
+   "x": 160,
+   "y": 230,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "wr",
+   "kind": "serial_write",
+   "x": 230,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "rd",
+   "kind": "serial_read_line",
+   "x": 380,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "cl",
+   "kind": "serial_close",
+   "x": 540,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "ans",
+   "kind": "str_indicator",
+   "x": 540,
+   "y": 200,
+   "parent": null,
+   "frame": 0,
+   "label": "Answer",
+   "props": {},
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 100,
+    "w": 260,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "port"
+   },
+   "to": {
+    "node": "wr",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "error out"
+   },
+   "to": {
+    "node": "wr",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cmd",
+    "port": "value"
+   },
+   "to": {
+    "node": "cat",
+    "port": "string 0"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "nl",
+    "port": "value"
+   },
+   "to": {
+    "node": "cat",
+    "port": "string 1"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "cat",
+    "port": "string"
+   },
+   "to": {
+    "node": "wr",
+    "port": "text"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "wr",
+    "port": "port"
+   },
+   "to": {
+    "node": "rd",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "wr",
+    "port": "error out"
+   },
+   "to": {
+    "node": "rd",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "line"
+   },
+   "to": {
+    "node": "ans",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "port"
+   },
+   "to": {
+    "node": "cl",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "error out"
+   },
+   "to": {
+    "node": "cl",
+    "port": "error in"
+   }
+  }
+ ]
+}

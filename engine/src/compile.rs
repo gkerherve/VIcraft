@@ -47,6 +47,7 @@ pub enum Op {
 pub enum Dev {
     SerialOpen(u32), SerialWrite, SerialRead, SerialReadLine, SerialWaiting, SerialFlush, Close,
     BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
+    FileWrite, FileRead, FileRow, FileTable,
 }
 
 #[derive(Debug)]
@@ -503,6 +504,10 @@ impl Builder<'_> {
             "arduino_stream_start" => Op::Dev(Dev::StreamStart),
             "arduino_stream_read" => Op::Dev(Dev::StreamRead),
             "arduino_stream_stop" => Op::Dev(Dev::StreamStop),
+            "file_write" => Op::Dev(Dev::FileWrite),
+            "file_read" => Op::Dev(Dev::FileRead),
+            "file_row" => Op::Dev(Dev::FileRow),
+            "file_table" => Op::Dev(Dev::FileTable),
             _ => self.show(n, k),
         }
     }

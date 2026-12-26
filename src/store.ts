@@ -148,11 +148,18 @@ export function setValue(id: string, value: number | boolean | string, latch = f
   if (!latch) quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) }))
 }
 
+/** At the next picture; a covered window gets none, so then a little later. */
+function next(f: () => void) {
+  let done = false
+  const go = () => { if (!done) { done = true; clearTimeout(late); f() } }
+  const late = setTimeout(go, 200)
+  requestAnimationFrame(go)
+}
 async function poll() {
   try {
     const l = await call<Live | null>('snapshot', { widths })
     if (l) setLive(l)
-    if (l?.running) return void requestAnimationFrame(poll)
+    if (l?.running) return next(poll)
     set({ running: false, message: l?.failure?.message ?? state.message, selected: l?.failure?.node ? new Set([l.failure.node]) : state.selected })
   } catch (e) {
     set({ running: false })
