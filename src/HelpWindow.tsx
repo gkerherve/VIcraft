@@ -1,7 +1,7 @@
 // The page of the help's own window, one for the diagram and the front panel.
 // It knows no program: the window that is pointed at sends what to tell.
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { keptDark, wear } from './theme'
+import { keptTheme, wear } from './theme'
 import { type Tell, type Told, hearTold, hearTools, tellTools, toolsWindow } from './toolsLink'
 
 const placeKey = 'klab-help-window'
@@ -9,11 +9,11 @@ const placeKey = 'klab-help-window'
 export function HelpWindow() {
   const [told, setTold] = useState<Told>({ from: '', fresh: true, title: 'Help', html: '<p>Point at a block, a wire or a tool.</p>' })
   useEffect(() => {
-    wear(keptDark())
+    wear(keptTheme())
     // Values that change come only from where the pointer was last.
     hearTold((m) => setTold((now) => (m.fresh || m.from === now.from ? m : now)))
     hearTools<Tell>((m) => {
-      if (m.t === 'shown') wear(m.shown.dark, m.shown.deep)
+      if (m.t === 'shown') wear(m.shown.theme)
       else if (m.t === 'moved') localStorage.setItem(placeKey, JSON.stringify([m.x, m.y]))
     }).then(() => tellTools({ do: 'hello' }))
     try { const [x, y] = JSON.parse(localStorage.getItem(placeKey)!); toolsWindow('move', x, y) } catch { /* Not moved yet. */ }

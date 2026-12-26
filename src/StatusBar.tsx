@@ -5,6 +5,7 @@ import { Icon } from './icons'
 import { role } from './link'
 import { getLive, set, chooseTheme, use, useLive } from './store'
 import { openMenu } from './Diagram'
+import { themeOf, themes } from './theme'
 import { tools } from './Tools'
 
 const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `${Math.round(v / 1e3)} k` : v >= 10 ? String(Math.round(v)) : v.toFixed(1))
@@ -32,13 +33,13 @@ function useWork(running: boolean) {
   return work
 }
 
-const themes = (dark: boolean, deep: boolean) => ([['Light, flat', false, false], ['Dark, flat', true, false], ['Light, 3D', false, true], ['Dark, 3D', true, true]] as const).map(([text, a, b]) => ({ text, ticked: a === dark && b === deep, do: () => chooseTheme(a, b) }))
+const menu = (on: string) => themes.map((t) => ({ text: t.name, ticked: t.id === on, dot: t.dot, do: () => chooseTheme(t.id) }))
 
 export function StatusBar() {
   const running = use((s) => s.running), paused = use((s) => s.paused), wrong = use((s) => s.problems.length)
   const tool = use((s) => s.tool), chosen = use((s) => s.selected.size)
   const time = useLive((l) => l.time), work = useWork(running)
-  const load = work?.load, dark = use((s) => s.dark), deep = use((s) => s.deep), look = `${deep ? '3D ' : ''}${dark ? (deep ? 'dark' : 'Dark') : deep ? 'light' : 'Light'}`
+  const load = work?.load, theme = themeOf(use((s) => s.theme))
   return (
     <footer className="status">
       <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status"><i />{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
@@ -49,7 +50,7 @@ export function StatusBar() {
       {chosen > 1 && <span>{chosen} selected</span>}
       {role === 'diagram' && tool !== 'auto' && <span>Tool: {tools.find((t) => t[0] === tool)![2]}</span>}
       {wrong > 0 ? <button onClick={() => set({ showProblems: true })}>{wrong} problem{wrong > 1 ? 's' : ''}</button> : <span>Ready to run</span>}
-      <button className="theme" aria-haspopup="menu" onClick={(e) => openMenu(e, themes(dark, deep))} data-tip="Theme|Light or dark, flat or 3D." aria-label={`Theme: ${look}`}><Icon name={dark ? 'moon' : 'sun'} />{look}</button>
+      <button className="theme" aria-haspopup="menu" onClick={(e) => openMenu(e, menu(theme.id))} data-tip="Theme|Twelve to choose from: light, dark, 3D and others." aria-label={`Theme: ${theme.name}`}><Icon name={theme.dark ? 'moon' : 'sun'} />{theme.name}</button>
     </footer>
   )
 }

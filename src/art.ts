@@ -2,7 +2,7 @@
 // palette and the menus alike. Colours are CSS, so they follow the theme, and
 // `--tone` is the control's own colour.
 export const safe = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const FACE = 'var(--face, light-dark(#fbfcfd, #3a4148))', EDGE = 'light-dark(#8a96a4, #6a747e)', INK = 'light-dark(#1d232b, #e6e9ed)', DIM = 'light-dark(#ccd3db, #454d55)', DARK = '#23282e', W = '#fff'
+const FACE = 'var(--face, var(--paper, light-dark(#fbfcfd, #3a4148)))', EDGE = 'var(--rim, light-dark(#8a96a4, #6a747e))', INK = 'var(--ink, light-dark(#1d232b, #e6e9ed))', DIM = 'var(--soft, light-dark(#ccd3db, #454d55))', DARK = '#23282e', W = '#fff'
 const tone = (c: string) => `var(--tone, ${c})`
 const RED = tone('#cf2e2e'), GREEN = tone('#28a859'), GLOW = tone('#35d667'), AMBER = tone('#f0a800'), BLUE = 'var(--tone, var(--accent, #1668c7))', DEEP = '#0003'
 const paint = (fill: string, line = 'none', w = 1, more = '') => `style="fill:${fill};stroke:${line};stroke-width:${w};${more}"`

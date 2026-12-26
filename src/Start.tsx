@@ -6,7 +6,7 @@ import { lessons } from './lessons'
 import { inApp, onMenu, product } from './link'
 import { news } from './news'
 import { type Reply, forget, hearStart, recents, seeNews, seenNews, startWindow, want, wanted, wish } from './startLink'
-import { keptDark, wear } from './theme'
+import { keptTheme, wear } from './theme'
 
 const version = product.replace('kLab', '').trim()
 
@@ -53,7 +53,7 @@ export function Start() {
     seeNews()
     void onMenu((name) => { if (name === 'open') void open(); else if (name === 'news') newsAt.current?.scrollTo({ top: 0 }); else if (name !== 'start') act(name) })
     void hearStart<Reply>((m) => {
-      setFiles(recents()); setShow(wanted()); wear(keptDark())
+      setFiles(recents()); setShow(wanted()); wear(keptTheme())
       if (m.t === 'error') setError(m.text)
       else { setError(''); if (m.news) newsAt.current?.scrollTo({ top: 0 }) }
     })

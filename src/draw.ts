@@ -18,9 +18,10 @@ const themes = {
   dark: { back: '#10151c', grid: '#26303c', text: '#a3b2c3', strong: '#eef3f8' },
   light: { back: '#ffffff', grid: '#e4e7ea', text: '#5c6570', strong: '#191919' },
 }
-let around: 'dark' | 'light' = 'light'
+export type PlotColours = typeof themes.dark
+let around: 'dark' | 'light' = 'light', own: PlotColours | undefined
 /** The theme of the whole program, which plots without one of their own follow. */
-export const plotsIn = (dark: boolean) => { around = dark ? 'dark' : 'light' }
+export const plotsIn = (dark: boolean, colours?: PlotColours) => { around = dark ? 'dark' : 'light'; own = colours }
 export const mode = (p: Props): 'dark' | 'light' => (p.theme === 'light' || p.theme === 'dark' ? p.theme : around)
 export const swatches = (p: Props) => inks[mode(p)]
 
@@ -135,7 +136,7 @@ function path(g: CanvasRenderingContext2D, r: [number, number][], look: string) 
 }
 
 export function draw(g: CanvasRenderingContext2D, W: number, H: number, n: Node, chart: Trace[] | undefined, val: any, l: Look): Seen {
-  const p = n.props, base = themes[mode(p)], size = Math.max(7, Math.min(30, p.text ?? 11))
+  const p = n.props, base = p.theme === 'light' || p.theme === 'dark' ? themes[p.theme as 'light'] : own ?? themes[around], size = Math.max(7, Math.min(30, p.text ?? 11))
   const t = { ...base, back: p.back || base.back, grid: p.gridink || base.grid, text: p.ink || base.text }
   g.fillStyle = t.back
   g.fillRect(0, 0, W, H)

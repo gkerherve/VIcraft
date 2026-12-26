@@ -15,7 +15,7 @@ export type Message =
   | { t: 'select'; ids: string[] }
   | { t: 'message'; text: string | null }
   | { t: 'do'; name: string }
-  | { t: 'theme'; dark: boolean; deep: boolean }
+  | { t: 'theme'; id: string }
   | { t: 'help'; on: boolean }
   /** For an AI, or a lesson: something done in the other window, and its answer. */
   | { t: 'ask'; n: number; what: 'point' | 'use' | 'look' | 'hide'; id?: string; value?: any; text?: string; speed?: number }

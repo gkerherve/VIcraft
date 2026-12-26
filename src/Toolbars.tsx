@@ -201,11 +201,11 @@ function Tile({ e, pick, out, over }: { e: Entry; pick: (e: Entry) => void; out?
 
 /** In the app: keeps this window's palette, a window of its own, told, and does what it asks. */
 export function PaletteLink() {
-  const open = use((s) => s.palette), some = use((s) => s.selected.size > 0), running = use((s) => s.running), dark = use((s) => s.dark), deep = use((s) => s.deep)
+  const open = use((s) => s.palette), some = use((s) => s.selected.size > 0), running = use((s) => s.running), theme = use((s) => s.theme)
   const held = use((s) => s.placing?.props?.sub ?? s.placing?.title ?? (s.drawing ? entries.find((e) => e.kind === s.drawing)!.title : ''))
   const doc = use((s) => s.doc), around = use((s) => s.around)
   const subs = role === 'diagram' ? ownSubs(doc, around).map((e): [string, string] => [e.props!.sub, e.title]) : []
-  const shown = JSON.stringify({ dark, deep, some, running, held, subs } satisfies Shown), now = useRef(shown)
+  const shown = JSON.stringify({ theme, some, running, held, subs } satisfies Shown), now = useRef(shown)
   now.current = shown
   useEffect(() => { tellTools({ t: 'shown', shown: JSON.parse(shown) }) }, [shown])
   useEffect(() => { toolsWindow(open ? 'show' : 'hide') }, [open])

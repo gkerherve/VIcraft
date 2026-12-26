@@ -75,7 +75,7 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 
 ## Themes
 
-`theme.ts` keeps two settings: dark (`:root.dark`, colours by `light-dark()`) and 3D (`:root.deep`). In the 3D theme a control without a look of its own wears `solid`, the look that is called 3D in the palette. Both are at the end of `style.css`; light comes from the upper left.
+Twelve, in `theme.ts`: dark or light (`:root.dark`, colours by `light-dark()`), 3D (`:root.deep`), a look for controls without one of their own (`skin`), colours for plots. At the end of `style.css` a theme names its colours (`--paper`, `--soft`, `--rim`, `--grid`, `--dim`, `--ink`, `--main`, `--pick`); the rules above use them with the plain colour as fallback: `var(--paper, light-dark(#fff, #1d1f23))`. `theme.test.ts` checks that text can be read in each.
 
 ## The front panel's palette
 

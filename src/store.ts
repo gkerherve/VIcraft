@@ -8,7 +8,7 @@ import { layWires } from './tidy'
 import { inApp, listen, role, send, windows } from './link'
 import type { Doc, Part, Term } from './model'
 import * as S from './subvi'
-import { bars, keepTheme, keptDark, keptDeep, wear } from './theme'
+import { bars, keepTheme, keptTheme, wear } from './theme'
 import { sizes } from './windowSize'
 import type { Entry } from './entries'
 
@@ -65,9 +65,8 @@ interface State {
   palette: boolean
   /** The help window: what the thing under the pointer is. */
   help: boolean
-  dark: boolean
-  /** The theme with light and shadow on everything. */
-  deep: boolean
+  /** Its id. */
+  theme: string
   /** What the mouse does on the diagram. */
   tool: Tool
   /** From the program itself to the one around the sub-VI shown. */
@@ -106,7 +105,7 @@ const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  dark: keptDark(), deep: keptDeep(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
@@ -158,7 +157,7 @@ export async function connectWindows(act: (name: string) => void) {
       case 'message': return set({ message: m.text })
       case 'ask': case 'told': return void dispatchEvent(new CustomEvent(`klab-${m.t}`, { detail: m }))
       case 'help': return set({ help: m.on })
-      case 'theme': wear(m.dark, m.deep); return set({ dark: m.dark, deep: m.deep })
+      case 'theme': wear(m.id); return set({ theme: m.id })
       case 'do': return act(m.name)
       case 'find': set({ selected: new Set([m.id]) }); return void dispatchEvent(new CustomEvent('klab-found', { detail: m.id }))
     }
@@ -166,7 +165,7 @@ export async function connectWindows(act: (name: string) => void) {
   if (role === 'panel') send({ t: 'hello' })
   else {
     tell(state)
-    bars(state.dark)
+    bars(state.theme)
   }
 }
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f))
@@ -290,12 +289,12 @@ export function togglePalette() {
   set({ palette: !state.palette })
   localStorage.setItem(paletteKey, state.palette ? 'on' : 'off')
 }
-export function chooseTheme(dark: boolean, deep: boolean) {
-  wear(dark, deep)
-  set({ dark, deep })
-  keepTheme(dark, deep)
-  bars(dark)
-  send({ t: 'theme', dark, deep })
+export function chooseTheme(id: string) {
+  wear(id)
+  set({ theme: id })
+  keepTheme(id)
+  bars(id)
+  send({ t: 'theme', id })
 }
 export function toggleHelp(on = !state.help) {
   set({ help: on })

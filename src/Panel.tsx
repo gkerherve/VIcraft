@@ -1,3 +1,4 @@
+import { themeOf } from './theme'
 import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
@@ -291,8 +292,8 @@ function Face({ n }: { n: Node }) {
 }
 
 function Widget({ n, found }: { n: Node; found: boolean }) {
-  // In the 3D theme, what has no look of its own is 3D as well.
-  const deep = use((s) => s.deep), skin = n.props.skin || (deep && n.kind !== 'decor' ? 'solid' : '')
+  // What has no look of its own has the theme's.
+  const worn = use((s) => s.theme), skin = n.props.skin || (n.kind !== 'decor' ? themeOf(worn).skin : '')
   /** The text of a decoration is being changed. */
   const [typing, setTyping] = useState(false)
   const chosen = use((s) => s.selected.has(n.id))
