@@ -277,3 +277,5 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .dark .tile:hover:not(:disabled), .dark .tile.over:not(:disabled), .dark .menu .item:hover { background: linear-gradient(#bccbdb, #9db0c4); } .dark .tile:active:not(:disabled), .dark .tile.on { background: #46607c; }
 .dark .shelf h5 { background: #54585e; } .dark .palette .top { background: linear-gradient(#46494e, #2f3135); } .dark .palette > output { background: #45494e; box-shadow: none; } .dark .menu:has(.items) .cap { color: #e6e9ec; } .dark .tile i { color: #1c222b; }
 .status .theme { display: flex; align-items: center; gap: 5px; color: inherit; font-weight: 500; border-radius: 5px; padding: 1px 6px; } .status .theme:hover { background: light-dark(#eaeef3, #33373d); }
+.plot { box-shadow: 0 0 0 1px light-dark(#cfd5dd, #333942); }
+.picture { color: light-dark(#1d232b, #fff); } .picture .scr { fill: light-dark(#fff, #10151c); }

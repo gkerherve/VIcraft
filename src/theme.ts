@@ -1,10 +1,12 @@
 // Light or dark, the same in all of kLab's windows.
+import { plotsIn } from './draw'
 import { inApp } from './link'
 
 const key = 'klab-theme'
 export const keptDark = () => localStorage.getItem(key) === 'dark'
 export function wear(dark: boolean) {
   document.documentElement.classList.toggle('dark', dark)
+  plotsIn(dark)
 }
 export async function keepDark(dark: boolean) {
   localStorage.setItem(key, dark ? 'dark' : 'light')

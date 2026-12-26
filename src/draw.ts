@@ -18,7 +18,10 @@ const themes = {
   dark: { back: '#10151c', grid: '#26303c', text: '#a3b2c3', strong: '#eef3f8' },
   light: { back: '#ffffff', grid: '#e4e7ea', text: '#5c6570', strong: '#191919' },
 }
-export const mode = (p: Props): 'dark' | 'light' => (p.theme === 'light' ? 'light' : 'dark')
+let around: 'dark' | 'light' = 'light'
+/** The theme of the whole program, which plots without one of their own follow. */
+export const plotsIn = (dark: boolean) => { around = dark ? 'dark' : 'light' }
+export const mode = (p: Props): 'dark' | 'light' => (p.theme === 'light' || p.theme === 'dark' ? p.theme : around)
 export const swatches = (p: Props) => inks[mode(p)]
 
 export interface Curve { name?: string; look?: string; colour?: string; width?: number; dash?: string; marker?: string; size?: number; right?: boolean; hide?: boolean }

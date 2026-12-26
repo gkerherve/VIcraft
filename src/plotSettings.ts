@@ -1,6 +1,6 @@
 // Everything that can be set of a graph, for its right-click menu.
 import * as E from './edit'
-import { type Curve, curve, dashes, legends, looks, maps, markers, mode, swatches } from './draw'
+import { type Curve, curve, dashes, legends, looks, maps, markers, swatches } from './draw'
 import { formats } from './format'
 import type { Node, Props } from './model'
 import { type MenuItem, edit, get, getLive } from './store'
@@ -71,6 +71,6 @@ export function plotSettings(n: Node): MenuItem[] {
   if (n.kind === 'chart') out.push(num('history', 'History (samples)', 1024, true))
   if (!map) out.push(choice('legend', 'Legend', ['chart', 'graph', 'xy_graph'].includes(all) && straight ? legends : legends.filter((l) => l[0] === 'top' || l[0] === 'none')))
   out.push(group('Colours and text', () => [
-    { ...choice('theme', 'Theme', [['dark', 'Dark'], ['light', 'Light']], mode(p())) }, colour('back', 'Background'), colour('gridink', 'Grid'), colour('ink', 'Text'), num('text', 'Text size', 11, true), tick('reading', 'Values under the pointer', true)]))
+    { ...choice('theme', 'Theme', [['auto', 'As the program'], ['dark', 'Dark'], ['light', 'Light']], 'auto') }, colour('back', 'Background'), colour('gridink', 'Grid'), colour('ink', 'Text'), num('text', 'Text size', 11, true), tick('reading', 'Values under the pointer', true)]))
   return out
 }

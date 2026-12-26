@@ -36,6 +36,7 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Windows open only as large as what is in them (`src/windowSize.ts`, `arrange` in `src-tauri/src/main.rs`), at the start, for each program opened, and with Ctrl+T. The owner does not want them to fill the screen.
 - In the app each palette is a window of its own (`tools-main` Functions, `tools-panel` Controls; `src-tauri/src/tools.rs`, `src/toolsLink.ts`, `src/PaletteWindow.tsx`): there while its window is the one worked in. It holds no program; it says what was picked. In a browser the palette stays inside the page.
 - Themes: colours in `style.css` are written `light-dark(light, dark)`; `src/theme.ts` sets the class `dark`. The switch is in the status bar. The Front Panel is white in the light theme; the owner asked for that.
+- Plots follow the theme, white in the light one, unless one was given its own (`mode` in `draw.ts`).
 - The stop terminal of a While loop turns round with a click (`go_on`: continue if true).
 - Pictures (`src/pictures.tsx`, 32 x 32, SVG written out): every tool has one, in LabVIEW's manner but drawn for kLab, never copied from it; `pictures.test.ts` wants one for a new node. Shapes such as triangles and gates are the whole block on the diagram.
 - Help window (Ctrl+H, `src/Help.tsx`): tells what is under the pointer, with inputs and outputs. A new node wants a line in `src/describe.ts`.

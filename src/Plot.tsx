@@ -11,7 +11,7 @@ export function Plot({ n }: { n: Node }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const chart = useLive((l) => l.charts[n.id])
   const val = useLive((l) => l.values[n.id])
-  const { w, h } = n.panel!
+  const { w, h } = n.panel!, dark = use((s) => s.dark)
   const [zoom, setZoom] = useState<Box | null>(null)
   const [mouse, setMouse] = useState<Spot | null>(null)
   const [from, setFrom] = useState<Spot | null>(null)
@@ -36,7 +36,7 @@ export function Plot({ n }: { n: Node }) {
     // Of a histogram it wants to know the bins.
     const want = n.kind === 'stat_graph' ? Math.max(1, Math.min(1000, n.props.bins ?? 20)) : Math.max(50, Math.round(Math.min(4e5, s.pw * dpr * s.fine)))
     if (widths[n.id] !== want) { widths[n.id] = want; if (n.kind === 'stat_graph') requestAnimationFrame(refresh) }
-  }, [chart, val, w, h, n.props, n.kind, n.id, zoom, mouse, from, spin])
+  }, [chart, val, w, h, n.props, n.kind, n.id, zoom, mouse, from, spin, dark])
   // Other axes make the old piece meaningless.
   const { xlog, ylog, view } = n.props
   useEffect(() => setZoom(null), [xlog, ylog, view])
