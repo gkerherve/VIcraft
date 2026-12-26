@@ -1,9 +1,9 @@
 import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
-import { add, toGrid } from './edit'
+import { role } from './link'
+import { add, addOnPanel, toGrid } from './edit'
 import { Icon } from './icons'
-import { Inspector } from './Inspector'
-import { type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
-import { createSub, edit, get, insertSub, set, use } from './store'
+import { type Doc, type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
+import { type MenuItem, createSub, edit, get, insertSub, set, togglePalette, use } from './store'
 import { used } from './subvi'
 
 /** Things to put on the diagram. A numeric control has many faces. */
@@ -17,7 +17,7 @@ const faces: Record<string, [string, Props, string][]> = {
   array_control: [['Numeric Array Control', { type: '[dbl]' }, '[1.2]'], ['Integer Array Control', { type: '[i32]' }, '[12]'], ['Boolean Array Control', { type: '[bool]' }, '[TF]'], ['String Array Control', { type: '[str]' }, '[abc]']],
   bool_indicator: [['Round LED', { style: 'led' }, '●']],
 }
-const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
+const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', event: '⚡', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
 
 const entry = (s: Spec): Entry => ({ kind: s.kind, title: s.title, group: s.group, symbol: s.symbol ?? symbols[s.kind] ?? '', panel: !!s.panel, colour: tint(s) })
 function tint(s: Spec) {
@@ -45,7 +45,7 @@ function pick(e: Entry) {
 }
 
 const extra: Record<string, string> = {
-  while: 'Repeats what is inside until its stop terminal gets True.', for: 'Repeats what is inside N times.', case: 'Runs one of its frames, chosen by the value at “?”.', sequence: 'Runs its frames one after the other.',
+  while: 'Repeats what is inside until its stop terminal gets True.', for: 'Repeats what is inside N times.', case: 'Runs one of its frames, chosen by the value at “?”.', sequence: 'Runs its frames one after the other.', event: 'Waits until you change a control, press a button or time runs out, then runs the frame for that. Needs no time while it waits.',
   wire_in: 'In a sub-VI: an input for arrays, connections and errors. Controls are inputs too.', wire_out: 'In a sub-VI: an output of any type. Indicators are outputs too.', subvi: 'A block with a program of its own. Double-click it on the diagram to open it.',
 }
 /** What a tool is for: its name, then its inputs and outputs. */
@@ -55,7 +55,7 @@ function help(e: Entry) {
   return [e.title, use, !e.panel && s.in.length ? `In: ${list(s.in)}` : '', !e.panel && s.out.length ? `Out: ${list(s.out)}` : ''].filter(Boolean).join('|')
 }
 
-function Item({ e, named }: { e: Entry; named?: boolean }) {
+function Item({ e }: { e: Entry }) {
   const held = use((s) => s.placing === e || s.drawing === e.kind)
   const down = (p: RPointer) => {
     if (p.button !== 0) return
@@ -65,7 +65,6 @@ function Item({ e, named }: { e: Entry; named?: boolean }) {
   return (
     <button className={`item ${held ? 'on' : ''}`} data-tip={help(e)} aria-label={e.title} aria-pressed={held} onPointerDown={down} onClick={(c) => { if (c.detail === 0) pick(e) }}>
       <i style={{ color: e.colour, borderColor: e.colour }}>{e.symbol}</i>
-      {named && <span>{e.title}</span>}
     </button>
   )
 }
@@ -89,15 +88,15 @@ const right: Group[] = [
   ['Arduino', '∞', colours.board], ['Serial', '⇄', colours.serial], ['File I/O', '🗎', '#5a6472'], ['Dialog & Error', '!', colours.err],
 ]
 
-function Strip({ groups, open, choose, side, children }: { groups: Group[]; open: string | null; choose: (g: string | null) => void; side: string; children: React.ReactNode }) {
+function Strip({ groups, open, choose, side, children }: { groups: Group[]; open: string | null; choose: (g: string | null, at?: number) => void; side: string; children?: React.ReactNode }) {
   return (
     <nav className={`strip ${side}`} aria-label={side === 'left' ? 'Functions' : 'Controls and devices'}>
       {groups.map(([name, sign, colour]) => (
-        <button key={name} data-tip={name} aria-label={name} aria-expanded={open === name} className={open === name ? 'on' : ''} onClick={() => choose(open === name ? null : name)}>
+        <button key={name} data-tip={name} aria-label={name} aria-expanded={open === name} className={open === name ? 'on' : ''} onClick={(e) => choose(open === name ? null : name, e.currentTarget.offsetTop - e.currentTarget.parentElement!.scrollTop)}>
           <b className={[...sign].length === 1 ? 'big' : ''} style={{ color: colour }}>{sign}</b>
         </button>
       ))}
-      <hr />
+      {children && <hr />}
       {children}
     </nav>
   )
@@ -105,9 +104,21 @@ function Strip({ groups, open, choose, side, children }: { groups: Group[]; open
 const of = (group: string) => entries.filter((e) => e.group === group)
 const busy = () => !!(get().placing || get().drawing)
 
+/** A bar of icons, in a menu. */
+export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void }) {
+  return <div className="items">{list.map((e) => <button key={e.title} className="item" data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><i style={{ color: e.colour, borderColor: e.colour }}>{e.symbol}</i></button>)}</div>
+}
+/** Every tool, for a right click on an empty place. */
+export function palette(panel: boolean, pick: (e: Entry) => void): MenuItem[] {
+  return [...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => !panel || e.panel) })).filter((g) => g.list.length)
+    .map(({ name, list }) => ({ text: name, sub: () => [{ text: name, icons: list, pick }] }))
+}
+
 /** Tools lie over the diagram and go away once one is put down. */
 function useDrawer() {
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, show] = useState<string | null>(null)
+  const [top, setTop] = useState(4)
+  const setOpen = (g: string | null, at = top) => { show(g); setTop(at) }
   const held = use((s) => !!(s.placing || s.drawing)), was = useRef(false)
   useEffect(() => {
     if (was.current && !held) setOpen(null)
@@ -120,26 +131,27 @@ function useDrawer() {
     addEventListener('keydown', key)
     return () => { removeEventListener('pointerdown', down, true); removeEventListener('keydown', key) }
   }, [])
-  return [open, setOpen] as const
+  return [open, setOpen, { top }] as const
 }
 
 const subEntry = (key: string, name: string): Entry => ({ kind: 'subvi', title: name, group: 'Sub-VIs', symbol: name.slice(0, 4), props: { sub: key }, panel: false, colour: '#4a5160' })
+const ownSubs = (doc: Doc, around: { key: string }[]) => {
+  const open = around.map((l) => l.key)
+  // Not those that would end up inside themselves.
+  return Object.entries(doc.subs ?? {}).filter(([k, p]) => !open.some((o) => o === k || used(doc, p.nodes).has(o))).map(([k, p]) => subEntry(k, p.name))
+}
+const fromFile = async () => {
+  const key = await insertSub()
+  if (key) set({ wiring: null, drawing: null, placing: subEntry(key, get().doc.subs![key].name) })
+}
 /** The program's own blocks, and the ways to make more. */
-function SubVIs({ close }: { close: () => void }) {
+function SubVIs({ close, at }: { close: () => void; at: { top: number } }) {
   const doc = use((s) => s.doc), around = use((s) => s.around), some = use((s) => s.selected.size > 0)
-  const list = useMemo(() => {
-    const open = around.map((l) => l.key)
-    // Not those that would end up inside themselves.
-    return Object.entries(doc.subs ?? {}).filter(([k, p]) => !open.some((o) => o === k || used(doc, p.nodes).has(o))).map(([k, p]) => subEntry(k, p.name))
-  }, [doc.subs, around])
-  const file = async () => {
-    const key = await insertSub()
-    if (key) set({ wiring: null, drawing: null, placing: subEntry(key, get().doc.subs![key].name) })
-  }
+  const list = useMemo(() => ownSubs(doc, around), [doc.subs, around])
   return (
-    <aside className="drawer items" aria-label="Sub-VIs">
+    <aside className="drawer items" style={at} aria-label="Sub-VIs">
       <button className="item" disabled={!some} onClick={() => { close(); createSub() }} aria-label="Create from the selection" data-tip="Create from the selection|Turns the selected blocks into one block."><i>▣+</i></button>
-      <button className="item" onClick={file} aria-label="From a file" data-tip="From a file|Puts a saved program in as a block. It is copied into this program."><i><Icon name="open" /></i></button>
+      <button className="item" onClick={fromFile} aria-label="From a file" data-tip="From a file|Puts a saved program in as a block. It is copied into this program."><i><Icon name="open" /></i></button>
       {of('Sub-VIs').map((e) => <Item key={e.title} e={e} />)}
       {list.map((e) => <Item key={e.props!.sub} e={e} />)}
     </aside>
@@ -147,11 +159,11 @@ function SubVIs({ close }: { close: () => void }) {
 }
 
 export function LeftBar() {
-  const [open, setOpen] = useDrawer()
+  const [open, setOpen, at] = useDrawer()
   const [q, setQ] = useState('')
-  const box = useRef<HTMLInputElement>(null)
+  const box = useRef<HTMLInputElement>(null), finder = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    const find = () => { setQ(''); setOpen('find'); requestAnimationFrame(() => box.current?.focus()) }
+    const find = () => { setQ(''); setOpen('find', finder.current!.offsetTop); requestAnimationFrame(() => box.current?.focus()) }
     addEventListener('klab-find', find)
     return () => removeEventListener('klab-find', find)
   }, [])
@@ -159,32 +171,90 @@ export function LeftBar() {
   return (
     <div className="side">
       <Strip groups={left} open={open} choose={setOpen} side="left">
-        <button data-tip="Find a tool|Ctrl+Space" aria-label="Find a tool" className={open === 'find' ? 'on' : ''} onClick={() => (open === 'find' ? setOpen(null) : dispatchEvent(new Event('klab-find')))}><Icon name="find" /></button>
+        <button data-tip="Find a tool|Ctrl+Space" aria-label="Find a tool" className={open === 'find' ? 'on' : ''} ref={finder} onClick={() => (open === 'find' ? setOpen(null) : dispatchEvent(new Event('klab-find')))}><Icon name="find" /></button>
       </Strip>
       {open === 'find' ? (
-        <aside className="drawer find">
+        <aside className="drawer find" style={at}>
           <input ref={box} placeholder="Find a tool" value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setOpen(null); if (e.key === 'Enter' && found[0]) { pick(found[0]); box.current?.blur() } }} />
-          <div className="list">{found.map((e) => <Item key={e.title} e={e} named />)}</div>
+          <div className="list">{found.slice(0, 8).map((e) => <Item key={e.title} e={e} />)}</div>
         </aside>
-      ) : open === 'Sub-VIs' ? <SubVIs close={() => setOpen(null)} /> : open && <aside className="drawer items" aria-label={open}>{of(open).map((e) => <Item key={e.title} e={e} />)}</aside>}
+      ) : open === 'Sub-VIs' ? <SubVIs close={() => setOpen(null)} at={at} /> : open && <aside className="drawer items" style={at} aria-label={open}>{of(open).map((e) => <Item key={e.title} e={e} />)}</aside>}
     </div>
   )
 }
 
-export function RightBar() {
-  const [open, setOpen] = useDrawer()
-  const properties = use((s) => s.properties)
-  const chosen = use((s) => s.selected.size === 1 && s.doc.nodes.some((n) => s.selected.has(n.id)))
+/** Where the palette was put, in each window. */
+const placeKey = `klab-palette-place-${role}`
+/** LabVIEW's palette: groups, and the tools in them, in a window to move. */
+export function Palette() {
+  const [group, setGroup] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const [at, setAt] = useState<{ x: number; y: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { x: 24, y: 60 } } catch { return { x: 24, y: 60 } } })
+  const box = useRef<HTMLElement>(null), find = useRef<HTMLInputElement>(null)
+  const panel = role === 'panel'
+  useEffect(() => {
+    const go = () => { setQ(''); find.current?.focus() }
+    addEventListener('klab-find', go)
+    return () => removeEventListener('klab-find', go)
+  }, [])
+  // Always so that its title can be taken hold of.
+  const inside = (p: { x: number; y: number }) => ({ x: Math.max(0, Math.min(innerWidth - 80, p.x)), y: Math.max(36, Math.min(innerHeight - 60, p.y)) })
+  const drag = (e: RPointer<HTMLElement>) => {
+    if (e.button !== 0 || (e.target as Element).closest('button')) return
+    const el = e.currentTarget, dx = e.clientX - at.x, dy = e.clientY - at.y
+    el.setPointerCapture(e.pointerId)
+    el.onpointermove = (m) => setAt(inside({ x: m.clientX - dx, y: m.clientY - dy }))
+    el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; setAt((p) => (localStorage.setItem(placeKey, JSON.stringify(p)), p)) }
+  }
+  const ok = (e: Entry) => !panel || e.panel
+  const place = (e: Entry) => (panel ? edit((d) => { const [next, n] = addOnPanel(d, e.kind, e.props); set({ selected: new Set([n.id]) }); return next }) : pick(e))
+  const some = use((s) => s.selected.size > 0), running = use((s) => s.running)
+  const doc = use((s) => s.doc), around = use((s) => s.around)
+  const subs = group === 'Sub-VIs' && !panel ? ownSubs(doc, around) : []
+  const list = q ? matches(q).filter(ok).slice(0, 24) : group ? [...of(group).filter(ok), ...subs] : null
+  const p = inside(at)
   return (
-    <>
-      {properties && <aside className="properties">{chosen ? <Inspector /> : <p>Click something on the diagram to see its properties.</p>}</aside>}
-      <div className="side right">
-        {open && <aside className="drawer items" aria-label={open}>{of(open).map((e) => <Item key={e.title} e={e} />)}</aside>}
-        <Strip groups={right} open={open} choose={setOpen} side="right">
-          <button data-tip="Properties|Settings of what is selected: label, range, port, curve names…" aria-label="Properties" aria-pressed={properties} className={properties ? 'on' : ''} onClick={() => set({ properties: !properties })}><Icon name="properties" /></button>
-        </Strip>
+    <aside className="palette" ref={box} style={{ left: p.x, top: p.y }} aria-label="Palette" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="top" onPointerDown={drag}>
+        {group && !q && <button aria-label="Back" onClick={() => setGroup(null)}>‹</button>}
+        <b>{q ? 'Found' : group ?? (panel ? 'Controls' : 'Functions and controls')}</b>
+        <button aria-label="Close the palette" onClick={togglePalette}>✕</button>
       </div>
-    </>
+      <input ref={find} placeholder="Find" aria-label="Find in the palette" value={q} onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } if (e.key === 'Enter' && list?.[0]) { place(list[0]); e.currentTarget.blur() } }} />
+      <fieldset className="tiles" disabled={panel && running}>
+        {list ? <>
+          {group === 'Sub-VIs' && !q && !panel && <>
+            <button className="tile" disabled={!some} onClick={createSub} data-tip="Create from the selection|Turns the selected blocks into one block."><i>▣+</i><span>From selection</span></button>
+            <button className="tile" onClick={fromFile} data-tip="From a file|Puts a saved program in as a block."><i><Icon name="open" /></i><span>From a file</span></button>
+          </>}
+          {list.map((e) => <Tile key={e.title + (e.props?.sub ?? '')} e={e} pick={place} />)}
+          {!list.length && <p>Nothing of that name.</p>}
+        </> : [...left, ...right].filter(([name]) => name === 'Sub-VIs' ? !panel : of(name).some(ok)).map(([name, sign, colour]) => (
+          <button key={name} className="tile group" onClick={() => setGroup(name)} aria-label={name}><i style={{ color: colour }}>{sign}</i><span>{name}</span></button>
+        ))}
+      </fieldset>
+    </aside>
+  )
+}
+function Tile({ e, pick }: { e: Entry; pick: (e: Entry) => void }) {
+  const held = use((s) => s.placing === e || s.drawing === e.kind)
+  return (
+    <button className={`tile ${held ? 'on' : ''}`} data-tip={help(e)} aria-label={e.title} aria-pressed={held}
+      onPointerDown={(p) => { if (p.button === 0 && role === 'diagram') { (p.target as Element).releasePointerCapture?.(p.pointerId); pick(e) } }}
+      onClick={(c) => { if (role === 'panel' || c.detail === 0) pick(e) }}>
+      <i style={{ color: e.colour, borderColor: e.colour }}>{e.symbol}</i><span>{e.title}</span>
+    </button>
+  )
+}
+
+export function RightBar() {
+  const [open, setOpen, at] = useDrawer()
+  return (
+      <div className="side right">
+        {open && <aside className="drawer items" style={at} aria-label={open}>{of(open).map((e) => <Item key={e.title} e={e} />)}</aside>}
+        <Strip groups={right} open={open} choose={setOpen} side="right" />
+      </div>
   )
 }

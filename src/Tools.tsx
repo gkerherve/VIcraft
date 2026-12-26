@@ -21,7 +21,7 @@ export function ToolBox() {
   const tool = use((s) => s.tool)
   return (
     <div className="zoom tools" role="toolbar" aria-label="Tools" onPointerDown={(e) => e.stopPropagation()}>
-      {tools.map(([t, icon, name, help], k) => <button key={t} className={tool === t ? 'on' : ''} aria-pressed={tool === t} aria-label={name} data-tip={`${name}|${help}|Key ${k + 1}${k ? '. Escape goes back to Automatic.' : ''}`} onClick={() => setTool(t)}><Icon name={icon} /></button>)}
+      {tools.map(([t, icon, name, help], k) => <button key={t} className={tool === t ? 'on' : ''} aria-pressed={tool === t} aria-label={name} data-tip={`${name}|${help}|${k ? `Key ${k + 1}, or Tab for the next tool. Escape goes back to Automatic.` : 'Key 1 or Escape. Tab picks a tool by hand.'}`} onClick={() => setTool(t)}><Icon name={icon} /></button>)}
     </div>
   )
 }
@@ -109,7 +109,7 @@ export function Asked() {
       <td>{from ? value(from) : own != null ? <output>{brief(own)}</output> : <i>not wired</i>}</td></tr>
   }
   const list = [...inputs(n).map((p) => row(p, 'in')), ...outputs(n).map((p) => row(p, 'out'))]
-  const about = ({ while: 'Repeats what is inside until its stop terminal gets True.', for: 'Repeats what is inside N times.', case: 'Runs one of its frames, chosen by the value at “?”.', sequence: 'Runs its frames one after the other.', subvi: 'A block with a program of its own. Double-click it to open it.' } as Record<string, string>)[n.kind]
+  const about = ({ while: 'Repeats what is inside until its stop terminal gets True.', for: 'Repeats what is inside N times.', case: 'Runs one of its frames, chosen by the value at “?”.', sequence: 'Runs its frames one after the other.', event: 'Waits for a change of a control or for the timeout, then runs the frame for it.', subvi: 'A block with a program of its own. Double-click it to open it.' } as Record<string, string>)[n.kind]
     ?? (s.panel ? `${s.panel === 'control' ? 'A control' : 'An indicator'} on the Front Panel.` : '')
   return (
     <div className="asked">
@@ -122,4 +122,9 @@ export function Asked() {
   )
 }
 export const toolKey = (k: string) => { const t = tools[+k - 1]; if (t) setTool(t[0]); return !!t }
+/** From one tool to the next; Automatic is left out, Escape goes back to it. */
+export const nextTool = (by: number) => {
+  const own = tools.slice(1).map((t) => t[0]), k = own.indexOf(get().tool)
+  setTool(own[k < 0 ? (by > 0 ? 0 : own.length - 1) : (k + by + own.length) % own.length])
+}
 export const clearTool = () => { if (get().tool !== 'auto') setTool('auto'); set({ wiring: null }) }

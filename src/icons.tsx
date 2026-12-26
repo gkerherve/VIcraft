@@ -23,9 +23,9 @@ const paths: Record<string, React.ReactNode> = {
   ask: <><circle cx="8" cy="8" r="6" /><path d="M6.200 6.300a1.900 1.900 0 1 1 2.700 1.800c-.6.300-.9.600-.9 1.300M8 11.300v.2" /></>,
   probe: <><path d="M2.500 13.500 7 9M6 6l4 4M7 5l4 4 2-2a2.800 2.800 0 0 0-4-4z" /></>,
   break: <circle cx="8" cy="8" r="5" fill="#d43030" stroke="none" />,
+  palette: <><path d="M5 4V2.500h9V11h-2" /><rect x="2" y="5" width="9" height="9" rx="1.200" /><path d="M2 7.800h9M5 10h.1M8 10h.1M5 12h.1M8 12h.1" /></>,
   grid: <path d="M2.500 2.500h11v11h-11zM6.200 2.500v11M9.800 2.500v11M2.500 6.200h11M2.500 9.800h11" />,
   find: <path d="M7 11.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM10.300 10.300 14 14" />,
-  properties: <path d="M2 4.500h7M12 4.500h2M2 11.500h2M7 11.500h7M9 3v3h3V3zM4 10v3h3v-3z" />,
 }
 export const Icon = ({ name }: { name: string }) => (
   <svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.400" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{paths[name]}</svg>

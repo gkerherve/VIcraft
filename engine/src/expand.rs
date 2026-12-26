@@ -55,6 +55,10 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
         let inside = |id: &str| format!("{}/{id}", n.id);
         for q in &mut own {
             q.id = inside(&q.id);
+            if q.kind == "event" {
+                let frames = q.frames().iter().map(|l| l.split(',').map(|w| w.trim().strip_prefix("change:").map_or(w.into(), |c| format!("change:{}", inside(c)))).collect::<Vec<_>>().join(",")).collect::<Vec<_>>();
+                q.props.insert("frames".into(), json!(frames));
+            }
             q.parent = Some(q.parent.as_ref().map_or(n.id.clone(), |p| inside(p)));
         }
         for w in &mut ways {
@@ -150,7 +154,7 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
             let (mut cur, mut at) = ((feed.from.node, feed.from.port), (feed.parent.clone().unwrap(), frame));
             for (s, outside) in up(&own, &feed.parent) {
                 let q = own.iter_mut().find(|q| q.id == s).unwrap();
-                let case = q.kind == "case";
+                let case = q.kind == "case" || q.kind == "event";
                 q.tunnels.push(tunnel(&id, TunnelKind::Out, case));
                 let parent = q.parent.clone().unwrap();
                 wire(&mut ways, &at.0, at.1, (&cur.0, cur.1.clone()), (&s, format!("{id}:a")));

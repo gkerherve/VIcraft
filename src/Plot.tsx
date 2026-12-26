@@ -1,6 +1,6 @@
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import type { Node } from './model'
-import { get, refresh, set, type Trace, useLive, widths } from './store'
+import { get, refresh, set, type Trace, use, useLive, widths } from './store'
 
 const inks = ['#ff9d2e', '#4fb3ff', '#5fd38a', '#ff6fb1', '#e6d04a', '#b48cff']
 
@@ -197,6 +197,7 @@ export function Plot({ n }: { n: Node }) {
     g.restore()
   }, [chart, value, w, h, n.props, n.kind, n.id, zoom, mouse, from])
 
+  const movable = use((s) => !s.running && s.selected.has(n.id))
   const place = (e: { clientX: number; clientY: number }) => {
     const r = canvas.current!.getBoundingClientRect(), s = canvas.current!.clientWidth / r.width
     return { x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * s }
@@ -204,6 +205,8 @@ export function Plot({ n }: { n: Node }) {
   const look = (b: Box | null) => { setZoom(b); requestAnimationFrame(refresh) }
   const down = (e: RPointer) => {
     if (e.button !== 0) return
+    // One that is selected is moved like any other thing; the first press selects it.
+    if (!get().running && get().selected.has(n.id)) return
     e.stopPropagation()
     if (!get().running) set({ selected: new Set([n.id]) })
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -232,6 +235,6 @@ export function Plot({ n }: { n: Node }) {
     c.addEventListener('wheel', wheel, { passive: false })
     return () => c.removeEventListener('wheel', wheel)
   }, [])
-  return <canvas ref={canvas} className="plot" title={zoom ? 'Double-click to see all' : 'Drag a box or use the wheel to zoom'} onPointerDown={down} onPointerUp={up}
+  return <canvas ref={canvas} className={`plot ${movable ? 'movable' : ''}`} title={zoom ? 'Double-click to see all' : movable ? 'Drag to move it. The wheel zooms.' : 'Drag a box or use the wheel to zoom'} onPointerDown={down} onPointerUp={up}
     onPointerMove={(e) => setMouse(place(e))} onPointerLeave={() => setMouse(null)} onDoubleClick={() => look(null)} />
 }

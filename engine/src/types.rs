@@ -41,6 +41,17 @@ fn rep(n: &Node) -> Type {
     if n.text("rep") == "i32" { Type::I32 } else { Type::Dbl }
 }
 
+/// What a control on the front panel gives.
+pub fn control(n: &Node) -> Option<Type> {
+    match n.kind.as_str() {
+        "num_control" => Some(rep(n)),
+        "bool_control" => Some(Type::Bool),
+        "str_control" => Some(Type::Str),
+        "array_control" => Type::parse(n.text("type")),
+        _ => None,
+    }
+}
+
 pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
     let mut t: HashMap<Source, Type> = HashMap::new();
     // Types flow along wires, and round loops through shift registers, so
@@ -104,6 +115,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 "while" => sink("stop", 0, &fixed(Type::Bool)),
                 "for" => sink("N", 0, &fixed(Type::I32)),
                 "sequence" => {}
+                "event" => sink("timeout", 0, &fixed(Type::I32)),
                 _ => sink("?", 0, &|h| match h {
                     Type::Bool | Type::I32 | Type::Str | Type::Err => Ok(None),
                     Type::Dbl => Ok(Some(Type::I32)),
@@ -218,6 +230,17 @@ fn structure(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(S
     }
     if n.kind == "for" {
         out.push(("n".into(), Type::I32));
+    }
+    if n.kind == "event" {
+        out.push(("time".into(), Type::Dbl));
+        for (f, label) in n.frames().iter().enumerate() {
+            // The value before and after, if all its controls are of one type.
+            let all: Vec<_> = changes(label).map(|id| g.nodes.iter().find(|c| c.id == id).and_then(control)).collect();
+            if let Some(Some(ty)) = all.first() && all.iter().all(|t| t.as_ref() == Some(ty)) {
+                out.push((format!("new:{f}"), ty.clone()));
+                out.push((format!("old:{f}"), ty.clone()));
+            }
+        }
     }
     for q in &n.tunnels {
         let b = format!("{}:b", q.id);

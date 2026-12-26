@@ -64,17 +64,7 @@ impl App {
             "set" => {
                 let now = self.current.lock().unwrap();
                 let Some((run, _)) = now.as_ref() else { return Ok(Value::Null) };
-                let id = args["id"].as_str().unwrap_or("");
-                let s = &run.program.panel;
-                if let (Some(k), Some(v)) = (s.nums.iter().position(|n| n.0 == id), args["value"].as_f64()) {
-                    run.panel.set_num(k as u32, v);
-                } else if let (Some(k), Some(v)) = (s.flags.iter().position(|n| n.0 == id), args["value"].as_bool()) {
-                    run.panel.set_flag(k as u32, v);
-                } else if let (Some(k), Some(v)) = (s.vals.iter().position(|n| n.0 == id), args["value"].as_str()) {
-                    run.panel.set_val(k as u32, Datum::text(v));
-                } else if let (Some(k), Some(t)) = (s.vals.iter().position(|n| n.0 == id), s.lists.iter().find(|l| l.0 == id)) {
-                    run.panel.set_val(k as u32, Datum::from_json(&t.1, &args["value"]));
-                }
+                run.set(args["id"].as_str().unwrap_or(""), &args["value"]);
                 Ok(Value::Null)
             }
             "snapshot" => {
@@ -128,7 +118,8 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         .collect();
     let loops: Map<String, Value> =
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
-    let mut all = json!({ "running": running, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
+    let (time, cpu) = r.work();
+    let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
     if r.watch.load(Relaxed) > 0 && args["watch"] != false {
         let (seen, lit) = r.watched();
         all["wires"] = seen.iter().map(|(k, v)| (k.clone(), v.to_json())).collect::<Map<_, _>>().into();

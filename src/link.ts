@@ -41,6 +41,10 @@ export async function windows(what: 'switch' | 'tile' | 'quit') {
   if (!opened || opened.closed) opened = window.open(`${location.pathname}?panel`, 'klab-panel', 'width=820,height=640')
   opened?.focus()
 }
+declare const __VERSION__: string
+/** kLab and its version, for the titles. */
+export const product = `kLab ${typeof __VERSION__ === 'string' ? __VERSION__ : ''}`
+
 export async function title(text: string) {
   document.title = text
   if (inApp) await (await import('@tauri-apps/api/window')).getCurrentWindow().setTitle(text)

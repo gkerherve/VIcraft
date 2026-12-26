@@ -558,3 +558,59 @@ fn breakpoints_and_single_steps() {
     go("abort");
     wait(&app, |s| s["running"] == false && s["paused"] == false);
 }
+
+/// A loop round an event structure: Gain, OK and the timeout, which counts.
+fn eventful(timeout: i32) -> Value {
+    let mut p = program(&[
+        ("gain", "num_control", "", json!({"value": 1.0, "rep": "dbl"})), ("z", "num_const", "", i(0)),
+        ("l", "while", "", json!({"tunnels": ["c shift"]})),
+        ("e", "event", "l", json!({"frames": ["timeout", "change:gain", "change:ok"], "timeout": timeout, "tunnels": ["c in", "n out", "stop out default"]})),
+        ("a", "inc", "e", none()),
+        ("new", "num_indicator", "e#1", none()), ("old", "num_indicator", "e#1", none()), ("w", "wait", "e#1", json!({"milliseconds": 40})), ("b", "inc", "e#1", none()),
+        ("ok", "bool_control", "e#2", json!({"action": "latch"})), ("n", "num_indicator", "l", none()),
+    ], &["z.value>l.c:init", "l|l.c:get>e.c:a", "l|e.n:b>l.c:put", "l|e.n:b>n.value", "l|e.stop:b>l.stop",
+        "e|e.c:b>a.x", "e|a.x+1>e.n:a", "e#1|e.new:1>new.value", "e#1|e.old:1>old.value", "e#1|e.c:b>b.x", "e#1|b.x+1>e.n:a",
+        "e#2|ok.value>e.stop:a", "e#2|e.c:b>e.n:a"]);
+    p["nodes"][3]["inputs"] = json!({"timeout": timeout});
+    p
+}
+
+#[test]
+fn event_structures_wait_for_the_user() {
+    let app = App::default();
+    let set = |id: &str, v: Value| { app.call("set", json!({"id": id, "value": v})).unwrap(); };
+    app.call("run", json!({ "program": eventful(-1), "watch": 1 })).unwrap();
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(wait(&app, |_| true)["values"]["n"], 0.0); // nothing happens by itself
+    // Changes that come while it is busy wait their turn; none is lost.
+    for v in [2.0, 3.0, 3.0, 4.0] { set("gain", json!(v)); }
+    let s = wait(&app, |s| s["values"]["n"] == 3.0);
+    assert_eq!((&s["values"]["new"], &s["values"]["old"]), (&json!(4.0), &json!(3.0)));
+    // Pressing the button ends the loop, and the button springs back.
+    set("ok", json!(true));
+    let s = wait(&app, |s| s["running"] == false);
+    assert_eq!((&s["values"]["n"], &s["values"]["ok"], &s["failure"]), (&json!(3.0), &json!(false), &Value::Null));
+    // While it waits it takes next to no work, and can be stopped at once.
+    app.call("run", json!({ "program": eventful(-1) })).unwrap();
+    assert!(app.call("snapshot", none()).unwrap()["time"].as_f64().unwrap() < 5.0);
+    let at = Instant::now();
+    app.call("abort", none()).unwrap();
+    assert!(at.elapsed() < Duration::from_millis(200));
+    // The timeout.
+    app.call("run", json!({ "program": eventful(5) })).unwrap();
+    wait(&app, |s| s["values"]["n"].as_f64().unwrap() > 5.0);
+    app.call("abort", none()).unwrap();
+}
+
+#[test]
+fn event_structures_say_what_is_wrong() {
+    let with = |frames: Value| { let mut p = eventful(-1); p["nodes"][3]["props"]["frames"] = frames; problems(p).join(" ") };
+    assert_eq!(with(json!(["timeout", "change:gain", "change:ok"])), "");
+    assert!(with(json!(["timeout", "change:gain", ""])).contains("Frame 2 waits for nothing yet"));
+    assert!(with(json!(["timeout", "change:gain", "change:gone"])).contains("frame 2 waits for is gone"));
+    assert!(with(json!(["timeout", "change:gain", "change:ok,change:gain"])).contains("Two frames wait for"));
+    assert!(with(json!(["timeout", "change:gain,change:ok", "timeout"])).contains("different types"));
+    let mut p = eventful(5);
+    p["nodes"][3]["props"]["frames"] = json!(["change:x", "change:gain", "change:ok"]);
+    assert!(problems(p).join(" ").contains("no frame for it"));
+}

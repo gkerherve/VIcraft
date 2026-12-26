@@ -66,7 +66,7 @@ export function connect(doc: Doc, from: Term, to: Term, type?: string): Doc {
     let t = reuse(n, kind)
     if (!t) {
       // As in LabVIEW: a For loop indexes unless told otherwise.
-      t = { id: newId('t'), kind, y: free(n, y - n.y), index: n.kind === 'for' && (kind === 'out' || isArray(type)) }
+      t = { id: newId('t'), kind, y: free(n, y - n.y), index: n.kind === 'for' && (kind === 'out' || isArray(type)), ...(n.kind === 'event' && kind === 'out' ? { default: true } : {}) }
       n.tunnels = [...(n.tunnels ?? []), t]
     }
     if (t.index) type = kind === 'in' ? type?.slice(1, -1) : type && `[${type}]`
@@ -239,6 +239,32 @@ function panelSpot(d: Doc, n: Node) {
     for (let x = 20; x + w <= 660; x += 20) if (!taken.some((r) => x < r.x + r.w + 10 && x + w + 10 > r.x && y < r.y + r.h + 10 && y + h + 10 > r.y)) return { x, y, w, h }
 }
 
+/** Put on the front panel: its terminal goes below all there is on the diagram. */
+export function addOnPanel(doc: Doc, kind: string, props: Props | undefined, x?: number, y?: number): [Doc, Node] {
+  const top = doc.nodes.filter((n) => !n.parent)
+  const under = top.length ? Math.max(...top.map((n) => n.y + size(n).h)) + 40 : 60, left = top.length ? Math.min(...top.map((n) => n.x)) : 40
+  const [d, n] = add(doc, kind, left, under, { props })
+  if (x === undefined || y === undefined) return [d, n]
+  const placed = { ...n, panel: { ...n.panel!, x, y } }
+  return [{ ...d, nodes: d.nodes.map((q) => (q.id === n.id ? placed : q)) }, placed]
+}
+
+/** Moves nodes on the diagram, with what is in them; they may enter or leave a structure. */
+export function nudge(doc: Doc, ids: Set<string>, dx: number, dy: number): Doc {
+  const own = new Set(doc.nodes.filter((n) => ids.has(n.id)).map((n) => n.id))
+  if (!own.size) return doc
+  const all = descendants(doc, own)
+  return settle(follow(doc, { ...doc, nodes: doc.nodes.map((n) => (all.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }), own)
+}
+/** The same on the front panel, where nothing goes past the top left corner. */
+export function nudgePanel(doc: Doc, ids: Set<string>, dx: number, dy: number): Doc {
+  const own = doc.nodes.filter((n) => ids.has(n.id) && n.panel)
+  if (!own.length) return doc
+  dx = Math.max(dx, -Math.min(...own.map((n) => n.panel!.x)))
+  dy = Math.max(dy, -Math.min(...own.map((n) => n.panel!.y)))
+  return { ...doc, nodes: doc.nodes.map((n) => (own.includes(n) ? { ...n, panel: { ...n.panel!, x: n.panel!.x + dx, y: n.panel!.y + dy } } : n)) }
+}
+
 /** A structure drawn around nodes takes them in. */
 export function addStructure(doc: Doc, kind: string, r: { x: number; y: number; w: number; h: number }): [Doc, Node] {
   const [d, n] = add(doc, kind, r.x, r.y, { w: Math.max(120, Math.round(r.w)), h: Math.max(90, Math.round(r.h)), tunnels: [], show: kind === 'case' ? 1 : undefined })
@@ -269,6 +295,7 @@ export function addFrame(d: Doc, id: string): Doc {
   return change(d, id, (n) => {
     const list = frames(n)
     if (n.kind === 'sequence') return { props: { ...n.props, frames: [...list, ''].map((_, k) => String(k)) }, show: list.length }
+    if (n.kind === 'event') return { props: { ...n.props, frames: [...list, ''] }, show: list.length }
     const nums = list.flatMap((l) => l.match(/-?\d+/g) ?? []).map(Number)
     const label = !list.includes('True') ? (list.includes('False') ? 'True' : nums.length ? String(Math.max(...nums) + 1) : `"${list.length}"`) : 'Default'
     return { props: { ...n.props, frames: [...list, label] }, show: list.length }
@@ -279,10 +306,15 @@ export function removeFrame(d: Doc, id: string, f: number): Doc {
   if (frames(n).length < 2) return d
   const gone = descendants(d, new Set(d.nodes.filter((q) => q.parent === id && q.frame === f).map((q) => q.id)))
   const shift = <T extends Diagram>(q: T): T => (q.parent === id && q.frame > f ? { ...q, frame: q.frame - 1 } : q)
+  // An event frame's own terminals are named after its number.
+  const port = (w: Wire): Wire => {
+    const m = n.kind === 'event' && w.from.node === id && w.from.port.match(/^(new|old):(\d+)$/)
+    return m && +m[2] > f ? { ...w, from: { node: id, port: `${m[1]}:${+m[2] - 1}` } } : w
+  }
   return tidy({
     ...d,
     nodes: d.nodes.filter((q) => !gone.has(q.id)).map(shift).map((q) => (q.id === id ? { ...q, props: { ...q.props, frames: frames(q).filter((_, k) => k !== f).map((l, k) => (q.kind === 'sequence' ? String(k) : l)) }, show: Math.max(0, f - 1) } : q)),
-    wires: d.wires.filter((w) => !(w.parent === id && w.frame === f) && !(w.parent && gone.has(w.parent))).map(shift),
+    wires: d.wires.filter((w) => !(w.parent === id && w.frame === f) && !(w.parent && gone.has(w.parent))).map(shift).map(port),
   })
 }
 
@@ -292,6 +324,8 @@ export function duplicate(d: Doc, ids: Set<string>, by = 20): [Doc, Set<string>]
   const nodes = d.nodes.filter((n) => all.has(n.id)).map((n) => ({ ...structuredClone(n), id: name.get(n.id)!, parent: n.parent && (name.get(n.parent) ?? n.parent), x: n.x + by, y: n.y + by, panel: undefined as Node['panel'] }))
   let out: Doc = { ...d, nodes: [...d.nodes] }
   for (const n of nodes) {
+    // An event structure listens to the copies of the controls it is copied with.
+    if (n.kind === 'event') n.props.frames = n.props.frames.map((l: string) => l.replace(/change:([^,\s]+)/g, (_, c) => `change:${name.get(c) ?? c}`))
     if (spec(n.kind).panel) {
       n.label = freshLabel(out, n)
       n.panel = panelSpot(out, n)

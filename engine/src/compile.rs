@@ -127,6 +127,25 @@ pub struct Frame {
     pub leave: Vec<(u32, u32)>,
 }
 
+/// An event structure waits before it picks a frame.
+#[derive(Debug)]
+pub struct Waits {
+    /// Its place in `Compiled::events`.
+    pub queue: u32,
+    pub timeout: u32,
+    pub on_timeout: Option<usize>,
+    /// The slots in each frame for the time, the new and the old value.
+    pub gives: Vec<[u32; 3]>,
+}
+
+/// A control whose changes an event structure waits for.
+#[derive(Debug)]
+pub struct Watched {
+    pub control: String,
+    pub ty: Type,
+    pub frame: usize,
+}
+
 #[derive(Debug)]
 pub struct Case {
     pub pick: u32,
@@ -137,6 +156,7 @@ pub struct Case {
     /// Its registers, which carry values from frame to frame in the slots
     /// they come out at: that slot, and what it starts with.
     pub carry: Vec<(u32, Option<u32>, Value)>,
+    pub waits: Option<Waits>,
 }
 
 #[derive(Debug, Default)]
@@ -145,6 +165,8 @@ pub struct Compiled {
     pub blocks: Vec<Block>,
     pub loops: Vec<Loop>,
     pub cases: Vec<Case>,
+    /// What each event structure waits for.
+    pub events: Vec<Vec<Watched>>,
     pub ids: Vec<String>,
     pub labels: Vec<String>,
     pub ports: Vec<crate::serial::Settings>,
@@ -240,7 +262,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
         if n.tunnels.iter().any(|t| !seen.insert(&t.id)) {
             bad.push(at(n, "Two tunnels have the same id."));
         }
-        if n.kind == "case" && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift) || !n.is_loop() && n.tunnels.iter().any(|t| t.index) {
+        if matches!(n.kind.as_str(), "case" | "event") && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift) || !n.is_loop() && n.tunnels.iter().any(|t| t.index) {
             bad.push(at(n, "Only loops have shift registers and indexing tunnels."));
         }
     }
@@ -278,7 +300,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
             on("This wire has a loose end.");
             continue;
         };
-        let from = if home[a] == d && outer(&nodes[a]).1.contains(&w.from.port) || d.0 == a && inner(&nodes[a]).1.contains(&w.from.port) {
+        let from = if home[a] == d && outer(&nodes[a]).1.contains(&w.from.port) || d.0 == a && inner(&nodes[a], d.1).1.contains(&w.from.port) {
             (a, w.from.port.clone())
         } else {
             on("This wire has a loose end.");
@@ -286,7 +308,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
         };
         let to = if home[b] == d && outer(&nodes[b]).0.contains(&w.to.port) {
             (b, w.to.port.clone(), 0)
-        } else if d.0 == b && inner(&nodes[b]).0.contains(&w.to.port) {
+        } else if d.0 == b && inner(&nodes[b], d.1).0.contains(&w.to.port) {
             (b, w.to.port.clone(), d.1)
         } else {
             on("This wire has a loose end.");
@@ -324,6 +346,7 @@ fn outer(n: &Node) -> (Vec<String>, Vec<String>) {
     match n.kind.as_str() {
         "for" => a.push("N".into()),
         "case" => a.push("?".into()),
+        "event" => a.push("timeout".into()),
         _ => {}
     }
     for t in &n.tunnels {
@@ -339,8 +362,8 @@ fn outer(n: &Node) -> (Vec<String>, Vec<String>) {
     (a, b)
 }
 
-/// The ports of a structure seen from inside it: inputs, outputs.
-fn inner(n: &Node) -> (Vec<String>, Vec<String>) {
+/// The ports of a structure seen from inside one of its frames: inputs, outputs.
+fn inner(n: &Node, frame: usize) -> (Vec<String>, Vec<String>) {
     let (mut a, mut b) = (vec![], vec![]);
     if n.is_loop() {
         b.push("i".into());
@@ -348,6 +371,12 @@ fn inner(n: &Node) -> (Vec<String>, Vec<String>) {
     match n.kind.as_str() {
         "while" => a.push("stop".into()),
         "for" => b.push("n".into()),
+        "event" => {
+            b.push("time".into());
+            if changes(&n.frames()[frame]).next().is_some() {
+                b.extend([format!("new:{frame}"), format!("old:{frame}")]);
+            }
+        }
         _ => {}
     }
     for t in &n.tunnels {
@@ -427,7 +456,7 @@ impl Builder<'_> {
 
         // A slot for each output, and a place for the step that fills it.
         if d.0 != TOP {
-            for port in inner(&nodes[d.0]).1 {
+            for port in inner(&nodes[d.0], d.1).1 {
                 let label = self.label(d.0, &port);
                 let s = b.slot(self.blank(d.0, &port), label, None);
                 b.of.insert((d.0, port), s);
@@ -582,7 +611,7 @@ impl Builder<'_> {
                 Some(s) => {
                     from.insert(port.clone(), s);
                 }
-                None if self.g.feed.contains_key(&(k, port.clone(), 0)) || port.ends_with(":init") || port == "N" => {}
+                None if self.g.feed.contains_key(&(k, port.clone(), 0)) || port.ends_with(":init") || port == "N" || port == "timeout" => {}
                 None if port == "?" => self.bad.push(at(n, "Wire something to the case selector (?).")),
                 None => self.bad.push(at(n, "Nothing is wired to one of its input tunnels.")),
             }
@@ -614,13 +643,18 @@ impl Builder<'_> {
         } else {
             let labels = n.frames();
             let all = n.kind == "sequence";
-            let (frames, default) = if all {
+            let mut waits = None;
+            let (frames, default) = if n.kind == "event" {
+                let (frames, w) = self.events(b, k, &labels, from.get("timeout").copied());
+                waits = Some(w);
+                (frames, 0)
+            } else if all {
                 (labels.iter().map(|_| Frame { body: 0, when: vec![], enter: vec![], leave: vec![] }).collect(), 0)
             } else {
                 let pick = self.g.type_at(&self.types.source, k, "?").cloned();
                 self.frames(n, &labels, pick.as_ref())
             };
-            let mut c = Case { pick: from.get("?").copied().unwrap_or(0), frames, default, all, carry: vec![] };
+            let mut c = Case { pick: from.get("?").copied().unwrap_or(0), frames, default, all, carry: vec![], waits };
             for t in n.tunnels.iter().filter(|_| all) {
                 let port = |p: &str| format!("{}:{p}", t.id);
                 let writers = |p: &str| (0..labels.len()).filter(|&f| self.g.feed.contains_key(&(k, port(p), f))).count();
@@ -656,12 +690,54 @@ impl Builder<'_> {
             Op::Case(at as u32)
         };
         let heavy = match op {
-            Op::Case(c) => self.done.cases[c as usize].frames.iter().any(|f| self.done.blocks[f.body].steps.iter().any(|s| s.heavy || matches!(s.op, Op::Wait | Op::Metronome))),
+            Op::Case(c) => self.done.cases[c as usize].waits.is_some() || self.done.cases[c as usize].frames.iter().any(|f| self.done.blocks[f.body].steps.iter().any(|s| s.heavy || matches!(s.op, Op::Wait | Op::Metronome))),
             _ => true,
         };
         let mut reads: Vec<u32> = from.into_values().collect();
         reads.sort();
         Step { op, ins: reads.into(), out: out.into(), blank: [].into(), node: k as u32, caught: false, heavy }
+    }
+
+    /// What each frame of an event structure waits for.
+    fn events(&mut self, b: &mut Draft, k: usize, labels: &[String], timeout: Option<u32>) -> (Vec<Frame>, Waits) {
+        let n = &self.g.nodes[k];
+        let (mut list, mut on_timeout): (Vec<Watched>, _) = (vec![], None);
+        for (frame, label) in labels.iter().enumerate() {
+            let mut some = false;
+            for word in label.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+                some = true;
+                if word == "timeout" {
+                    if on_timeout.replace(frame).is_some() {
+                        self.bad.push(at(n, "Two frames are for the timeout."));
+                    }
+                    continue;
+                }
+                let id = word.strip_prefix("change:").unwrap_or(word);
+                match self.g.nodes.iter().find(|c| c.id == id).and_then(|c| Some((c, types::control(c)?))) {
+                    Some((c, _)) if list.iter().any(|w| w.control == id) => self.bad.push(at(n, format!("Two frames wait for “{}”.", c.label))),
+                    Some((_, ty)) => list.push(Watched { control: id.into(), ty, frame }),
+                    None if id.contains('/') => self.bad.push(at(n, "In a sub-VI nobody can change the controls, so an event structure there can only wait for its timeout.")),
+                    None => self.bad.push(at(n, format!("The control that frame {frame} waits for is gone. Click the frame's name to choose another."))),
+                }
+            }
+            if !some {
+                self.bad.push(at(n, format!("Frame {frame} waits for nothing yet. Click its name to choose what it is for.")));
+            }
+            for port in [format!("new:{frame}"), format!("old:{frame}")] {
+                let source = (k, port);
+                if !self.types.source.contains_key(&source) && self.g.feed.values().any(|f| f.source == source) && changes(label).all(|c| self.g.nodes.iter().any(|q| q.id == c)) {
+                    self.bad.push(at(n, format!("Frame {frame} is for controls of different types, so it cannot give their value. Read the controls themselves.")));
+                }
+            }
+        }
+        let fixed = n.inputs.get("timeout").and_then(|v| v.as_i64()).unwrap_or(-1);
+        if on_timeout.is_none() && (timeout.is_some() || fixed >= 0) {
+            self.bad.push(at(n, "It has a timeout but no frame for it."));
+        }
+        let timeout = timeout.unwrap_or_else(|| b.slot(Value::Int(fixed as i32), u32::MAX, None));
+        self.done.events.push(list);
+        let frames = labels.iter().map(|_| Frame { body: 0, when: vec![], enter: vec![], leave: vec![] }).collect();
+        (frames, Waits { queue: self.done.events.len() as u32 - 1, timeout, on_timeout, gives: vec![[u32::MAX; 3]; labels.len()] })
     }
 
     /// Reads the frames' labels: "True", "0", "1, 2", "3..5", "abc", "Default".
@@ -765,6 +841,9 @@ impl Builder<'_> {
                 }
             }
             return;
+        }
+        if let Some(w) = &mut self.done.cases[c].waits {
+            w.gives[frame] = ["time".into(), format!("new:{frame}"), format!("old:{frame}")].map(|p| b.of.get(&(k, p)).copied().unwrap_or(u32::MAX));
         }
         let (mut e, mut l) = (0, 0);
         for t in &n.tunnels {

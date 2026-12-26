@@ -196,7 +196,7 @@ export function cleanUp(doc: Doc): Doc {
   function fit(n: Node) {
     let w = 0, h = 0
     for (let f = 0; f < frames(n).length; f++) {
-      const e = lay({ parent: n.id, frame: hasFrames(n) ? f : 0 }, n.x + 50, n.y + 30)
+      const e = lay({ parent: n.id, frame: hasFrames(n) ? f : 0 }, n.x + (n.kind === 'event' ? 84 : 50), n.y + 30)
       w = Math.max(w, e.x - n.x + 50)
       h = Math.max(h, e.y - n.y + (isLoop(n) ? 36 : 26))
     }

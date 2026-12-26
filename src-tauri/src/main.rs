@@ -99,7 +99,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("step", "Step", "F10")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
     ])?;
     let view = Submenu::with_items(app, "View", true, &[
-        &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?, &line()?, &item("grid", "Snap to Grid", "CmdOrCtrl+G")?,
+        &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?, &line()?, &item("palette", "Floating Palette", "CmdOrCtrl+K")?, &item("grid", "Snap to Grid", "CmdOrCtrl+G")?,
     ])?;
     let window = Submenu::with_items(app, "Window", true, &[
         &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Tile Left and Right", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,

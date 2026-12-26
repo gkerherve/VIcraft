@@ -13,6 +13,7 @@
  {"kind": "while", "title": "While Loop", "group": "Structures", "in": [], "out": []},
  {"kind": "for", "title": "For Loop", "group": "Structures", "in": [], "out": []},
  {"kind": "case", "title": "Case Structure", "group": "Structures", "in": [], "out": [], "props": {"frames": ["False", "True"]}},
+ {"kind": "event", "title": "Event Structure", "group": "Structures", "in": [{"name": "timeout", "label": "timeout (ms), -1 waits for ever", "type": "i32", "default": -1}], "out": [], "props": {"frames": ["timeout"]}},
  {"kind": "sequence", "title": "Sequence Structure", "group": "Structures", "in": [], "out": [], "props": {"frames": ["0", "1"]}},
  {"kind": "num_const", "title": "Numeric constant", "group": "Numeric", "in": [], "out": [{"name": "value", "type": "rep"}], "props": {"value": 0, "rep": "dbl"}},
  {"kind": "add", "title": "Add", "group": "Numeric", "symbol": "+", "in": [{"name": "x", "type": "N"}, {"name": "y", "type": "N"}], "out": [{"name": "x+y", "type": "N"}]},

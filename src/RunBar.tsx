@@ -2,7 +2,8 @@
 // when the pointer rests on a button.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
-import { toggleGrid, use } from './store'
+import { role } from './link'
+import { toggleGrid, togglePalette, use } from './store'
 
 export function RunBar({ act, step }: { act: (name: string) => void; step?: boolean }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
@@ -13,7 +14,6 @@ export function RunBar({ act, step }: { act: (name: string) => void; step?: bool
       <button className={`pause ${paused ? 'on' : ''}`} aria-pressed={paused} disabled={!running} onClick={() => act('pause')} data-tip="Pause|Holds the program where it is. Outputs stay as they are. Click again to go on." aria-label="Pause"><Icon name="pause" /></button>
       {step && <button className="step" disabled={!paused} onClick={() => act('step')} data-tip="Step|While paused: runs one block, then pauses again. F10" aria-label="Step"><Icon name="step" /></button>}
       <button className="abort" disabled={!running} onClick={() => act('abort')} data-tip="Stop|Ends the program at once. Ctrl+." aria-label="Stop"><Icon name="stop" /></button>
-      <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status">{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
     </>
   )
 }
@@ -22,6 +22,12 @@ export function RunBar({ act, step }: { act: (name: string) => void; step?: bool
 export function GridButton() {
   const grid = use((s) => s.grid)
   return <button className={grid ? 'on' : ''} aria-pressed={grid} onClick={toggleGrid} data-tip={`Snap to grid: ${grid ? 'on' : 'off'}|Things you move or resize line up on the grid. Hold Alt to place one freely. Ctrl+G`} aria-label="Snap to grid"><Icon name="grid" /></button>
+}
+
+/** One movable window with everything in it, instead of the side bars. */
+export function PaletteButton() {
+  const on = use((s) => s.palette)
+  return <button className={on ? 'on' : ''} aria-pressed={on} onClick={togglePalette} data-tip={role === 'diagram' ? 'Floating palette|Everything in one small window you can move. The bars at the sides hide while it is open. Ctrl+K' : 'Floating palette|All controls and indicators in one small window you can move. Ctrl+K'} aria-label="Floating palette"><Icon name="palette" /></button>
 }
 
 /** Shows the `data-tip` ("name|help") of what the pointer is on. */

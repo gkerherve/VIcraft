@@ -1,15 +1,17 @@
 import { useEffect } from 'react'
 import { DiagramView, brief, copySelected, deleteSelected } from './Diagram'
 import * as E from './edit'
-import { inApp, onMenu, role, send, title, windows } from './link'
+import { inApp, onMenu, product, role, send, title, windows } from './link'
 import { hasFrames, spec } from './model'
+import { MenuView } from './Menu'
 import { PanelView } from './Panel'
 import { Icon } from './icons'
 import { cleanUp } from './tidy'
-import { GridButton, RunBar, Tip } from './RunBar'
-import { clearTool, toolKey } from './Tools'
-import { LeftBar, RightBar } from './Toolbars'
-import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, undo, use, useLive } from './store'
+import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
+import { clearTool, nextTool, toolKey } from './Tools'
+import { StatusBar } from './StatusBar'
+import { LeftBar, Palette, RightBar } from './Toolbars'
+import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, togglePalette, undo, use, useLive } from './store'
 
 const groups = ['Basics', 'Data', 'Arduino', 'Serial']
 const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
@@ -28,12 +30,13 @@ function Toolbar() {
       <button onClick={redo} disabled={!future} data-tip="Redo|Ctrl+Shift+Z" aria-label="Redo"><Icon name="redo" /></button>
       <button onClick={() => act('clean-up')} data-tip="Clean up the diagram|Sets out the blocks and wires neatly. Ctrl+U" aria-label="Clean up the diagram"><Icon name="clean" /></button>
       <GridButton />
+      <PaletteButton />
       <hr />
       <button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
       <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button>
       <button onClick={() => save()} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
       <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}</select>
-      <span className="name">{around.map((l, k) => <span key={l.key}><button className="way" onClick={() => closeSub(k)} data-tip={`Back to ${l.doc.name}`}>{l.doc.name}</button> › </span>)}{name}{changed ? ' *' : ''}</span>
+      <span className="name"><b>{product}</b> · {around.map((l, k) => <span key={l.key}><button className="way" onClick={() => closeSub(k)} data-tip={`Back to ${l.doc.name}`}>{l.doc.name}</button> › </span>)}{name}{changed ? ' *' : ''}</span>
       <button onClick={() => windows('switch')} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
       <button onClick={() => windows('tile')} data-tip="Both windows side by side|Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
@@ -82,19 +85,6 @@ function Probes() {
   )
 }
 
-function MenuView() {
-  const m = use((s) => s.menu)
-  if (!m) return null
-  const close = () => set({ menu: null })
-  return (
-    <div className="shade" onPointerDown={close} onContextMenu={(e) => (e.preventDefault(), close())}>
-      <div className="menu" role="menu" style={{ left: Math.min(m.x, innerWidth - 230), top: Math.min(m.y, innerHeight - m.items.length * 27 - 10) }} onPointerDown={(e) => e.stopPropagation()}>
-        {m.items.map((i, k) => (i ? <button key={k} role="menuitem" disabled={i.off} onClick={() => { close(); i.do?.() }}><span>{i.ticked ? '✓' : ''}</span>{i.text}</button> : <hr key={k} />))}
-      </div>
-    </div>
-  )
-}
-
 const zoom = (by: number) => void dispatchEvent(new CustomEvent('klab-zoom', { detail: by }))
 /** Everything the menu bar and the keys can ask for. */
 const acts: Record<string, () => void> = {
@@ -104,7 +94,7 @@ const acts: Record<string, () => void> = {
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
   subvi: createSub, back: () => closeSub(),
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
-  grid: toggleGrid, step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
+  grid: toggleGrid, palette: togglePalette, step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   switch: () => windows('switch'), tile: () => windows('tile'),
 }
@@ -116,10 +106,10 @@ function act(name: string) {
   last = { name, at: performance.now() }
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
   if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
-  if (role === 'panel' && !['switch', 'tile', 'grid'].includes(name)) return void send({ t: 'do', name })
+  if (role === 'panel' && !['switch', 'tile', 'grid', 'palette'].includes(name)) return void send({ t: 'do', name })
   acts[name]?.()
 }
-const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', g: 'grid', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
+const shortcuts: Record<string, string> = { z: 'undo', y: 'redo', s: 'save', o: 'open', n: 'new', r: 'run', '.': 'abort', p: 'pause', '=': 'zoom-in', '+': 'zoom-in', '-': 'zoom-out', '0': 'zoom-all', d: 'duplicate', g: 'grid', k: 'palette', e: 'switch', t: 'tile', b: 'broken', u: 'clean-up', a: 'select-all' }
 
 function keys(e: KeyboardEvent) {
   const k = e.key.toLowerCase()
@@ -136,8 +126,17 @@ function keys(e: KeyboardEvent) {
   if (typing()) return
   if (k === 'f10') return e.preventDefault(), act('step')
   if (role === 'diagram' && !e.altKey && toolKey(k)) return
+  // Tab goes through the tools, as in LabVIEW.
+  if (k === 'tab' && role === 'diagram' && !get().menu) return e.preventDefault(), nextTool(e.shiftKey ? -1 : 1)
   if (k === 'escape' && role === 'diagram') clearTool()
   if (k === 'escape') set({ wiring: null, drawing: null, placing: null, menu: null, selected: new Set() })
+  const way = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, number[]>)[k]
+  if (way && get().selected.size && !get().menu && !document.activeElement?.matches('select') && !(role === 'panel' && get().running)) {
+    e.preventDefault()
+    // A step of the grid, or a little one with Alt or without the grid; Shift goes five times as far.
+    const by = (get().grid && !e.altKey ? E.gridStep : role === 'panel' ? 1 : 2) * (e.shiftKey ? 5 : 1), ids = get().selected
+    return edit((d) => (role === 'panel' ? E.nudgePanel : E.nudge)(d, ids, way[0] * by, way[1] * by), `nudge${[...ids].join()}`)
+  }
   if ((k === 'delete' || k === 'backspace') && !(role === 'panel' && get().running)) {
     e.preventDefault()
     act('delete')
@@ -145,9 +144,10 @@ function keys(e: KeyboardEvent) {
 }
 
 export function App() {
+  const palette = use((s) => s.palette)
   const name = use((s) => s.doc.name), changed = use((s) => role === 'diagram' && dirty(s))
   useEffect(() => {
-    title(`${changed ? '• ' : ''}${name} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
+    title(`${changed ? '• ' : ''}${product} – ${name} – ${role === 'panel' ? 'Front Panel' : 'Block Diagram'}`)
   }, [name, changed])
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => { if (role === 'diagram' && dirty(get())) e.preventDefault() }
@@ -155,15 +155,16 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><i className="gap" /><GridButton /></header><PanelView /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><PaletteButton /><GridButton /></header><PanelView />{palette && <Palette />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
       <main>
-        <LeftBar />
+        {!palette && <LeftBar />}
         <DiagramView />
-        <RightBar />
+        {palette ? <Palette /> : <RightBar />}
       </main>
+      <StatusBar />
       <Probes />
       <Problems />
       <MenuView />

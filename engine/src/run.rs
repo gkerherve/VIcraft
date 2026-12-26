@@ -9,9 +9,9 @@ use crate::serial::Line;
 use crate::value::*;
 use serde::Serialize;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -30,6 +30,28 @@ enum Device {
 }
 type DeviceSlot = Arc<Mutex<Option<Device>>>;
 
+/// Something the user did that an event structure waits for.
+struct Event {
+    frame: usize,
+    time: f64,
+    new: Value,
+    old: Value,
+}
+
+/// Seconds that all threads of the engine have kept a processor busy.
+fn processor_time() -> Option<f64> {
+    #[cfg(unix)]
+    {
+        let mut u = std::mem::MaybeUninit::<libc::rusage>::zeroed();
+        // SAFETY: getrusage fills in the struct it is given.
+        let u = unsafe { (libc::getrusage(libc::RUSAGE_SELF, u.as_mut_ptr()) == 0).then(|| u.assume_init()) }?;
+        let s = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 / 1e6;
+        Some(s(u.ru_utime) + s(u.ru_stime))
+    }
+    #[cfg(not(unix))]
+    None
+}
+
 pub struct Run {
     pub program: Compiled,
     pub panel: Panel,
@@ -37,6 +59,8 @@ pub struct Run {
     slots: Vec<Mutex<Vec<Value>>>,
     /// What shift registers that nobody initialises held last.
     kept: Vec<Mutex<Vec<Value>>>,
+    /// What has happened and is still to be dealt with, by event structure.
+    events: Vec<(Mutex<VecDeque<Event>>, Condvar)>,
     halt: AtomicBool,
     /// Paused: loops, waits and frames stand still until this is false.
     hold: AtomicBool,
@@ -52,6 +76,9 @@ pub struct Run {
     failure: Mutex<Option<Failure>>,
     devices: Mutex<Vec<DeviceSlot>>,
     start: Instant,
+    /// How long it ran, once it is over, and the processor time it took.
+    took: Mutex<Option<(f64, Option<f64>)>>,
+    cpu: Option<f64>,
     /// 0 nothing, 1 keep the values on wires for probes, 2 also go slowly
     /// and tell which node runs (highlight execution).
     pub watch: AtomicU8,
@@ -65,6 +92,7 @@ impl Run {
             panel: Panel::new(&program.panel),
             slots: program.blocks.iter().map(|b| Mutex::new(b.slots.clone())).collect(),
             kept: program.loops.iter().map(|l| Mutex::new(l.shifts.iter().map(|s| s.blank.clone()).collect())).collect(),
+            events: program.events.iter().map(|_| Default::default()).collect(),
             stops: Mutex::new(program.stops.iter().copied().collect()),
             single: AtomicBool::new(false),
             close: AtomicBool::new(!program.stops.is_empty()),
@@ -76,6 +104,8 @@ impl Run {
             failure: Mutex::new(None),
             devices: Mutex::new(vec![]),
             start: Instant::now(),
+            took: Mutex::default(),
+            cpu: processor_time(),
             watch: AtomicU8::new(watch),
             seen: Mutex::default(),
             lit: Mutex::default(),
@@ -87,6 +117,8 @@ impl Run {
                 r.fail(None, "kLab's engine failed. This is a fault in kLab, not in the program.".into());
             }
             lock(&r.devices).clear(); // lets go of the ports
+            let took = r.work();
+            *lock(&r.took) = Some(took);
             r.over.store(true, Relaxed);
         });
         (run, t)
@@ -97,6 +129,46 @@ impl Run {
     }
     pub fn pause(&self, on: bool) {
         self.hold.store(on, Relaxed)
+    }
+    /// The user changes a control.
+    pub fn set(&self, id: &str, v: &serde_json::Value) {
+        let s = &self.program.panel;
+        fn find<'a>(mut ids: impl Iterator<Item = &'a String>, id: &str) -> Option<u32> {
+            ids.position(|n| n == id).map(|k| k as u32)
+        }
+        let now = |ty: &Type| -> Option<Value> {
+            if let Some(k) = find(s.nums.iter().map(|n| &n.0), id) {
+                let v = Value::Num(self.panel.num(k));
+                return Some(if *ty == Type::I32 { v.to_i32() } else { v });
+            }
+            find(s.flags.iter().map(|n| &n.0), id).map(|k| Value::Bool(self.panel.flag(k)))
+                .or_else(|| find(s.vals.iter().map(|n| &n.0), id).map(|k| self.panel.val(k)))
+        };
+        let watched = |w: &&Watched| w.control == id;
+        let ty = self.program.events.iter().flatten().find(watched).map(|w| &w.ty);
+        let old = ty.and_then(now);
+        if let (Some(k), Some(v)) = (find(s.nums.iter().map(|n| &n.0), id), v.as_f64()) {
+            self.panel.set_num(k, v);
+        } else if let (Some(k), Some(v)) = (find(s.flags.iter().map(|n| &n.0), id), v.as_bool()) {
+            self.panel.set_flag(k, v);
+        } else if let Some(k) = find(s.vals.iter().map(|n| &n.0), id) {
+            if let Some(v) = v.as_str() {
+                self.panel.set_val(k, Value::text(v));
+            } else if let Some(t) = s.lists.iter().find(|l| l.0 == id) {
+                self.panel.set_val(k, Value::from_json(&t.1, v));
+            }
+        }
+        let (Some(old), Some(new)) = (old, ty.and_then(now)) else { return };
+        if old.to_json() == new.to_json() {
+            return;
+        }
+        let time = self.start.elapsed().as_secs_f64();
+        for (list, (queue, bell)) in self.program.events.iter().zip(&self.events) {
+            for w in list.iter().filter(watched) {
+                lock(queue).push_back(Event { frame: w.frame, time, new: new.clone(), old: old.clone() });
+                bell.notify_one();
+            }
+        }
     }
     /// Lets the next node run, then pauses again.
     pub fn step_on(&self) {
@@ -145,6 +217,13 @@ impl Run {
             thread::sleep(Duration::from_millis(5));
         }
         if self.halt.load(Relaxed) { Err(Halt) } else { Ok(()) }
+    }
+    /// Seconds since the start, and of processor time used in them.
+    pub fn work(&self) -> (f64, Option<f64>) {
+        if let Some(t) = *lock(&self.took) {
+            return t;
+        }
+        (self.start.elapsed().as_secs_f64(), processor_time().zip(self.cpu).map(|(a, b)| a - b))
     }
     pub fn running(&self) -> bool {
         !self.over.load(Relaxed)
@@ -353,7 +432,43 @@ impl Run {
         Ok(())
     }
 
+    /// An event structure: waits for the first thing that one of its frames
+    /// is for. What happens while it is busy waits in the queue.
+    fn event(&self, c: &Case, w: &Waits, s: &mut [Value]) -> Result<(), Halt> {
+        let (queue, bell) = &self.events[w.queue as usize];
+        let limit = s[w.timeout as usize].int();
+        let end = (limit >= 0).then(|| Instant::now() + Duration::from_millis(limit as u64));
+        let e = loop {
+            self.may_go()?;
+            let mut q = lock(queue);
+            if let Some(e) = q.pop_front() {
+                break Some(e);
+            }
+            // Now and then it looks whether the program is to stop.
+            let left = end.map_or(Duration::MAX, |t| t.saturating_duration_since(Instant::now()));
+            if left.is_zero() {
+                break None;
+            }
+            drop(bell.wait_timeout(q, left.min(Duration::from_millis(20))));
+        };
+        let k = e.as_ref().map_or(w.on_timeout.unwrap_or(0), |e| e.frame);
+        let f = &c.frames[k];
+        let (time, new, old) = e.map_or_else(|| (self.start.elapsed().as_secs_f64(), None, None), |e| (e.time, Some(e.new), Some(e.old)));
+        {
+            let mut t = lock(&self.slots[f.body]);
+            for (slot, v) in w.gives[k].iter().zip([Some(Value::Num(time)), new, old]) {
+                if let (Some(to), Some(v)) = (t.get_mut(*slot as usize), v) {
+                    *to = v;
+                }
+            }
+        }
+        self.frame(f, s)
+    }
+
     fn case(&self, c: &Case, s: &mut [Value]) -> Result<(), Halt> {
+        if let Some(w) = &c.waits {
+            return self.event(c, w, s);
+        }
         if c.all {
             for (slot, first, blank) in &c.carry {
                 s[*slot as usize] = first.map_or_else(|| blank.clone(), |f| s[f as usize].clone());

@@ -45,7 +45,7 @@ export const spec = (kind: string): Spec => byKind.get(kind) ?? { kind, title: k
 export const isStructure = (n: { kind: string }) => isLoop(n) || hasFrames(n)
 export const isLoop = (n: { kind: string }) => n.kind === 'while' || n.kind === 'for'
 /** Several diagrams on top of each other, one shown. */
-export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind === 'sequence'
+export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind === 'sequence' || n.kind === 'event'
 export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
 export const frames = (n: Node): string[] => (hasFrames(n) ? n.props.frames ?? [] : [''])
 
@@ -99,6 +99,11 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   if (n.kind === 'for') out.push(t('N', 'count', 'in', at, 0, 20, 'i32'), t('n', 'count', 'out', inside, 32, 20, 'i32'))
   if (n.kind === 'while') out.push(t('stop', 'stop if true', 'in', inside, w - 32, h - 20, 'bool'))
   if (n.kind === 'case') out.push(t('?', 'case selector', 'in', at, 0, h / 2))
+  if (n.kind === 'event') {
+    out.push(t('timeout', 'timeout in ms (-1: waits for ever)', 'in', at, 0, 20, 'i32'))
+    const given = [['time', 'time of the event (s)'], ...(String(n.props.frames?.[frame] ?? '').includes('change:') ? [[`old:${frame}`, 'value before'], [`new:${frame}`, 'new value']] : [])]
+    given.forEach(([port, name], k) => out.push(t(port, name, 'out', inside, 48, h - 14 - 18 * (given.length - 1 - k), k ? 'any' : 'dbl')))
+  }
   for (const q of n.tunnels ?? []) {
     const y = tunnelY(n, q)
     if (q.kind === 'in') out.push(t(`${q.id}:a`, 'tunnel', 'in', at, -5, y), t(`${q.id}:b`, 'tunnel', 'out', inside, 5, y))

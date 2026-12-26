@@ -29,6 +29,9 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Array controls and constants: `src/lists.ts` reads what is typed or pasted; the control's own value counts, as the engine's snapshot cuts long arrays.
 - The toolbox (`src/Tools.tsx`, LabVIEW's Tools palette) is docked at the bottom left of the diagram: automatic, select, wire, hand, ask, probe, breakpoint; keys 1 to 7, Escape for automatic. It takes the press before the diagram does (`useTool`).
 - Breakpoints are the node's `stop`, saved with the program, so they also work inside sub-VIs. The engine looks at each step (`Run::look`) only while there are breakpoints or a single step is asked for; the fast path is untouched.
+- Event structure (`event`): `props.frames` holds "timeout" or "change:<control id>", commas between; inner terminals `time`, `new:<frame>`, `old:<frame>` (renumbered when a frame goes). `Run::set` queues changes, each structure has its own queue, none is lost.
+- No side panels: settings are entries of the right-click menu (`src/settings.ts`, drawn by `src/Menu.tsx`); toolbar groups open a small bar of icons. Ctrl+K opens the floating palette, which hides the side bars. The user asked for this; do not bring a properties panel back.
+- The titles show `kLab <commit count>`, from `package.json`. The status bar shows state, time, loop speed and processor load.
 - Sub-VIs: a `subvi` node names a program in the file's `subs`; its controls and indicators are its terminals (`wire_in`/`wire_out` for what no control can hold). `engine/src/expand.rs` turns each into a one-frame Sequence before checking, with ids `<node>/<id>`; `outside_view` puts messages and types back on the node. In the editor `src/subvi.ts`; `store.around` holds the programs around the one shown. A file taken in is copied, not linked.
 - A Sequence is a Case that runs all its frames; its registers (the same tunnels as a loop's shift registers) carry values from frame to frame.
 

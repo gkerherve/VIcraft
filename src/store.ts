@@ -16,6 +16,9 @@ export interface Live {
   paused?: boolean
   /** The node it is paused before. */
   at?: string | null
+  /** Seconds it has run, and of processor time used. */
+  time?: number
+  cpu?: number | null
   failure: { node: string | null; message: string } | null
   values: Record<string, any>
   charts: Record<string, Trace[]>
@@ -24,7 +27,20 @@ export interface Live {
   lit?: string[]
 }
 export interface Menu { x: number; y: number; items: (MenuItem | null)[] }
-export interface MenuItem { text: string; do?: () => void; ticked?: boolean; off?: boolean }
+export interface MenuItem {
+  text: string
+  do?: () => void
+  ticked?: boolean
+  off?: boolean
+  /** What is chosen now, in grey. */
+  note?: string
+  sub?: () => (MenuItem | null)[]
+  /** To be typed in, in the menu. */
+  field?: { value: any; number?: boolean; whole?: boolean; give: (v: any) => void }
+  /** Things to put down, as a bar of icons. */
+  icons?: Entry[]
+  pick?: (e: Entry) => void
+}
 
 /** A program left behind to work on a sub-VI in it. */
 interface Level { doc: Doc; past: Doc[]; future: Doc[]; /** The sub-VI opened. */ key: string; /** What it was then, and when last saved. */ was: Doc; saved: Doc }
@@ -32,6 +48,8 @@ interface Level { doc: Doc; past: Doc[]; future: Doc[]; /** The sub-VI opened. *
 export type Tool = 'auto' | 'select' | 'wire' | 'hand' | 'ask' | 'probe' | 'break'
 
 interface State {
+  /** The floating palette is open; the bars at the sides are hidden then. */
+  palette: boolean
   /** What the mouse does on the diagram. */
   tool: Tool
   /** From the program itself to the one around the sub-VI shown. */
@@ -53,8 +71,6 @@ interface State {
   running: boolean
   paused: boolean
   showProblems: boolean
-  /** The properties are shown beside the diagram. */
-  properties: boolean
   message: string | null
   menu: Menu | null
   /** Picked from a toolbar, to be put down on the diagram. */
@@ -66,11 +82,12 @@ interface State {
 }
 
 const gridKey = `klab-grid-${role}`
+const paletteKey = `klab-palette-${role}`
 const kept = localStorage.getItem(gridKey)
 const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  tool: 'auto', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
-  probes: [], running: false, paused: false, showProblems: false, properties: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  tool: 'auto', palette: localStorage.getItem(paletteKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state
@@ -242,6 +259,11 @@ export function toggleBreak(id: string) {
     call('watch', { level: level() }).catch(say)
   }
 }
+export function togglePalette() {
+  set({ palette: !state.palette })
+  localStorage.setItem(paletteKey, state.palette ? 'on' : 'off')
+}
+export const getLive = () => live
 export async function abort() {
   await call('abort').catch(say)
 }

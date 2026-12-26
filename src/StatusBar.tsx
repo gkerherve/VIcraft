@@ -1,0 +1,50 @@
+// Along the bottom of both windows: whether it runs, for how long, how fast
+// its loops turn, and how hard the engine works.
+import { useEffect, useState } from 'react'
+import { role } from './link'
+import { getLive, set, use, useLive } from './store'
+import { tools } from './Tools'
+
+const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `${Math.round(v / 1e3)} k` : v >= 10 ? String(Math.round(v)) : v.toFixed(1))
+const clock = (s: number) => {
+  const two = (v: number) => String(Math.floor(v)).padStart(2, '0')
+  return s < 60 ? `${s.toFixed(1)} s` : s < 3600 ? `${two(s / 60)}:${two(s % 60)}` : `${Math.floor(s / 3600)}:${two((s / 60) % 60)}:${two(s % 60)}`
+}
+
+/** Twice a second: what has been done since the last look. */
+function useWork(running: boolean) {
+  const [work, setWork] = useState<{ load?: number; turns: number } | null>(null)
+  useEffect(() => {
+    if (!running) return setWork(null)
+    let was = getLive()
+    const t = setInterval(() => {
+      const now = getLive(), by = (now.time ?? 0) - (was.time ?? 0)
+      if (by > 0.05) {
+        const turns = Math.max(0, ...Object.entries(now.loops).map(([id, n]) => (n - (was.loops[id] ?? 0)) / by))
+        setWork({ load: now.cpu != null && was.cpu != null ? ((now.cpu - was.cpu) / by) * 100 : undefined, turns })
+      }
+      was = now
+    }, 500)
+    return () => clearInterval(t)
+  }, [running])
+  return work
+}
+
+export function StatusBar() {
+  const running = use((s) => s.running), paused = use((s) => s.paused), wrong = use((s) => s.problems.length)
+  const tool = use((s) => s.tool), chosen = use((s) => s.selected.size)
+  const time = useLive((l) => l.time), work = useWork(running)
+  const load = work?.load
+  return (
+    <footer className="status">
+      <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status"><i />{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
+      {time !== undefined && time > 0 && <span className="time" data-tip={running ? 'Time since the start' : 'How long the last run took'}>{clock(time)}</span>}
+      {running && !paused && work && work.turns > 0 && <span className="speed" data-tip="Loop speed|Turns a second of the fastest loop.">{short(work.turns)} turns/s</span>}
+      {load !== undefined && <span className="load" data-tip="Work|How hard the program works the processor. 100 % is one core kept fully busy; loops that run side by side can go above it."><b><u style={{ width: `${Math.min(100, load)}%` }} className={load > 90 ? 'full' : ''} /></b>{Math.round(load)} %</span>}
+      <i className="gap" />
+      {chosen > 1 && <span>{chosen} selected</span>}
+      {role === 'diagram' && tool !== 'auto' && <span>Tool: {tools.find((t) => t[0] === tool)![2]}</span>}
+      {wrong > 0 ? <button onClick={() => set({ showProblems: true })}>{wrong} problem{wrong > 1 ? 's' : ''}</button> : <span>Ready to run</span>}
+    </footer>
+  )
+}

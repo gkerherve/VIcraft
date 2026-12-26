@@ -84,7 +84,7 @@ impl Node {
         self.is_loop() || self.has_frames()
     }
     pub fn has_frames(&self) -> bool {
-        self.kind == "case" || self.kind == "sequence"
+        matches!(self.kind.as_str(), "case" | "sequence" | "event")
     }
     pub fn frames(&self) -> Vec<String> {
         if !self.has_frames() {
@@ -93,6 +93,12 @@ impl Node {
         let list = self.props.get("frames").and_then(|v| v.as_array());
         list.into_iter().flatten().map(|v| v.as_str().unwrap_or("").to_string()).collect()
     }
+}
+
+/// What a frame of an event structure is for: "timeout", or "change:<id>"
+/// for a control that the user changes; several with commas between.
+pub fn changes(label: &str) -> impl Iterator<Item = &str> {
+    label.split(',').filter_map(|w| w.trim().strip_prefix("change:"))
 }
 
 #[derive(Deserialize, Clone, Debug)]

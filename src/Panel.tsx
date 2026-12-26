@@ -1,12 +1,15 @@
 import { type PointerEvent as RPointer, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
 import { type Node, spec } from './model'
-import { toGrid } from './edit'
+import { addOnPanel, toGrid } from './edit'
 import { pickPath } from './api'
 import { many, one } from './lists'
 import { inApp, windows } from './link'
+import { format, parse } from './format'
+import { settings } from './settings'
+import { palette } from './Toolbars'
 import { Plot, ticks } from './Plot'
-import { edit, get, set, setValue, use, useLive } from './store'
+import { edit, get, set, setValue, toggleGrid, use, useLive } from './store'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
@@ -29,12 +32,13 @@ function fit(n: Node, v: number) {
 function Number_({ n, value }: { n: Node; value: number | undefined }) {
   const [text, setText] = useState<string | null>(null)
   const control = n.kind === 'num_control'
-  const shown = value === undefined ? '0' : typeof value === 'number' ? String(+value.toPrecision(7)) : String(value)
+  const shown = value === undefined ? '0' : typeof value === 'number' ? format(value, n.props.format, n.props.digits) : String(value)
   const step = n.props.rep === 'i32' ? 1 : 10 ** Math.floor(Math.log10(Math.max(1e-9, (n.props.max - n.props.min) / 20)))
   const give = (v: number) => setValue(n.id, n.props.rep === 'i32' ? Math.round(v) : +v.toPrecision(12))
   const done = () => {
-    const v = Number(text?.replace(',', '.'))
-    if (text?.trim() && !Number.isNaN(v)) give(v)
+    // Untouched text is a rounded number: not to be taken for a new value.
+    const v = text === null || text === shown ? undefined : parse(text)
+    if (v !== undefined) give(v)
     setText(null)
   }
   if (!control) return <output className="number">{shown}</output>
@@ -216,7 +220,7 @@ function Widget({ n }: { n: Node }) {
   }
   return (
     <div className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')}
-      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [{ text: 'Find terminal', do: () => { set({ selected: new Set([n.id]) }); windows('switch') } }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
+      onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, { text: 'Find terminal', do: () => { set({ selected: new Set([n.id]) }); windows('switch') } }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       <label>{n.label}</label>
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}><Face n={n} /></div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
@@ -230,9 +234,14 @@ export function PanelView() {
   const shown = nodes.filter((n) => n.panel), grid = use((s) => s.grid)
   return (
     <div className={`panel ${grid ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
-      onContextMenu={(e) => e.preventDefault()}>
+      onContextMenu={(e) => {
+        if (get().running) return e.preventDefault()
+        const box = e.currentTarget, r = box.getBoundingClientRect(), x = e.clientX - r.left + box.scrollLeft, y = e.clientY - r.top + box.scrollTop
+        const [px, py] = get().grid ? [x + toGrid(x, 0), y + toGrid(y, 0)] : [x, y].map(Math.round)
+        openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
+      }}>
       {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}
-      {!shown.length && <p className="hint">Controls and indicators from the Block Diagram window show here.</p>}
+      {!shown.length && <p className="hint">Right-click to put a control or an indicator here.</p>}
     </div>
   )
 }

@@ -2,11 +2,15 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
 import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
+import { windows } from './link'
 import { Icon } from './icons'
 import { layWires } from './tidy'
 import { put } from './Toolbars'
 import { Asked, ToolBox, useTool } from './Tools'
-import { createSub, toggleBreak, openSub, type MenuItem, edit, get, quietly, set, setProbes, use, useLive } from './store'
+import { eventMenu, eventName, settings } from './settings'
+import { palette } from './Toolbars'
+import { cleanUp } from './tidy'
+import { createSub, toggleBreak, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
@@ -102,7 +106,7 @@ function tunnelMenu(n: Node, port: string): (MenuItem | null)[] {
   if (!t) return []
   const own: (MenuItem | null)[] = [null]
   if (isLoop(n) && t.kind !== 'shift') own.push({ text: 'Auto-indexing', ticked: !!t.index, do: () => edit((d) => E.changeTunnel(d, n.id, t.id, { index: !t.index })) }, { text: 'Replace with shift register', do: () => edit((d) => E.tunnelToShift(d, n.id, t.id)) })
-  if (n.kind === 'case' && t.kind === 'out') own.push({ text: 'Use default if unwired', ticked: !!t.default, do: () => edit((d) => E.changeTunnel(d, n.id, t.id, { default: !t.default })) })
+  if ((n.kind === 'case' || n.kind === 'event') && t.kind === 'out') own.push({ text: 'Use default if unwired', ticked: !!t.default, do: () => edit((d) => E.changeTunnel(d, n.id, t.id, { default: !t.default })) })
   own.push({ text: t.kind === 'shift' ? 'Remove shift register' : 'Remove tunnel', do: () => edit((d) => E.changeTunnel(d, n.id, t.id, null)) })
   return own
 }
@@ -176,7 +180,8 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const box = { left: n.x, top: n.y, width: w, height: h }
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
-    openMenu(e, [...nodeMenu(n), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), { text: 'Properties', do: () => set({ properties: true }) }, null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    const own = settings(n)
+    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => { set({ selected: new Set([n.id]) }); windows('switch') } }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
@@ -198,11 +203,7 @@ const Stop = ({ x, y }: { x: number; y: number }) => <div className="stop-mark" 
 
 function nodeMenu(n: Node): (MenuItem | null)[] {
   if (n.kind === 'subvi') return [{ text: 'Open sub-VI', do: () => openSub(n.props.sub) }, null]
-  const g = spec(n.kind).grow || n.kind === 'unbundle'
-  const k = n.props.n ?? 2
-  return g ? [
-    { text: n.kind === 'unbundle' ? 'Add output' : 'Add input', do: () => edit((d) => E.setProps(d, n.id, { n: k + 1 })) },
-    { text: n.kind === 'unbundle' ? 'Remove output' : 'Remove input', off: k < 2, do: () => edit((d) => E.tidy(E.setProps(d, n.id, { n: k - 1 }))) }, null] : []
+  return []
 }
 
 function Constant({ n, common, className }: { n: Node; common: any; className: string }) {
@@ -231,16 +232,18 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   const menu = (e: React.MouseEvent) => {
     const y = toWorld(e.clientX, e.clientY).y - n.y
     openMenu(e, [
-      ...(n.kind !== 'case' ? [{ text: isLoop(n) ? 'Add shift register' : 'Add register (carries a value to the next frames)', do: () => edit((d) => E.addShift(d, n.id, y)) }] : []),
+      ...(n.kind === 'event' ? [{ text: 'This frame waits for', sub: () => eventMenu(get().doc.nodes.find((q) => q.id === n.id) ?? n) }] : []), ...settings(n),
+      ...(n.kind !== 'case' && n.kind !== 'event' ? [{ text: isLoop(n) ? 'Add shift register' : 'Add register (carries a value to the next frames)', do: () => edit((d) => E.addShift(d, n.id, y)) }] : []),
       ...(isLoop(n) ? [] : [
         { text: 'Add frame', do: () => edit((d) => E.addFrame(d, n.id)) },
         { text: 'Delete this frame', off: frames(n).length < 2, do: () => edit((d) => E.removeFrame(d, n.id, n.show ?? 0)) },
       ]),
-      { text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }, null, { text: 'Properties', do: () => set({ properties: true, selected: new Set([n.id]) }) }, { text: 'Delete with contents', do: () => edit((d) => E.remove(d, new Set([n.id]))) },
+      { text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }, null, { text: 'Delete with contents', do: () => edit((d) => E.remove(d, new Set([n.id]))) },
     ])
   }
   const edge = (style: React.CSSProperties, k: string) => <div key={k} data-node={n.id} className="edge" style={style} onPointerDown={(e) => grab(e, n.id)} onContextMenu={menu} />
   const list = frames(n), f = n.show ?? 0
+  const event = use((s) => (n.kind === 'event' ? eventName(list[f], (id) => s.doc.nodes.find((q) => q.id === id)?.label) : ''))
   const show = (k: number) => quietly((d) => E.change(d, n.id, { show: (k + list.length) % list.length }))
   return (
     <>
@@ -254,10 +257,12 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
       {n.kind === 'for' && <div className="loop-n" style={{ left: n.x + 10, top: n.y + 9 }}>N</div>}
       {n.kind === 'while' && <div className="loop-stop" style={{ left: n.x + w - 32, top: n.y + h - 31 }} title="Stop if true"><span /></div>}
       {n.kind === 'case' && <div className="selector" style={{ left: n.x - 8, top: n.y + h / 2 - 8 }}>?</div>}
+      {n.kind === 'event' && <><div className="timeout" style={{ left: n.x - 8, top: n.y + 12 }}>⧗</div>
+        {terms(n).filter((t) => t.dir === 'out' && !t.port.endsWith(':b')).map((t) => <div key={t.port} className="given" style={{ left: n.x + 9, top: t.y - 8 }}>{t.port.split(':')[0]}</div>)}</>}
       {hasFrames(n) && (
         <div className="frame-bar" style={{ left: n.x + w / 2, top: n.y - 13 }} onPointerDown={(e) => e.stopPropagation()}>
           <button onClick={() => show(f - 1)}>‹</button>
-          {n.kind === 'sequence' ? <span>{f} of 0..{list.length - 1}</span> : <input value={list[f] ?? ''} size={Math.max(6, (list[f] ?? '').length)} onKeyDown={(e) => e.stopPropagation()} title="The values this frame is for: 1, 2, 5..9, Default"
+          {n.kind === 'event' ? <button className="event-name" title="What this frame waits for" onClick={(e) => openMenu(e, eventMenu(n))}>{f}: {event} ▾</button> : n.kind === 'sequence' ? <span>{f} of 0..{list.length - 1}</span> : <input value={list[f] ?? ''} size={Math.max(6, (list[f] ?? '').length)} onKeyDown={(e) => e.stopPropagation()} title="The values this frame is for: 1, 2, 5..9, Default"
             onChange={(e) => { const v = e.target.value; edit((d) => E.setProps(d, n.id, { frames: list.map((q, k) => (k === f ? v : q)) }), `frame${n.id}${f}`) }} />}
           <button onClick={() => show(f + 1)}>›</button>
         </div>
@@ -274,7 +279,7 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
 function TunnelView({ n, id }: { n: Node; id: string }) {
   const t = n.tunnels!.find((q) => q.id === id)!
   const type = use((s) => s.types[`${n.id}:${id}:${t.kind === 'shift' ? 'get' : 'b'}`])
-  const whole = use((s) => n.kind !== 'case' || t.kind === 'in' || t.default || frames(n).every((_, f) => s.doc.wires.some((w) => w.parent === n.id && w.frame === f && w.to.port === `${id}:a`)))
+  const whole = use((s) => (n.kind !== 'case' && n.kind !== 'event') || t.kind === 'in' || t.default || frames(n).every((_, f) => s.doc.wires.some((w) => w.parent === n.id && w.frame === f && w.to.port === `${id}:a`)))
   const y = n.y + tunnelY(n, t), c = look(type).colour, w = size(n).w
   const drag = (e: RPointer) => {
     if (e.button !== 0) return
@@ -460,7 +465,16 @@ export function DiagramView() {
         if (tool === 'auto' || e.button !== 0 || placing || drawing || (e.target as Element).closest('.zoom, input, .frame-bar')) return
         if (useTool(e, p, { grab: (id) => grab(e, id), touch: touchTerm, pan: () => { const v = view; follow((m) => setView({ ...v, x: v.x + m.clientX - e.clientX, y: v.y + m.clientY - e.clientY }), () => {}) } })) e.stopPropagation()
       }}
-      onContextMenu={(e) => { e.preventDefault(); set({ wiring: null, drawing: null, placing: null }) }}
+      onContextMenu={(e) => {
+        // The first right click lets go of what is held.
+        if (wiring || drawing || placing) return e.preventDefault(), set({ wiring: null, drawing: null, placing: null })
+        const at = toWorld(e.clientX, e.clientY)
+        openMenu(e, [
+          ...palette(false, (q) => { if (!isStructure({ kind: q.kind })) return put(q, at); edit((d) => { const [next, n] = E.addStructure(d, q.kind, { x: at.x, y: at.y, w: 320, h: 220 }); set({ selected: new Set([n.id]) }); return next }) }), null,
+          { text: 'Create sub-VI from selection', off: !get().selected.size, do: createSub }, { text: 'Select all', do: () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }) },
+          { text: 'Clean up the diagram', do: () => { edit(cleanUp); requestAnimationFrame(fit) } }, { text: 'Show all of the program', do: fit }, { text: 'Snap to grid', ticked: grid, do: toggleGrid },
+        ])
+      }}
       style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: Array(2).fill(`${E.gridStep * (view.k < 0.6 ? 2 : 1) * view.k}px`).join(' ') }}>
       <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <Layer at={{ parent: null, frame: 0 }} nodes={doc.nodes} wires={doc.wires} grab={grab} />
@@ -476,7 +490,7 @@ export function DiagramView() {
       </div>
       <ToolBox />
       {tool === 'ask' && <Asked />}
-      {!doc.nodes.length && <p className="hint">Pick something from the toolbars at the sides, then click here to put it down.</p>}
+      {!doc.nodes.length && <p className="hint">Right-click for everything you can put here, or pick it from the toolbars at the sides.</p>}
       {drawing && <p className="hint">Drag a box for the {spec(drawing).title}. What is inside it goes into it.</p>}
     </div>
   )

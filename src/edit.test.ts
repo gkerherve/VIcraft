@@ -125,3 +125,40 @@ test('any part of a wire can be moved, and follows its nodes', () => {
 test('what is dragged lands on the grid, wherever it was', () => {
   expect([[100, 4], [100, 6], [103, 4], [103, 0], [57, -20]].map(([at, by]) => at + E.toGrid(at, by))).toEqual([100, 110, 110, 100, 40])
 })
+
+test('event frames keep their terminals and controls', () => {
+  let [d, c] = E.add(blank, 'num_control', 10, 300)
+  let e, out
+  ;[d, e] = E.addStructure(d, 'event', { x: 100, y: 0, w: 300, h: 200 })
+  d = E.addFrame(E.addFrame(d, e.id), e.id)
+  d = E.setProps(d, e.id, { frames: ['timeout', '', `change:${c.id}`] })
+  ;[d, out] = E.add(d, 'num_indicator', 300, 80)
+  expect(out).toMatchObject({ parent: e.id, frame: 2 })
+  d = E.connect(d, term(d, e.id, 'new:2', 2), term(d, out.id, 'value'), 'dbl')
+  // The frame before it goes: the wire now starts at the first of its new number.
+  const less = E.removeFrame(d, e.id, 1)
+  expect(less.wires.map((w) => [w.from.port, w.frame])).toEqual([['new:1', 1]])
+  // Copied with its control, it waits for the copy.
+  const [two, ids] = E.duplicate(d, new Set([c.id, e.id]))
+  const [c2, e2] = [...ids].map((id) => two.nodes.find((n) => n.id === id)!)
+  expect(e2.props.frames[2]).toBe(`change:${c2.id}`)
+  expect(two.nodes.find((n) => n.id === e.id)!.props.frames[2]).toBe(`change:${c.id}`)
+  // What leaves it need not be wired in every frame.
+  const [three, far] = E.add(d, 'num_indicator', 600, 80)
+  const t = E.connect(three, term(three, e.id, 'time', 0), term(three, far.id, 'value'), 'dbl')
+  expect(t.nodes.find((n) => n.id === e.id)!.tunnels![0]).toMatchObject({ kind: 'out', default: true })
+})
+
+test('the arrow keys move what is selected', () => {
+  const s = setup()
+  let d = E.nudge(s.d, new Set([s.loop]), 10, -20)
+  const at = (id: string) => { const n = d.nodes.find((q) => q.id === id)!; return [n.x, n.y] }
+  expect([at(s.loop), at(s.add), at(s.k)]).toEqual([[210, -20], [310, 60], [40, 50]])
+  // Far enough, a node leaves its loop.
+  d = E.nudge(s.d, new Set([s.add]), 0, 300)
+  expect(d.nodes.find((n) => n.id === s.add)!.parent).toBe(null)
+  // On the panel it stops at the corner.
+  const p = s.d.nodes.find((n) => n.id === s.out)!.panel!
+  d = E.nudgePanel(s.d, new Set([s.out]), -500, 7)
+  expect(d.nodes.find((n) => n.id === s.out)!.panel).toEqual({ ...p, x: 0, y: p.y + 7 })
+})

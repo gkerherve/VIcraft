@@ -1564,6 +1564,7 @@ dependencies = [
 name = "klab-engine"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "rustfft",
  "serde",
  "serde_json",
