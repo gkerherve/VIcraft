@@ -1,7 +1,7 @@
 // What an AI can do in kLab. Its requests come through the engine
 // (`engine/src/mcp.rs`, which also has the guide and the list of tools); they
 // are done here, in the diagram's window, as a person would do them.
-import { call } from './api'
+import { call, isVI, readVI } from './api'
 import { about } from './describe'
 import * as E from './edit'
 import { entries } from './entries'
@@ -220,7 +220,11 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
     if (a.example) await load(E.read(named(examples, a.example, 'example').text), null)
     else if (!a.path) throw new Error('Give “example” or “path”.')
     else if (!inApp) throw new Error('Files can only be opened in the app.')
-    else await load({ ...E.read(await invoke<string>('read_program', { path: a.path })), name: String(a.path).split(/[\\/]/).at(-1)!.replace(/\.klab$/i, '') }, a.path)
+    else if (isVI(a.path)) {
+      const f = await readVI({ path: a.path })
+      await load({ ...E.read(f.text), name: f.name }, null)
+      if (f.notes?.length) return { notes: f.notes, program: await program() }
+    } else await load({ ...E.read(await invoke<string>('read_program', { path: a.path })), name: String(a.path).split(/[\\/]/).at(-1)!.replace(/\.klab$/i, '') }, a.path)
     return program()
   },
   async save_program(a) {

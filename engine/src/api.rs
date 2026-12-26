@@ -24,6 +24,15 @@ impl App {
                 "serial": with(serial::LOOPBACK),
                 "board": with(board::SIMULATED),
             })),
+            "open_vi" => match (args["path"].as_str(), args["bytes"].as_array()) {
+                (Some(p), _) => crate::vi::open_file(std::path::Path::new(p)),
+                (None, Some(b)) => {
+                    let bytes: Vec<u8> = b.iter().map(|q| q.as_u64().unwrap_or(0) as u8).collect();
+                    let name = args["name"].as_str().unwrap_or("VI");
+                    crate::vi::open(&bytes, name, std::path::Path::new(name), &mut |_, _| None).map_err(|e| format!("{name}: {e}"))
+                }
+                _ => Err("no file".into()),
+            },
             "check" => {
                 Ok(json!(check(&program(&args)?).1))
             }

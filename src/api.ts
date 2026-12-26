@@ -12,19 +12,29 @@ export async function call<T = unknown>(op: string, args: object = {}): Promise<
 }
 
 const kinds = [{ name: 'kLab program', extensions: ['klab'] }]
+const readable = [{ name: 'kLab programs and LabVIEW VIs', extensions: ['klab', 'vi'] }]
+
+export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[] }
+export const isVI = (path: string) => /\.vi$/i.test(path)
+/** A LabVIEW VI as a kLab program. It has no path: it is saved as a new file. */
+export async function readVI(from: { path: string } | { name: string; bytes: number[] }): Promise<Opened> {
+  const r = await call<{ program: { name: string }; notes: string[] }>('open_vi', from)
+  return { path: null, name: r.program.name, text: JSON.stringify(r.program), notes: r.notes }
+}
 
 /** Asks for a file and gives its path and text. */
-export async function openFile(): Promise<{ path: string | null; name: string; text: string } | null> {
+export async function openFile(): Promise<Opened | null> {
   if (inWindow) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const path = await open({ filters: kinds, multiple: false })
+    const path = await open({ filters: readable, multiple: false })
     if (!path) return null
+    if (isVI(path)) return readVI({ path })
     const { invoke } = await import('@tauri-apps/api/core')
     return { path, name: baseName(path), text: await invoke('read_program', { path }) }
   }
-  return new Promise((done) => {
-    const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.klab' })
-    f.onchange = async () => done(f.files?.[0] ? { path: null, name: baseName(f.files[0].name), text: await f.files[0].text() } : null)
+  return new Promise((done, fail) => {
+    const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.klab,.vi' })
+    f.onchange = async () => f.files?.[0] && isVI(f.files[0].name) ? readVI({ name: f.files[0].name.replace(/\.vi$/i, ''), bytes: [...new Uint8Array(await f.files[0].arrayBuffer())] }).then(done, fail) : done(f.files?.[0] ? { path: null, name: baseName(f.files[0].name), text: await f.files[0].text() } : null)
     f.oncancel = () => done(null)
     f.click()
   })

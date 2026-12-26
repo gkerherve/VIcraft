@@ -44,6 +44,11 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
             wrong(format!("“{}” contains itself.", part.name));
             continue;
         }
+        // It stands for something of a LabVIEW VI, and nobody has filled it in.
+        let missing = unfilled(n, part);
+        if missing {
+            wrong(format!("kLab has no “{}”. Put something else in its place, or open it and draw what it does.", part.name));
+        }
         chain.push(key.into());
         let mut within = vec![];
         let (mut own, mut ways) = level(&part.nodes, &part.wires, subs, chain, &mut within);
@@ -151,6 +156,15 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
             if !wires.iter().any(|w| w.from.node == n.id && w.from.port == c.id) {
                 continue;
             }
+            let feed = feed.or_else(|| {
+                // Its wires still have their types.
+                missing.then(|| {
+                    let made = format!("{id}/value");
+                    own.push(plain(made.clone(), "wire_in", Some(n.id.clone()), &[("type", json!(c.text("type")))]));
+                    let end = |node: &str| End { node: node.into(), port: "value".into() };
+                    Wire { id: format!("{id}/wire"), parent: Some(n.id.clone()), frame: 0, from: end(&made), to: end(&id) }
+                })
+            });
             let Some(feed) = feed else {
                 wrong(format!("In “{}”: nothing is wired to the output “{}”.", part.name, c.label));
                 continue;
@@ -184,4 +198,12 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
         }
     }
     (out, links)
+}
+
+/// Stands for something of a LabVIEW VI, with nothing drawn in it yet.
+fn unfilled(n: &Node, part: &crate::model::Part) -> bool {
+    n.flag("missing") && part.wires.is_empty()
+}
+pub fn missing(n: &Node, p: &Program) -> bool {
+    n.kind == "subvi" && p.subs.get(n.text("sub")).is_some_and(|q| unfilled(n, q))
 }

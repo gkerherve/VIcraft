@@ -215,6 +215,10 @@ pub fn check(p: &Program) -> (Option<Compiled>, Report) {
     let mut done = build(whole.as_ref().unwrap_or(p), &mut bad, &mut report);
     if let Some(whole) = whole {
         outside_view(p, &whole, &mut bad, &mut report, done.as_mut());
+        // Of what is missing altogether, that is all there is to say.
+        let gone: HashSet<String> = p.nodes.iter().filter(|n| expand::missing(n, p)).map(|n| n.id.clone()).collect();
+        let mut said = HashSet::new();
+        bad.retain(|b| b.node.as_ref().is_none_or(|n| !gone.contains(n) || said.insert(n.clone())));
     }
     let done = if bad.is_empty() { done } else { None };
     report.problems = bad;
@@ -256,6 +260,8 @@ fn at(n: &Node, message: impl Into<String>) -> Problem {
 }
 
 fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Compiled> {
+    // Trouble inside a sub-VI does not hide the types of the wires.
+    let before = bad.len();
     let nodes = &p.nodes;
     let mut index: HashMap<&str, usize> = HashMap::new();
     for (k, n) in nodes.iter().enumerate() {
@@ -296,7 +302,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
             bad.push(at(n, "This structure is inside itself."));
         }
     }
-    if !bad.is_empty() {
+    if bad.len() > before {
         return None;
     }
 

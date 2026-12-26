@@ -3,7 +3,7 @@
 Graphical dataflow programming that works the way LabVIEW does: a front panel, a block diagram, wires. Rust engine, React interface, Tauri 2 window. Shown name: **kLab** (small k). Not KherveLAB, which is the instrument-booking app.
 
 ## Decided by the owner
-- Follow LabVIEW's behaviour everywhere: wiring, tunnels, auto-indexing, shift registers, case frames, error wires, types and coercion, palettes, shortcuts. When unsure what kLab should do, do what LabVIEW does. The name, icons and artwork are our own, and `.vi` files are not read.
+- Follow LabVIEW's behaviour everywhere: wiring, tunnels, auto-indexing, shift registers, case frames, error wires, types and coercion, palettes, shortcuts. When unsure what kLab should do, do what LabVIEW does. The name, icons and artwork are our own. `.vi` files are read but not written.
 - It must be fast. Arduino and serial matter most among devices.
 
 - Two separate windows, as in LabVIEW: the Front Panel has only a slim bar with start, pause and stop, then the controls and indicators; everything else is in the Block Diagram window (a slim bar on top, vertical bars at the left and right, no floating palettes). The bars show icons only; names and help show on hover, and a group's tools lie over the diagram until one is put down, so the diagram keeps the room. The owner wants no mess: wires lay themselves around blocks and each other (`src/tidy.ts`), one laid by hand stays, and Clean Up Diagram (Ctrl+U) sets out everything.
@@ -60,3 +60,11 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Work on `dev`. There is no remote yet; no push or release without the owner's approval.
 - MCP, for an AI: `klab --mcp` (`engine/src/mcp.rs`, `relay`) speaks MCP on stdin/stdout and passes calls to the open kLab over 127.0.0.1, with a port and a secret in a file only the user can read (`serve`; `KLAB_MCP=<file>` puts it elsewhere, and makes the bridge listen too: `bridge --mcp` then talks to it). The diagram's page takes them with `mcp_next` and answers with `mcp_answer` (`src/mcp.ts`). Tools: `engine/src/mcp_tools.json`; the guide the AI reads: `docs/MCP_GUIDE.md`, to be kept true when blocks or steps change. What would use a real port or write a file needs `user_agreed`, what would lose unsaved work `discard`.
 - Steps by name (`add`, `wire "a" to "b.x"`, …) are done by `src/steps.ts`, pure and tested. The pointer that moves by itself is `src/show.ts`: it opens the real menus and draws the wire, and the change is the step's. Lessons for it: `src/lessons.ts`; a new one is tested by being there. In a hidden browser tab timers are slow and a lesson seems to hang; in the app they are not.
+
+## LabVIEW's `.vi` files
+
+`engine/src/vi.rs` turns a `.vi` into a kLab program (`open_vi`; File ▸ Open, Select a VI, the AI's `open_program`). National Instruments does not describe the format, so the numbers in it come from looking at files.
+
+- Never guess. `primitive()` lists only functions whose number is certain; anything else becomes an empty sub-VI with `missing: true`, its wires attached, which stops the program from running until it is filled in or replaced. Everything left out is said in `notes`.
+- Not taken over: event, disable, in-place and flat sequence structures, local variables, property nodes, feedback nodes, default values of controls, free text. LabVIEW 8.5 and older keep their types elsewhere (`TRec`), so names and types are missing there; LabVIEW 7 and older cannot be read.
+- `cargo run --release --example vis -- <folder>` opens every VI in a folder and counts what is missing; `--example run_vi -- <file> <ms> "Label=value"` runs one. VIs belong to whoever made them: none go in this repository. The tests build their own small file.

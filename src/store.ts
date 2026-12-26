@@ -414,13 +414,15 @@ export function createSub() {
     say(e)
   }
 }
+/** What to look at after a LabVIEW VI was opened. */
+export const heard = (name: string, notes: string[]) => `“${name}” was opened from LabVIEW. To look at:\n${notes.map((n) => `• ${n}`).join('\n')}`
 /** Takes a saved program in; gives its key. */
 export async function insertSub(): Promise<string | null> {
   try {
     const f = await openFile()
     if (!f) return null
     const [doc, key] = S.take(state.doc, { ...read(f.text), name: f.name })
-    set({ doc, past: [...state.past.slice(-199), state.doc], future: [] })
+    set({ doc, past: [...state.past.slice(-199), state.doc], future: [], ...(f.notes?.length ? { message: heard(f.name, f.notes) } : {}) })
     return key
   } catch (e) {
     say(e)
@@ -462,7 +464,9 @@ export async function open(text?: string) {
     if (!(await mayLeave())) return
     if (text) return load(read(text), null)
     const f = await openFile()
-    if (f) load({ ...read(f.text), name: f.name }, f.path)
+    if (!f) return
+    await load({ ...read(f.text), name: f.name }, f.path)
+    if (f.notes?.length) set({ message: heard(f.name, f.notes) })
   } catch (e) {
     say(e)
   }
