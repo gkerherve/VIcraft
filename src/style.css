@@ -544,8 +544,9 @@ output.number.when { max-width: none; white-space: nowrap; font-size: 13px; widt
 .icon-editor footer { display: flex; gap: 7px; margin-top: 13px; } .icon-editor footer i { flex: 1; }
 .icon-editor small { display: block; margin-top: 8px; opacity: .7; }
 /* Highlight execution. */
-header button.bulb { color: light-dark(#8a5a00, #ffe27a); background: radial-gradient(circle at 50% 42%, #ffe45c, #ffd21f55 60%, #ffd21f22); border-color: #d9a400; }
-header button.bulb svg path:first-child { fill: #ffd21f; }
+header button svg .glass { fill: light-dark(#fff3b0, #8a7636); } header button svg .rays { display: none; }
+#root header button.bulb { color: light-dark(#7a5200, #fff3b8); background: light-dark(#fff2b3, #5b4a10); border-color: light-dark(#d9a400, #ffd21f); box-shadow: 0 0 9px 1px #ffcf1f; }
+#root header button.bulb svg { overflow: visible; } #root header button.bulb svg .glass { fill: #ffc800; } #root header button.bulb svg .rays { display: inline; stroke: #f0a800; }
 .film { pointer-events: none; }
 .film path { fill: none; stroke: #ffb300; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; opacity: .8; }
 .film circle { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 4px #ffb300); }

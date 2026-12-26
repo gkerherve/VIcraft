@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 49, title: 'A yellow light bulb', points: ['The button of Highlight execution is a yellow bulb, and shines while it is on.'] },
   { version: 48, title: 'Coloured terminals', points: ['On the diagram, the terminals of controls and indicators are filled: orange for DBL, blue for whole numbers, green for TF, pink for texts.'] },
   { version: 47, title: 'Highlight execution is a film', points: ['Switch on the lamp and run: each block lights up as it works, and each value travels along its wire as a dot.'] },
   { version: 46, title: 'Sub-VIs in windows of their own, with their own icon', points: ['Double-click a sub-VI: its block diagram opens in a new window, with a front panel of its own. What you change there is in the program at once.', 'Right-click a sub-VI ▸ Edit icon and name: draw what its block looks like.'] },

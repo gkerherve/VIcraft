@@ -4,7 +4,7 @@ const paths: Record<string, React.ReactNode> = {
   broken: <><path d="M2.5 6.2H6l-1 3.6H2.5zM8 6.2h1.5V3l5.5 5-5.5 5V9.8H7z" fill="currentColor" stroke="none" /></>,
   pause: <path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor" stroke="none" />,
   stop: <path d="M5.4 2h5.2L14 5.4v5.2L10.6 14H5.4L2 10.6V5.4z" fill="currentColor" stroke="none" />,
-  light: <><path d="M5.6 10.2a4 4 0 1 1 4.8 0c-.5.4-.7.8-.7 1.4H6.300c0-.6-.2-1-.7-1.400z" /><path d="M6.500 13.800h3" /></>,
+  light: <><path className="glass" d="M5.800 10.400C5.700 9.600 5.200 9.100 4.600 8.400A4.300 4.300 0 1 1 11.400 8.400C10.800 9.100 10.300 9.600 10.200 10.400z" /><path className="rays" d="M8 .2v-1M1.900 2.300l-.9-.8M14.100 2.300l.9-.8M1.600 6.500H.3M14.400 6.500h1.300" /><path d="M6 12.200h4M6.500 14h3" /></>,
   undo: <path d="M6 3 3 6l3 3M3 6h6.500a3.500 3.500 0 0 1 0 7H6" />,
   redo: <path d="m10 3 3 3-3 3M13 6H6.500a3.500 3.500 0 0 0 0 7H10" />,
   new: <path d="M4 2h5l3 3v9H4zM9 2v3h3" />,
