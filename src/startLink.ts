@@ -35,7 +35,7 @@ export async function startWindow(what: 'splash' | 'start') {
   else if (what === 'start') window.open(`${location.pathname}?start`, 'klab-start', 'width=860,height=600')
 }
 
-const wantKey = 'klab-start', seenKey = 'vicraft-news-seen', recentKey = 'klab-recent'
+const wantKey = 'klab-start', seenKey = 'klab-news-seen', recentKey = 'klab-recent'
 export const wanted = () => localStorage.getItem(wantKey) !== 'off'
 export const want = (on: boolean) => localStorage.setItem(wantKey, on ? 'on' : 'off')
 /** The newest version whose news were seen. */

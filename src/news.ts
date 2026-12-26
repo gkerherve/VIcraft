@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 40, title: 'See where a double-click takes you', points: ['Double-click a control: its terminal flashes in the other window, and the other way round.'] },
   { version: 39, title: 'A 3D theme for the night', points: ['3D night: deep blue, with raised controls and lights that glow. Choose it with the theme button at the bottom right.'] },
   { version: 38, title: 'kLab is now VIcraft', points: ['Same program, new name. Programs are saved as .vicraft files; your .klab files open as before.'] },
   { version: 37, title: 'Twelve themes', points: ['New: Instrument grey, Paper, Glass, Black and white, Blueprint, Midnight violet, Green screen and High contrast.', 'Choose one with the theme button at the bottom right. Plots follow it, unless they have colours of their own.'] },

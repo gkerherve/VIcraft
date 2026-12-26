@@ -222,7 +222,14 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .swatches { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; padding: 6px 8px; } .menu .swatches button { width: 22px; height: 22px; padding: 0; border-radius: 5px; border: 1px solid #0003; } .menu .swatches button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .swatches label { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; } .swatches input { width: 34px; height: 24px; padding: 0; border: 0; background: none; }
 .menu u { width: 13px; height: 13px; border-radius: 4px; margin-left: auto; } .menu u + b { margin-left: 8px !important; }
-@keyframes found { 0%, 60% { box-shadow: 0 0 0 4px #f2a600; } 100% { box-shadow: 0 0 0 4px #f2a60000; } } .widget.found { animation: found 1.5s ease-out; border-radius: 8px; }
+/* What a double-click in the other window went to: a ring closes in on it, then it flashes. Orange with a dark rim shows on every theme. */
+@keyframes beacon { 0%, 60%, 100% { opacity: 0; } 10%, 45% { opacity: 1; } }
+@keyframes beacon-ring { from { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; } to { opacity: 0; transform: none; } }
+.beacon { position: absolute; z-index: 40; pointer-events: none; }
+.beacon::before, .beacon i { content: ''; position: absolute; inset: 0; border-radius: calc(9 * var(--u)); border: calc(4 * var(--u)) solid #ffa800; opacity: 0; }
+.beacon::before { animation: beacon-ring .45s ease-in; }
+.beacon i { background: #ffc1002e; box-shadow: 0 0 0 calc(1.5 * var(--u)) #3a2200, inset 0 0 0 calc(1 * var(--u)) #3a2200, 0 0 calc(26 * var(--u)) calc(9 * var(--u)) #ffb300; animation: beacon .55s linear .35s 5; }
+@media (prefers-reduced-motion: reduce) { .beacon::before { display: none; } .beacon i { animation: none; opacity: 1; } }
 
 /* The menu's drawings, two in a row. */
 .menu .pair { display: grid; grid-template-columns: repeat(2, minmax(40px, 1fr)); gap: 2px; }

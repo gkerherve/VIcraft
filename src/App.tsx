@@ -68,8 +68,10 @@ function reveal(id: string | null) {
   let q: { parent: string | null; frame: number } | undefined = d.nodes.find((n) => n.id === id) ?? d.wires.find((w) => w.id === id)
   while (q?.parent) {
     const { parent, frame } = q
-    quietly((x) => E.change(x, parent, (n) => (hasFrames(n) ? { show: frame } : {})))
-    q = d.nodes.find((n) => n.id === parent)
+    const around = d.nodes.find((n) => n.id === parent)
+    // Only looking changes nothing.
+    if (around && hasFrames(around) && (around.show ?? 0) !== frame) quietly((x) => E.change(x, parent, () => ({ show: frame })))
+    q = around
   }
 }
 

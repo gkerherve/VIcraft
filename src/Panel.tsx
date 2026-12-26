@@ -1,3 +1,4 @@
+import { Beacon, useFound } from './Beacon'
 import { themeOf } from './theme'
 import { type PointerEvent as RPointer, useEffect, useMemo, useRef, useState } from 'react'
 import { brief, copySelected, deleteSelected, openMenu } from './Diagram'
@@ -291,7 +292,7 @@ function Face({ n }: { n: Node }) {
   }
 }
 
-function Widget({ n, found }: { n: Node; found: boolean }) {
+function Widget({ n }: { n: Node }) {
   // What has no look of its own has the theme's.
   const worn = use((s) => s.theme), skin = n.props.skin || (n.kind !== 'decor' ? themeOf(worn).skin : '')
   /** The text of a decoration is being changed. */
@@ -329,7 +330,7 @@ function Widget({ n, found }: { n: Node; found: boolean }) {
     findOther(n.id)
   }
   return (
-    <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
+    <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
       onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       {n.kind !== 'decor' && <label>{n.label}</label>}
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
@@ -369,19 +370,8 @@ export function PanelView() {
   const placing = use((s) => s.placing && !s.running)
   const nodes = use((s) => s.doc.nodes)
   const name = use((s) => s.doc.name)
-  const [found, setFound] = useState('')
-  useEffect(() => {
-    let t = 0
-    const go = (e: Event) => {
-      const id = (e as CustomEvent<string>).detail
-      setFound('')
-      requestAnimationFrame(() => { setFound(id); document.querySelector(`[data-widget="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) })
-      clearTimeout(t)
-      t = window.setTimeout(() => setFound(''), 1600)
-    }
-    addEventListener('klab-found', go)
-    return () => removeEventListener('klab-found', go)
-  }, [])
+  const found = useFound(), lit = nodes.find((n) => n.id === found.id && n.panel)?.panel
+  useEffect(() => { if (found.id) document.querySelector(`[data-widget="${CSS.escape(found.id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [found])
   const box = useRef<HTMLDivElement>(null)
   // A tool dragged here from the palette's own window.
   useEffect(() => {
@@ -406,7 +396,8 @@ export function PanelView() {
         const [px, py] = get().grid ? [x + toGrid(x, 0), y + toGrid(y, 0)] : [x, y].map(Math.round)
         openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, looksMenu(), { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
       }}>
-      {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} found={found === n.id} />)}
+      {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}
+      {lit && <Beacon key={found.turn} {...lit} />}
       {placing && <Placing box={box} />}
       {!shown.length && <p className="hint">Right-click to put a control or an indicator here.</p>}
     </div>

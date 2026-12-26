@@ -1,4 +1,5 @@
 import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
 import { type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
@@ -416,6 +417,7 @@ export function DiagramView() {
     const r = host.current!.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2
     setView((v) => { const k = Math.max(0.25, Math.min(3, v.k * by)); return { k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k } })
   }
+  const found = useFound(), lit = found.id ? doc.nodes.find((n) => n.id === found.id) : undefined
   useEffect(() => {
     const f = (e: Event) => zoom((e as CustomEvent<number>).detail)
     // Found from the front panel: into view, if it is not already.
@@ -538,6 +540,7 @@ export function DiagramView() {
       style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: Array(2).fill(`${E.gridStep * (view.k < 0.6 ? 2 : 1) * view.k}px`).join(' ') }}>
       <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
         <Layer at={{ parent: null, frame: 0 }} nodes={doc.nodes} wires={doc.wires} grab={grab} />
+        {lit && <Beacon key={found.turn} x={lit.x} y={lit.y - 17} w={size(lit).w} h={size(lit).h + 17} k={view.k} />}
         {line && <svg className="wires rubber"><path d={'M' + line.map((p) => p.join(' ')).join('L')} /></svg>}
         {placing && <div className="ghost" style={{ left: mouse.x - 18, top: mouse.y - 14, color: placing.colour, borderColor: placing.colour }}>{hasPicture(placing.title) || hasPicture(placing.kind) ? <Picture kind={placing.kind} title={placing.title} /> : placing.symbol}</div>}
         {rubber && <div className={`box ${rubber.draws ? 'draws' : ''}`} style={{ left: rubber.x, top: rubber.y, width: rubber.w, height: rubber.h }} />}
