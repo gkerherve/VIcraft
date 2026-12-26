@@ -1,5 +1,6 @@
 // The little drawings in the right-click menu. What has none is written out:
 // ports, names of curves, and words that no drawing would tell.
+import { allShapes } from './faces'
 import { Icon } from './icons'
 import { Picture, hasPicture, menuPicture } from './pictures'
 
@@ -28,7 +29,7 @@ const signs: Record<string, string> = {
 const runs: Record<string, string> = { viridis: '#440154,#21918c,#fde725', blue: '#eaf3fc,#257de0,#0b2a4d', heat: '#000,#c0281b,#ffb000,#fff', grey: '#000,#fff', split: '#2166ac,#f7f7f7,#b2182b' }
 
 /** The sign of what is chosen now tells more than that of the setting. */
-export const signOf = (i: { text: string; note?: string; sign?: string }) => i.sign ?? ((i.note && i.note !== 'Automatic' && i.note !== 'None' && signs[i.note]) || signs[i.text])
+export const signOf = (i: { text: string; note?: string; sign?: string }) => i.sign ?? ((i.note && i.note !== 'Automatic' && i.note !== 'None' && signs[i.note]) || signs[i.text] || (allShapes.some((q) => q.title === i.text) ? '◴' : undefined))
 export function Sign({ sign, colour, text = '', note = '' }: { sign: string; colour?: string; /** The menu's words, for those that have a picture. */ text?: string; note?: string }) {
   const picture = hasPicture(text) && (colour !== undefined || groups.has(text)) ? text : menuPicture(note) ?? menuPicture(text)
   if (picture) return <i className="sign"><Picture kind={picture} size={26} /></i>

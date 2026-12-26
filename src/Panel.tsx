@@ -6,7 +6,8 @@ import { pickPath } from './api'
 import { many, one } from './lists'
 import { findOther, inApp } from './link'
 import { format, parse } from './format'
-import { settings } from './settings'
+import { looksMenu, settings } from './settings'
+import { itemsOf, listed } from './faces'
 import { type Carry, type Entry, palette } from './Toolbars'
 import { Picture } from './pictures'
 import { ticks } from './draw'
@@ -53,10 +54,10 @@ function Number_({ n, value }: { n: Node; value: number | undefined }) {
   )
 }
 
-const turn = (f: number) => ((-225 + 270 * f) * Math.PI) / 180
 function Dial({ n, value }: { n: Node; value: number }) {
-  const { min = 0, max = 10 } = n.props
-  const control = n.kind === 'num_control'
+  const { min = 0, max = 10, style } = n.props
+  const control = n.kind === 'num_control', half = style === 'meter', from = half ? -180 : -225, sweep = half ? 180 : 270
+  const turn = (f: number) => ((from + sweep * f) * Math.PI) / 180
   const f = clamp((value - min) / (max - min) || 0, 0, 1)
   const box = useRef<SVGSVGElement>(null)
   const drag = (e: RPointer) => {
@@ -66,27 +67,33 @@ function Dial({ n, value }: { n: Node; value: number }) {
   }
   const move = (e: RPointer) => {
     if (!control || !(e.buttons & 1)) return
-    const r = box.current!.getBoundingClientRect()
-    let a = (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI + 225
-    if (a >= 315) a -= 360
+    // In the drawing's own units: it is not always as large as its box.
+    const m = box.current!.getScreenCTM()!.inverse(), x = m.a * e.clientX + m.e, y = m.d * e.clientY + m.f
+    let a = (Math.atan2(y - 50, x - 50) * 180) / Math.PI - from
+    if (a >= 180 + sweep / 2) a -= 360
     // Past either end it stays there instead of jumping to the other.
-    const to = clamp(a / 270, 0, 1)
+    const to = clamp(a / sweep, 0, 1)
     if (Math.abs(to - f) < 0.6) setValue(n.id, fit(n, min + to * (max - min)))
   }
   const p = (r: number, t: number) => `${50 + r * Math.cos(turn(t))} ${50 + r * Math.sin(turn(t))}`
+  const words = style !== 'knob'
   return (
-    <svg ref={box} viewBox="0 0 100 96" className={`dial ${control ? 'control' : ''}`} onPointerDown={drag} onPointerMove={move} role={control ? 'slider' : 'meter'} aria-label={n.label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value}>
-      <path d={`M${p(38, 0)}A38 38 0 1 1 ${p(38, 1)}`} className="track" />
-      <path d={`M${p(38, 0)}A38 38 0 ${f > 2 / 3 ? 1 : 0} 1 ${p(38, f)}`} className="fill" />
-      {ticks(min, max, 5).map((v) => { const t = (v - min) / (max - min); return <g key={v}><path d={`M${p(42, t)}L${p(45, t)}`} className="tick" /><text x={50 + 28 * Math.cos(turn(t))} y={52 + 28 * Math.sin(turn(t))}>{control ? '' : v}</text></g> })}
-      {control ? <><circle cx="50" cy="50" r="29" className="cap" /><path d={`M${p(14, f)}L${p(26, f)}`} className="mark" /></> : <><path d={`M50 50L${p(33, f)}`} className="needle" /><circle cx="50" cy="50" r="4" className="hub" /></>}
+    <svg ref={box} viewBox={half ? '0 0 100 60' : '0 0 100 96'} className={`dial ${style} ${control ? 'control' : ''}`} onPointerDown={drag} onPointerMove={move} role={control ? 'slider' : 'meter'} aria-label={n.label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value}>
+      <circle cx="50" cy="50" r="48" className="plate" />
+      <path d={`M${p(38, 0)}A38 38 0 ${half ? 0 : 1} 1 ${p(38, 1)}`} className="track" />
+      <path d={`M${p(38, 0)}A38 38 0 ${f * sweep > 180 ? 1 : 0} 1 ${p(38, f)}`} className="fill" />
+      {ticks(min, max, 5).map((v) => { const t = (v - min) / (max - min); return <g key={v}><path d={`M${p(42, t)}L${p(45, t)}`} className="tick" />{words && <text x={50 + (style === 'dial' ? 30.5 : 28) * Math.cos(turn(t))} y={52 + (style === 'dial' ? 30.5 : 28) * Math.sin(turn(t))}>{v}</text>}</g> })}
+      {style === 'knob' ? <><circle cx="50" cy="50" r="29" className="cap" /><path d={`M${p(14, f)}L${p(26, f)}`} className="mark" /></>
+        : style === 'dial' ? <><circle cx="50" cy="50" r="19" className="cap" /><path d={`M${p(8, f)}L${p(23, f)}`} className="mark" /></>
+          : <><path d={`M50 50L${p(33, f)}`} className="needle" /><circle cx="50" cy="50" r="4" className="hub" /></>}
     </svg>
   )
 }
 
+const uprights = new Set(['vslider', 'vpointer', 'vround', 'vscroll', 'vprogress', 'vgrad', 'tank', 'thermometer'])
 function Bar({ n, value }: { n: Node; value: number }) {
   const { min = 0, max = 10, style } = n.props
-  const control = n.kind === 'num_control', upright = style !== 'slider'
+  const control = n.kind === 'num_control', upright = uprights.has(style), what = /^[hv]/.test(style) && style !== 'vslider' ? style.slice(1) : upright && style !== 'vslider' ? style : 'fill'
   const f = clamp((value - min) / (max - min) || 0, 0, 1)
   const rail = useRef<HTMLDivElement>(null)
   const move = (e: RPointer) => {
@@ -98,19 +105,36 @@ function Bar({ n, value }: { n: Node; value: number }) {
   }
   const pc = `${f * 100}%`
   return (
-    <div className={`bar ${upright ? 'upright' : ''} ${style} ${control ? 'control' : ''}`} onPointerDown={move} onPointerMove={move} role={control ? 'slider' : 'meter'} aria-label={n.label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value}>
-      <div className="rail" ref={rail}><div className="level" style={upright ? { height: pc } : { width: pc }} />{control && <div className="thumb" style={upright ? { bottom: pc } : { left: pc }} />}</div>
-      <div className="scale">{ticks(min, max, 5).map((v) => <span key={v} style={{ [upright ? 'bottom' : 'left']: `${((v - min) / (max - min)) * 100}%` }}>{v}</span>)}</div>
+    <div className={`bar ${upright ? 'upright' : ''} ${what} ${control ? 'control' : ''}`} onPointerDown={move} onPointerMove={move} role={control ? 'slider' : 'meter'} aria-label={n.label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value}>
+      <div className="rail" ref={rail}><div className="level" style={upright ? { height: pc } : { width: pc }} />{(control || what === 'pointer' || what === 'scroll') && <div className="thumb" style={upright ? { bottom: pc } : { left: pc }} />}</div>
+      {what !== 'scroll' && what !== 'progress' && <div className="scale">{ticks(min, max, 5).map((v) => <span key={v} style={{ [upright ? 'bottom' : 'left']: `${((v - min) / (max - min)) * 100}%` }}>{v}</span>)}</div>}
     </div>
   )
 }
 
+/** One of several words; the value is its number, from 0. */
+function Choices({ n, value }: { n: Node; value: number }) {
+  const items = itemsOf(n.props), at = Math.round(value), control = n.kind === 'num_control'
+  if (n.props.style === 'radio') return <div className="radio" role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}><i />{t}</button>)}</div>
+  if (!control) return <output className="number">{items[at] ?? at}</output>
+  return <select className="ring" value={at} aria-label={n.label} onChange={(e) => setValue(n.id, +e.target.value)}>{items.map((t, k) => <option key={k} value={k}>{t}</option>)}{!(at in items) && <option value={at}>{at}</option>}</select>
+}
+function Stepper({ n, value }: { n: Node; value: number }) {
+  const step = n.props.rep === 'i32' ? 1 : 10 ** Math.floor(Math.log10(Math.max(1e-9, (n.props.max - n.props.min) / 20)))
+  const go = (by: number) => setValue(n.id, +(value + by).toPrecision(12)), off = n.kind !== 'num_control'
+  return <div className="stepper"><button disabled={off} aria-label="Less" onClick={() => go(-step)}>−</button><Number_ n={n} value={value} /><button disabled={off} aria-label="More" onClick={() => go(step)}>+</button></div>
+}
+
 function Bool({ n, value }: { n: Node; value: boolean }) {
-  const { style, action } = n.props
-  if (n.kind === 'bool_indicator') return <div className={`led ${value ? 'on' : ''}`} role="status" aria-label={`${n.label}: ${value ? 'on' : 'off'}`} />
-  const latch = action === 'latch'
-  if (style === 'switch') return <button role="switch" aria-checked={!!value} aria-label={n.label} className={`switch ${value ? 'on' : ''}`} onClick={() => setValue(n.id, latch || !value, latch)}><i /></button>
-  return <button className={`push ${style} ${value ? 'on' : ''}`} aria-pressed={!!value} onClick={() => setValue(n.id, latch || !value, latch)}>{style === 'stop' ? 'STOP' : n.props.text || 'OK'}</button>
+  const { style, action, text } = n.props
+  const name = `${n.label}: ${value ? 'on' : 'off'}`, on = value ? 'on' : ''
+  if (style === 'led' || style === 'square') return n.kind === 'bool_indicator' ? <div className={`led ${style} ${on}`} role="status" aria-label={name} /> : <button className={`led ${style} ${on}`} aria-pressed={!!value} aria-label={n.label} onClick={() => setValue(n.id, action === 'latch' || !value, action === 'latch')} />
+  const latch = action === 'latch', off = n.kind === 'bool_indicator'
+  const press = { disabled: off, onClick: () => setValue(n.id, latch || !value, latch) }
+  if (['switch', 'vswitch', 'slide', 'rocker', 'toggle'].includes(style)) return <button role="switch" aria-checked={!!value} aria-label={n.label} className={`switch ${style} ${on}`} {...press}><i /></button>
+  if (style === 'check') return <button role="checkbox" aria-checked={!!value} className={`check ${on}`} {...press}><i>{value ? '✓' : ''}</i>{text || (value ? 'On' : 'Off')}</button>
+  if (style === 'plate') return <button className={`plate ${on}`} aria-label={name} {...press}>{value ? 'ON' : 'OFF'}</button>
+  return <button className={`push ${style} ${on}`} aria-pressed={!!value} {...press}>{style === 'stop' ? 'STOP' : <>{style === 'lamp' && <i />}{text || (style === 'round' ? '' : 'OK')}</>}</button>
 }
 
 function Table({ value }: { value: any }) {
@@ -176,15 +200,20 @@ function Face({ n }: { n: Node }) {
     case 'num_control':
     case 'num_indicator':
       if (n.props.style === 'numeric') return <Number_ n={n} value={v} />
-      return <>{['knob', 'gauge'].includes(n.props.style) ? <Dial n={n} value={num} /> : <Bar n={n} value={num} />}<Number_ n={n} value={v} /></>
+      if (n.props.style === 'stepper') return <Stepper n={n} value={num} />
+      if (n.props.style === 'digital') return <div className="digital"><Number_ n={n} value={v} /></div>
+      if (listed.has(n.props.style)) return <Choices n={n} value={num} />
+      return <>{['knob', 'dial', 'gauge', 'meter'].includes(n.props.style) ? <Dial n={n} value={num} /> : <Bar n={n} value={num} />}<Number_ n={n} value={v} /></>
     case 'bool_control':
     case 'bool_indicator':
       return <Bool n={n} value={!!v} />
     case 'str_control':
       if (n.props.style === 'path') return <div className="path"><input className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />{inApp && <button onClick={async () => { const p = await pickPath(); if (p) setValue(n.id, p) }}>Browse…</button>}</div>
+      if (n.props.style === 'combo') return <><input className="text one" list={`list${n.id}`} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} /><datalist id={`list${n.id}`}>{itemsOf(n.props).map((t) => <option key={t} value={t} />)}</datalist></>
+      if (n.props.style === 'line' || n.props.style === 'password') return <input className="text one" type={n.props.style === 'password' ? 'password' : 'text'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
       return <textarea className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
     case 'str_indicator':
-      return <output className="text">{v ?? ''}</output>
+      return <output className={`text ${n.props.style ?? ''}`}>{v ?? ''}</output>
     case 'array_control':
       return <List n={n} value={v ?? []} />
     case 'array_indicator':
@@ -223,11 +252,11 @@ function Widget({ n, found }: { n: Node; found: boolean }) {
   // To where it is on the diagram. While it runs, a control is there to be used; the little arrows always are.
   const toBlock = (e: React.MouseEvent) => {
     const el = e.target as Element
-    if (e.defaultPrevented || el.closest('.number button, .array button') || (running && spec(n.kind).panel === 'control' && !el.closest('label'))) return
+    if (e.defaultPrevented || el.closest('.number button, .array button, .stepper button') || (running && spec(n.kind).panel === 'control' && !el.closest('label'))) return
     findOther(n.id)
   }
   return (
-    <div data-widget={n.id} className={`widget ${n.kind} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
+    <div data-widget={n.id} className={`widget ${n.kind} ${n.props.skin ? `skin ${n.props.skin}` : ''} ${chosen ? 'chosen' : ''} ${found ? 'found' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
       onContextMenu={(e) => { if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, { text: 'Find on the Block Diagram', do: () => findOther(n.id) }, { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       <label>{n.label}</label>
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running) set({ selected: new Set([n.id]) }) } }}><Face n={n} /></div>
@@ -301,7 +330,7 @@ export function PanelView() {
         if (get().running) return e.preventDefault()
         const box = e.currentTarget, r = box.getBoundingClientRect(), x = e.clientX - r.left + box.scrollLeft, y = e.clientY - r.top + box.scrollTop
         const [px, py] = get().grid ? [x + toGrid(x, 0), y + toGrid(y, 0)] : [x, y].map(Math.round)
-        openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
+        openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, looksMenu(), { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
       }}>
       {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} found={found === n.id} />)}
       {placing && <Placing box={box} />}

@@ -1,4 +1,5 @@
 // Changes to a program. Each takes a program and gives a new one.
+import { sizeOf } from './faces'
 import { portsOf, pruned, refresh } from './subvi'
 import { type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms } from './model'
 
@@ -208,6 +209,11 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   if (kind === 'subvi' && doc.subs?.[n.props.sub]) n.ports = portsOf(doc.subs[n.props.sub])
   Object.assign(n, placeAt(doc, n.x + size(n).w / 2, n.y + size(n).h / 2))
   if ((s.panel || s.group === 'Sub-VIs') && !n.label) n.label = freshLabel(doc, n)
+  // It wears what all the others wear.
+  if (s.panel && n.props.skin === undefined) {
+    const worn = new Set(doc.nodes.filter((q) => q.panel).map((q) => q.props.skin ?? ''))
+    if (worn.size === 1 && !worn.has('')) n.props.skin = [...worn][0]
+  }
   if (s.panel && !n.panel) n.panel = panelSpot(doc, n)
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
@@ -222,13 +228,8 @@ function freshLabel(d: Doc, n: Node) {
 export function panelSize(n: Node): { w: number; h: number } {
   if (n.kind === 'chart' || n.kind.endsWith('graph')) return { w: 420, h: 240 }
   if (n.kind.startsWith('array_')) return { w: 130, h: 170 }
-  if (n.props.style === 'path') return { w: 340, h: 58 }
-  if (n.kind.startsWith('str')) return { w: 200, h: 64 }
-  const s = n.props.style
-  if (['knob', 'gauge'].includes(s)) return { w: 130, h: 150 }
-  if (s === 'slider') return { w: 170, h: 74 }
-  if (['vslider', 'tank', 'thermometer'].includes(s)) return { w: 90, h: 190 }
-  if (s === 'led') return { w: 90, h: 80 }
+  const shape = sizeOf(n.kind, n.props.style ?? 'shown')
+  if (shape) return { w: shape.w, h: shape.h }
   return { w: 120, h: 64 }
 }
 /** The first free place on the front panel. */

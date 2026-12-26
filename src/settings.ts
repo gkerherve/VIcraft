@@ -1,6 +1,7 @@
 // What can be set of a node, as entries for its right-click menu.
 import * as E from './edit'
 import { convert, listTypes } from './lists'
+import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
 import { formats } from './format'
 import { type Node, inputs, spec, typeName } from './model'
 import { type MenuItem, edit, findPorts, get } from './store'
@@ -11,6 +12,10 @@ const show = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replac
 const read = (s: string) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
 const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial']
 const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p === 'Loopback' ? 'Loopback (for testing)' : p.replace(/^\/dev\/(cu\.)?/, ''))
+
+/** All of the front panel in one look. */
+export const dress = (skin: string) => edit((d) => ({ ...d, nodes: d.nodes.map((q) => (q.panel ? { ...q, props: { ...q.props, skin } } : q)) }))
+export const looksMenu = (): MenuItem => ({ text: 'Look of all controls', sign: '◩', sub: () => skins.map(([v, t]) => ({ text: t, do: () => dress(v) })) })
 
 export function settings(n: Node): MenuItem[] {
   const s = spec(n.kind), now = () => get().doc.nodes.find((q) => q.id === n.id) ?? n
@@ -28,11 +33,23 @@ export function settings(n: Node): MenuItem[] {
   if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))
   if (n.kind === 'wire_in') out.push(choice('type', 'Carries', [...new Set([...carried, n.props.type as string])].map((t) => [t, typeName(t)])))
-  if (n.kind === 'num_control') out.push(choice('style', 'Style', [['numeric', 'Numeric'], ['knob', 'Knob'], ['slider', 'Horizontal slider'], ['vslider', 'Vertical slider']]))
-  if (n.kind === 'num_indicator') out.push(choice('style', 'Style', [['numeric', 'Numeric'], ['gauge', 'Gauge'], ['tank', 'Tank'], ['thermometer', 'Thermometer']]))
-  if (n.kind === 'str_control') out.push(choice('style', 'Style', [['text', 'Text'], ['path', 'File path']]))
-  if (n.kind === 'bool_control') out.push(choice('style', 'Style', [['switch', 'Switch'], ['button', 'Push button'], ['stop', 'Stop button']]), choice('action', 'Mechanical action', [['switch', 'Switch when pressed'], ['latch', 'Latch when pressed']]))
-  if (n.kind === 'bool_control' && n.props.style === 'button') out.push(words('text', 'Text on it'))
+  const shapes = shapesOf(n.kind), style = n.props.style ?? 'shown'
+  if (shapes) {
+    const own = shapes.filter((q) => n.kind !== 'str_control' && n.kind !== 'str_indicator' || q.as === s.panel)
+    const wear = (q: Shape) => edit((d) => {
+      const next = E.setProps(d, n.id, { style: q.style, ...(q.props?.items && !n.props.items ? { items: q.props.items } : {}) })
+      // A shape that needs more room than it has gets it.
+      return { ...next, nodes: next.nodes.map((m) => (m.id === n.id && m.panel ? { ...m, panel: { ...m.panel, w: q.w, h: q.h } } : m)) }
+    })
+    const item = (q: Shape): MenuItem => ({ text: q.title, ticked: (now().props.style ?? 'shown') === q.style, do: () => wear(q) })
+    const [a, b] = [own.filter((q) => q.as === s.panel), own.filter((q) => q.as !== s.panel)]
+    out.push({ text: 'Style', note: shapes.find((q) => q.style === style)?.title, sub: () => [...a.map(item), ...(b.length ? [null, ...b.map(item)] : [])] })
+  }
+  if (n.kind === 'bool_control') out.push(choice('action', 'Mechanical action', [['switch', 'Switch when pressed'], ['latch', 'Latch when pressed']]))
+  if (listed.has(style)) out.push({ text: 'Choices', sign: '☰', field: { value: itemsOf(n.props).join(', '), give: (v) => give({ items: v }, 'items') } })
+  if (shapes && !isGraph(n.kind)) out.push({ text: 'Colour', sign: '🎨', note: n.props.tone || 'Automatic', sub: () => [{ text: 'Automatic', ticked: !now().props.tone, stay: true, do: () => give({ tone: '' }) }, { text: '', colours: { list: tones, value: now().props.tone, give: (v: string) => give({ tone: v }, 'tone') } }] })
+  if (s.panel) out.push({ text: 'Look', sign: '◩', note: skins.find((q) => q[0] === (n.props.skin ?? ''))?.[1], sub: () => [...skins.map(([v, t]) => ({ text: t, ticked: (now().props.skin ?? '') === v, stay: true, do: () => give({ skin: v }) })), null, { text: 'Use this look for all', do: () => dress(now().props.skin ?? '') }] })
+  if (['button', 'lamp', 'round', 'check'].includes(style)) out.push(words('text', 'Text on it'))
   if (numeric || n.kind === 'num_const') out.push(choice('rep', 'Representation', [['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]))
   if (numeric) {
     const whole = n.props.rep === 'i32', how = n.props.format ?? 'auto'
@@ -40,7 +57,7 @@ export function settings(n: Node): MenuItem[] {
       ...formats.filter(([f]) => whole || (f !== 'hex' && f !== 'bin')).map(([f, t]) => ({ text: t, ticked: (now().props.format ?? 'auto') === f, do: () => give({ format: f }) })), null,
       { text: 'Digits', field: { value: n.props.digits ?? 3, number: true, whole: true, give: (v: number) => give({ digits: Math.max(0, Math.min(15, v)), ...(now().props.format && now().props.format !== 'auto' ? {} : { format: 'fixed' }) }, 'digits') } }] })
   }
-  if (numeric && n.props.style !== 'numeric') out.push(group('Range', [num('min', 'Minimum'), num('max', 'Maximum')]))
+  if (numeric && !plain.has(style)) out.push(group('Range', [num('min', 'Minimum'), num('max', 'Maximum')]))
   if (isGraph(n.kind)) out.push(...plotSettings(n))
   if (s.grow || n.kind === 'unbundle') out.push({ text: n.kind === 'unbundle' ? 'Outputs' : 'Inputs', field: { value: n.props.n, number: true, whole: true, give: (k) => { if (k >= 1 && k <= 64) edit((d) => E.tidy(E.setProps(d, n.id, { n: k })), `n${n.id}`) } } })
   if (n.kind.endsWith('_open')) {

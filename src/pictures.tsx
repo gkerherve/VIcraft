@@ -2,6 +2,7 @@
 // triangles for sums and comparisons, gates for logic, small cells for arrays,
 // glasses for reading and a pencil for writing. All drawn for kLab.
 import { memo } from 'react'
+import { allShapes } from './faces'
 
 const K = '#1d232b', Y = '#fff6bf', W = '#ffffff', DBL = '#e2700a', INT = '#1b5fd0', BOOL = '#138a3c', STR = '#cf3595', ERR = '#94821a', BOARD = '#0a8790', SERIAL = '#7b41b3', GREY = '#8a94a1'
 const t = (s: string, x: number, y: number, size = 12, c = K) => `<text x="${x}" y="${y}" font-size="${size}" fill="${c}">${s}</text>`
@@ -87,6 +88,25 @@ const same = (names: Record<string, string>) => { for (const [k, v] of Object.en
 same({ Structures: 'while', Numeric: 'add', Mathematics: 'sin', Boolean: 'and', Comparison: 'gt', Array: 'array_build', Cluster: 'bundle', String: 'str_const', Timing: 'wait', 'Signal Processing': 'sig_sine', 'Sub-VIs': 'subvi', 'Numeric controls': 'Knob', 'Boolean controls': 'Switch', 'String controls': 'String Control', 'Array controls': 'Numeric Array Control', 'Graph controls': 'Waveform Graph', Arduino: 'arduino_open', Serial: 'serial_open', 'File I/O': 'file_write', 'Dialog & Error': 'error_status',
   num_control: 'Numeric Control', num_indicator: 'Numeric Indicator', bool_control: 'Switch', bool_indicator: 'Round LED', str_control: 'String Control', array_control: 'Numeric Array Control', graph: 'Waveform Graph', xy_graph: 'XY Graph', intensity_graph: 'Intensity Graph', stat_graph: 'Histogram Graph' })
 
+const hs = (inside: string) => inside + p('M4 25V28M12 25V28M20 25V28M28 25V28', K, 1), vs = (inside: string) => inside + p('M25 4H28M25 12H28M25 20H28M25 28H28', K, 1), G = '#dfe5ec', S = '#5c6773', ON = '#36c25f'
+Object.assign(drawn, {
+  Stepper: r(1, 9, 8, 14, G) + r(9, 9, 14, 14) + r(23, 9, 8, 14, G) + p('M3 16H7M25 16H29M27 14V18', K, 1.4) + t('5', 16, 20, 10, DBL),
+  Dial: o(16, 17, 13.5, W, S, 1.6) + p('M7 26L9 24M4 17H7M7 8L9 10M16 4V7M25 8L23 10M28 17H25M25 26L23 24', K, 1) + o(16, 17, 6, G, S) + p('M16 17L22 11', INT, 2),
+  'Horizontal Pointer Slide': hs(p('M3 18H29', S, 2) + p('M11 6H19V11L15 16L11 11z', K, 1.1, INT)), 'Vertical Pointer Slide': vs(p('M17 3V29', S, 2) + p('M5 12H10L15 16L10 20H5z', K, 1.1, INT)),
+  'Horizontal Round Slider': hs(r(2, 13, 28, 5, G, S, 1, 2.5) + r(2, 13, 14, 5, INT, INT, 0.6, 2.5) + o(17, 15.5, 5.5, W, S)), 'Vertical Round Slider': vs(r(11, 2, 5, 28, G, S, 1, 2.5) + r(11, 16, 5, 14, INT, INT, 0.6, 2.5) + o(13.5, 15, 5.5, W, S)),
+  'Horizontal Scrollbar': r(1, 11, 30, 10, G, S) + r(11, 12, 10, 8, W, S) + p('M6 13.5L3 16L6 18.5zM26 13.5L29 16L26 18.5z', K, 0.5, K), 'Vertical Scrollbar': r(11, 1, 10, 30, G, S) + r(12, 11, 8, 10, W, S) + p('M13.5 6L16 3L18.500 6zM13.500 26L16 29L18.500 26z', K, 0.5, K),
+  'Text Ring': r(1, 8, 30, 16) + r(21, 8, 10, 16, G) + p('M23.5 14H28.500L26 18.500z', K, 0.5, K) + t('Mid', 11, 20, 9), 'Radio Buttons': [6, 16, 26].map((y, k) => o(7, y, 3.6, W, S, 1.3) + (k === 1 ? o(7, y, 1.700, INT, INT) : '') + p(`M14 ${y}H27`, K, 1.6)).join(''),
+  'Digital Display': r(1, 7, 30, 18, '#10201a', K, 1.2, 2) + t('8.24', 16, 20.500, 11.500, '#4dff9a'), Meter: p('M2 24A14 14 0 0 1 30 24z', S, 1.6, W) + p('M6 22A10 10 0 0 1 20 13', BOOL, 2.200) + p('M21.500 13.600A10 10 0 0 1 26 22', '#d43030', 2.200) + p('M16 24L22 15', K, 1.800) + o(16, 24, 2, K),
+  'Horizontal Progress Bar': r(1, 11, 30, 10, G, S, 1.2, 2) + r(2.5, 12.500, 17, 7, INT, INT, 0.5, 1), 'Vertical Progress Bar': r(11, 1, 10, 30, G, S, 1.2, 2) + r(12.500, 13, 7, 16.500, INT, INT, 0.5, 1),
+  'Horizontal Graduated Bar': hs([0, 1, 2, 3, 4, 5].map((k) => r(2 + k * 4.800, 9, 3.600, 11, k < 4 ? ON : G, S, 0.7)).join('')), 'Vertical Graduated Bar': vs([0, 1, 2, 3, 4, 5].map((k) => r(8, 25 - k * 4.800, 11, 3.600, k < 4 ? ON : G, S, 0.7)).join('')),
+  'Vertical Switch': r(9, 2, 14, 28, ON, '#1d6b36', 1.4, 7) + o(16, 9.500, 5.500, W, S, 1), 'Slide Switch': r(2, 9, 28, 14, G, S, 1.4) + r(16, 10.500, 12, 11, ON, S) + p('M20 13V19M22 13V19M24 13V19', W, 1),
+  'Rocker Switch': r(8, 2, 16, 28, '#38414d', K, 1.4, 2) + r(10, 4, 12, 12, '#9aa5b1', K, 0.8) + r(10, 16, 12, 12, '#5c6773', K, 0.8) + p('M16 7V13', W, 1.8) + o(16, 22, 2.600, 'none', W, 1.400), 'Toggle Lever': r(8, 14, 16, 16, G, S, 1.4, 2) + o(16, 22, 5, '#9aa5b1', S) + p('M16 22V6', '#8a94a1', 5) + o(16, 6, 3.500, W, S),
+  Checkbox: r(3, 9, 14, 14, W, S, 1.6, 2) + p('M6 16L9 20L15 11', INT, 2.600) + p('M20 16H29', K, 1.6), 'Lighted Button': r(3, 6, 26, 20, '#c9ced6', S, 1.4, 3) + r(6, 9, 20, 5, ON, '#1d6b36', 1, 1) + t('OK', 16, 23, 7.500), 'Round Button': o(16, 16, 13, G, S, 1.6) + o(16, 15, 9, '#fafbfc', '#8a94a1', 1),
+  'Square LED': r(5, 5, 22, 22, ON, '#1d6b36', 2, 2) + p('M9 10H18', '#ffffffa0', 3), 'On/Off Plate': r(2, 9, 28, 14, ON, '#1d6b36', 1.6, 2) + t('ON', 16, 20, 10, W),
+  'Single Line Text': r(1, 10, 30, 12, W, STR, 1.4) + t('abc', 11, 19.500, 9.500, STR) + p('M20 12.500V19.500', K, 1.2), Password: r(1, 10, 30, 12, W, STR, 1.4) + [6, 11, 16, 21].map((x) => o(x, 16, 1.8, K)).join(''), 'Combo Box': r(1, 9, 30, 14, W, STR, 1.4) + r(21, 9, 10, 14, G, STR, 1) + p('M23.500 14H28.500L26 18.500z', K, 0.5, K) + t('red', 11, 19.500, 9, STR),
+  'Terminal Display': r(1, 4, 30, 24, '#10151c', K, 1.2, 2) + p('M5 10L9 13L5 16', '#4dff9a', 1.6) + p('M12 16H20M5 21H24', '#4dff9a', 1.6), Headline: t('Aa', 16, 24, 21, STR), 'String Indicator': drawn.str_indicator,
+})
+
 /** For the choices in menus, by the menu's own words. */
 const menu: Record<string, string> = {
   'Type of plot': 'Waveform Graph', Line: 'Waveform Graph', Points: 'Scatter Graph', Stairs: 'Stairs Graph', Area: 'Area Graph', Bars: 'Bar Graph', Stems: 'Stem Graph', 'Straight axes': 'XY Graph', 'Polar: X is an angle': 'Polar Graph',
@@ -97,7 +117,7 @@ const menu: Record<string, string> = {
 drawn['Line and points'] = screen(p('M5 21L11 11L18 18L27 8', C, 1.5) + [[5, 21], [11, 11], [18, 18], [27, 8]].map(([x, y]) => o(x, y, 1.8, C, C)).join(''))
 drawn['Smooth line'] = screen(p('M4 22C10 4 14 4 18 16S26 20 28 8', A, 1.8))
 drawn['Filled to the next curve'] = screen(p('M4 18Q12 8 18 13T28 9V17Q22 17 18 21T4 25z', A, 1.2, '#4da3ff88'))
-export const menuPicture = (text: string) => (menu[text] ? menu[text] : ['Line and points', 'Smooth line', 'Filled to the next curve'].includes(text) ? text : undefined)
+export const menuPicture = (text: string) => (menu[text] ? menu[text] : allShapes.some((q) => q.title === text) ? text : ['Line and points', 'Smooth line', 'Filled to the next curve'].includes(text) ? text : undefined)
 
 export const hasPicture = (name: string) => name in drawn
 /** Shapes that are the whole block; the others are drawn in a frame. */

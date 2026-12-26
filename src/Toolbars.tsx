@@ -7,23 +7,24 @@ import { Picture } from './pictures'
 import { type Doc, type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
 import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
 import { used } from './subvi'
+import { booleans, numbers, texts } from './faces'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
 
 /** Things to put on the diagram. A numeric control has many faces. */
 export interface Entry { kind: string; title: string; group: string; symbol: string; props?: Props; panel: boolean; colour?: string }
 
 const faces: Record<string, [string, Props, string][]> = {
-  num_control: [['Numeric Control', { style: 'numeric' }, '1.2↕'], ['Integer Control', { style: 'numeric', rep: 'i32' }, '12↕'], ['Knob', { style: 'knob' }, '◴'], ['Horizontal Slider', { style: 'slider' }, '─●─'], ['Vertical Slider', { style: 'vslider' }, '⌽']],
-  num_indicator: [['Numeric Indicator', { style: 'numeric' }, '1.23'], ['Gauge', { style: 'gauge' }, '◔'], ['Tank', { style: 'tank' }, '▥'], ['Thermometer', { style: 'thermometer' }, '🌡']],
-  str_control: [['String Control', { style: 'text' }, 'abc'], ['File Path Control', { style: 'path' }, '…/']],
-  bool_control: [['Switch', { style: 'switch' }, '◐—'], ['Push Button', { style: 'button', action: 'latch' }, '▣'], ['Stop Button', { style: 'stop', action: 'latch' }, 'STOP']],
   array_control: [['Numeric Array Control', { type: '[dbl]' }, '[1.2]'], ['Integer Array Control', { type: '[i32]' }, '[12]'], ['Boolean Array Control', { type: '[bool]' }, '[TF]'], ['String Array Control', { type: '[str]' }, '[abc]']],
   graph: [['Waveform Graph', {}, '∿'], ['Area Graph', { look: 'area' }, '◢'], ['Stairs Graph', { look: 'stairs' }, '▟'], ['Stem Graph', { look: 'stem' }, '⫯⫯']],
   xy_graph: [['XY Graph', {}, 'xy'], ['Scatter Graph', { look: 'points' }, '∴'], ['Bar Graph', { look: 'bars' }, '▂▅▃'], ['Polar Graph', { view: 'polar' }, '◎']],
   intensity_graph: [['Intensity Graph', { view: 'heat' }, '▦'], ['Contour Graph', { view: 'contour' }, '◍'], ['3D Surface Graph', { view: 'surface' }, '3D'], ['Waterfall Graph', { view: 'waterfall' }, '≋']],
   stat_graph: [['Histogram Graph', { view: 'histogram', normal: true }, '▁▆▂'], ['Box Plot', { view: 'box' }, '⊟'], ['Violin Plot', { view: 'violin' }, '⧫'], ['Column Chart', { view: 'columns' }, '▃▇'], ['Horizontal Bar Chart', { view: 'rows' }, '☰'], ['Radar Chart', { view: 'radar' }, '⬠'], ['Pie Chart', { view: 'pie' }, '◔'], ['Ring Chart', { view: 'donut' }, '◯']],
-  bool_indicator: [['Round LED', { style: 'led' }, '●']],
 }
+// Numbers, Booleans and texts: each shape once, as what it mostly is.
+for (const [kind, list] of [['num', numbers], ['bool', booleans], ['str', texts]] as const) for (const as of ['control', 'indicator'] as const)
+  faces[`${kind}_${as}`] = list.filter((q) => q.as === as).map((q) => [q.title, { style: q.style, ...q.props }, ''])
+faces.num_control.splice(1, 0, ['Integer Control', { style: 'numeric', rep: 'i32' }, ''])
+faces.num_indicator.unshift(['Numeric Indicator', { style: 'numeric' }, ''])
 const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', event: '⚡', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
 
 const entry = (s: Spec): Entry => ({ kind: s.kind, title: s.title, group: s.group, symbol: s.symbol ?? symbols[s.kind] ?? '', panel: !!s.panel, colour: tint(s) })
