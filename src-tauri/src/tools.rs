@@ -139,7 +139,7 @@ pub fn prepare(app: &AppHandle) {
 /// Shows and hides them as they should be. This must never give a window the
 /// keyboard: that is an event which leads here again, and two windows would
 /// take it from each other for ever.
-fn sync(app: &AppHandle) {
+pub fn sync(app: &AppHandle) {
     let me = app.clone();
     let _ = app.run_on_main_thread(move || {
         let all: Vec<(String, bool)> = now(&me, |n| n.wins.keys().map(|l| (l.clone(), n.wanted(l))).collect());

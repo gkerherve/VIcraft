@@ -22,10 +22,15 @@ export async function readVI(from: { path: string } | { name: string; bytes: num
   return { path: null, name: r.program.name, text: JSON.stringify(r.program), notes: r.notes }
 }
 
+/** The system's own dialogs, on whichever window can be seen. `leave` asks whether to save `name`: "save", "drop", or null to stay. */
+export async function choose(what: 'open' | 'folder' | 'save' | 'leave', name?: string, filters: { name: string; extensions: string[] }[] = []): Promise<string | null> {
+  return (await import('@tauri-apps/api/core')).invoke('choose', { what, name, filters: filters.map((f) => [f.name, f.extensions]) })
+}
+
 /** With `data`, also a data file. */
 export async function pickProgram(data = true): Promise<string | null> {
   const filters = [data ? { name: 'VIcraft programs, LabVIEW VIs, CSV and VAMAS data', extensions: [...readable, ...tables, ...spectra] } : { name: 'VIcraft programs and LabVIEW VIs', extensions: readable }]
-  return (await import('@tauri-apps/plugin-dialog')).open({ filters, multiple: false })
+  return choose('open', undefined, filters)
 }
 /** A data file, in the program that shows such a file. Null if it is none. */
 export async function viewer(path: string): Promise<Opened | null> {
@@ -59,15 +64,14 @@ export async function openFile(data = true): Promise<Opened | null> {
 
 /** A data file's path, or null. */
 export async function pickPath(directory = false): Promise<string | null> {
-  return (await import('@tauri-apps/plugin-dialog')).open({ multiple: false, directory })
+  return choose(directory ? 'folder' : 'open')
 }
 
 /** Gives the path it was saved at, or null if the user backed out. */
 export async function saveFile(path: string | null, name: string, text: string): Promise<{ path: string | null; name: string } | null> {
   if (inWindow) {
     if (!path) {
-      const { save } = await import('@tauri-apps/plugin-dialog')
-      path = await save({ filters: kinds, defaultPath: `${name}.vicraft` })
+      path = await choose('save', `${name}.vicraft`, kinds)
       if (!path) return null
     }
     const { invoke } = await import('@tauri-apps/api/core')
@@ -83,8 +87,7 @@ export async function saveFile(path: string | null, name: string, text: string):
 /** Writes a LabVIEW VI; null if the user backed out. What could not be written is in `notes`. */
 export async function saveVI(name: string, program: object): Promise<{ name: string; notes: string[] } | null> {
   if (inWindow) {
-    const { save } = await import('@tauri-apps/plugin-dialog')
-    const path = await save({ filters: [{ name: 'LabVIEW VI', extensions: ['vi'] }], defaultPath: `${name}.vi` })
+    const path = await choose('save', `${name}.vi`, [{ name: 'LabVIEW VI', extensions: ['vi'] }])
     if (!path) return null
     return { name: baseName(path), notes: (await call<{ notes: string[] }>('write_vi', { path, program })).notes }
   }

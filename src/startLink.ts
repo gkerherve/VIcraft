@@ -42,6 +42,8 @@ export const want = (on: boolean) => localStorage.setItem(wantKey, on ? 'on' : '
 export const seenNews = () => +(localStorage.getItem(seenKey) ?? 0)
 export const seeNews = () => localStorage.setItem(seenKey, String(news[0].version))
 
+/** An example among the recent programs, by its name. */
+export const ofExample = 'example:'
 export interface Recent { path: string; name: string }
 export function recents(): Recent[] {
   try {

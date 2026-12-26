@@ -5,7 +5,7 @@ import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
 import { inApp, onMenu, product } from './link'
 import { news } from './news'
-import { type Reply, forget, hearStart, recents, seeNews, seenNews, startWindow, want, wanted, wish } from './startLink'
+import { type Reply, forget, hearStart, ofExample, recents, seeNews, seenNews, startWindow, want, wanted, wish } from './startLink'
 import { keptTheme, wear } from './theme'
 
 const version = product.replace('VIcraft', '').trim()
@@ -76,7 +76,7 @@ export function Start() {
         <section aria-labelledby="s-open">
           <button className="big" onClick={open} disabled={!inApp}><svg viewBox="0 0 32 32"><path d="M3 26V7H12L15 10H26V14M3 26L8 14H30L25 26z" /></svg><span><b id="s-open">Open a program</b>VIcraft, LabVIEW (.vi), CSV or VAMAS (.vms)</span></button>
           <h2>Recent programs</h2>
-          <div className="scroll">{files.map((f) => <div className="file" key={f.path}><button className="row" title={f.path} onClick={() => go({ do: 'file', path: f.path })}><b>{f.name}</b><small>{f.path.replace(/[\\/][^\\/]*$/, '')}</small></button><button className="x" aria-label={`Take ${f.name} off this list`} title="Take off this list" onClick={() => { forget(f.path); setFiles(recents()) }}>✕</button></div>)}{!files.length && <p className="none">The programs you open and save will be here.</p>}</div>
+          <div className="scroll">{files.map((f) => <div className="file" key={f.path}><button className="row" title={f.path.startsWith(ofExample) ? undefined : f.path} onClick={() => go({ do: 'file', path: f.path })}><b>{f.name}</b><small>{f.path.startsWith(ofExample) ? 'Example' : f.path.replace(/[\\/][^\\/]*$/, '')}</small></button><button className="x" aria-label={`Take ${f.name} off this list`} title="Take off this list" onClick={() => { forget(f.path); setFiles(recents()) }}>✕</button></div>)}{!files.length && <p className="none">What you open and save will be here.</p>}</div>
         </section>
         <section className="news" ref={newsAt} aria-labelledby="s-news">
           <h2 id="s-news">What’s new</h2>

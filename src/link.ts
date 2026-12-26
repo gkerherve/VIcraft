@@ -46,14 +46,14 @@ export async function onMenu(f: (name: string) => void) {
 }
 
 let opened: Window | null = null
-/** "switch" to the other window, "tile" both side by side, as large as said, or "quit". */
-export async function windows(what: 'switch' | 'tile' | 'quit', s?: { panel: { w: number; h: number }; diagram: { w: number; h: number } }) {
+/** "switch" to the other window, "tile" both side by side, as large as said, "close" both for Getting Started, or "quit". */
+export async function windows(what: 'switch' | 'tile' | 'quit' | 'close', s?: { panel: { w: number; h: number }; diagram: { w: number; h: number } }) {
   if (inApp && subKey && what !== 'quit') {
     const size = (what === 'tile') === (role === 'panel') ? s?.panel : s?.diagram // of this window, or of the other
     return void (await (await import('@tauri-apps/api/core')).invoke('sub_window', { what: what === 'tile' ? 'size' : role === 'panel' ? 'diagram' : 'panel', key: subKey, w: size?.w ?? 0, h: size?.h ?? 0 }))
   }
   if (inApp) return void (await (await import('@tauri-apps/api/core')).invoke('windows', { what, panel: s && [s.panel.w, s.panel.h], diagram: s && [s.diagram.w, s.diagram.h] }))
-  if (what === 'quit') return
+  if (what === 'quit' || what === 'close') return
   if (role === 'panel') return void window.opener?.focus()
   if (!opened || opened.closed) opened = window.open(`${location.pathname}?panel${subKey && `&sub=${encodeURIComponent(subKey)}`}`, `klab-panel${subKey && `-${safeKey(subKey)}`}`, 'width=820,height=640')
   opened?.focus()

@@ -7,7 +7,7 @@ mod tools;
 use vicraft_engine::api::App;
 use serde_json::Value;
 use std::sync::Arc;
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindow, WindowEvent, Wry};
 
@@ -45,6 +45,37 @@ async fn write_program(path: String, text: String, fresh: Option<bool>) -> Resul
 async fn picture(app: AppHandle, window: String) -> Result<Option<String>, String> {
     let w = app.get_webview_window(&window).ok_or("no such window")?;
     tauri::async_runtime::spawn_blocking(move || picture::take(&w)).await.map_err(|e| e.to_string())?
+}
+
+/// Asks for a file ("open", "folder", "save") and gives its path; or whether to
+/// save a program that will be left ("leave"): "save", "drop", or none to stay.
+/// The question hangs on a window that can be seen: the diagram's may be put away.
+#[tauri::command]
+async fn choose(app: AppHandle, window: WebviewWindow, what: String, name: Option<String>, filters: Option<Vec<(String, Vec<String>)>>) -> Result<Option<String>, String> {
+    let on = std::iter::once(window.label()).chain(["panel", "main", "start"]).filter(|l| seen(&app, l)).find_map(|l| app.get_webview_window(l)).unwrap_or(window.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        if what == "leave" {
+            let (save, drop) = ("Save", "Don’t Save");
+            let r = app.dialog().message("Otherwise the changes since it was last saved are lost.").title(format!("Save “{}” before it closes?", name.unwrap_or_default())).kind(MessageDialogKind::Warning)
+                .buttons(MessageDialogButtons::YesNoCancelCustom(save.into(), drop.into(), "Cancel".into())).parent(&on).blocking_show_with_result();
+            return Ok(match r {
+                MessageDialogResult::Yes => Some("save".into()),
+                MessageDialogResult::No => Some("drop".into()),
+                MessageDialogResult::Custom(s) if s == save => Some("save".into()),
+                MessageDialogResult::Custom(s) if s == drop => Some("drop".into()),
+                _ => None,
+            });
+        }
+        let mut f = app.dialog().file().set_parent(&on);
+        for (name, ends) in filters.iter().flatten() {
+            f = f.add_filter(name, &ends.iter().map(String::as_str).collect::<Vec<_>>());
+        }
+        if let Some(name) = name {
+            f = f.set_file_name(name);
+        }
+        let path = match what.as_str() { "folder" => f.blocking_pick_folder(), "save" => f.blocking_save_file(), _ => f.blocking_pick_file() };
+        path.map(|p| p.into_path().map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())).transpose()
+    }).await.map_err(|e| e.to_string())?
 }
 
 fn seen(app: &AppHandle, label: &str) -> bool {
@@ -134,6 +165,8 @@ async fn windows(app: AppHandle, window: WebviewWindow, engine: State<'_, Arc<Ap
             Ok(())
         }
         "start" => show_start(&app),
+        // The program is closed: back to Getting Started, which then has the keyboard.
+        "close" => show_start(&app).map(|_| put_away(&app, &["main", "panel", "probes"])),
         // Its page asks for this once it is drawn.
         "splash" => window.show(),
         _ => {
@@ -234,7 +267,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &PredefinedMenuItem::hide(app, None)?, &PredefinedMenuItem::hide_others(app, None)?, &line()?, &item("quit", "Quit VIcraft", "CmdOrCtrl+Q")?,
     ])?;
     let file = Submenu::with_items(app, "File", true, &[
-        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?, &item("save-vi", "Save a Copy as LabVIEW VI…", "")?,
+        &item("new", "New", "CmdOrCtrl+N")?, &item("open", "Open…", "CmdOrCtrl+O")?, &line()?, &item("close", "Close", "CmdOrCtrl+W")?, &item("save", "Save", "CmdOrCtrl+S")?, &item("save-as", "Save As…", "CmdOrCtrl+Shift+S")?, &item("save-vi", "Save a Copy as LabVIEW VI…", "")?,
     ])?;
     let edit = Submenu::with_items(app, "Edit", true, &[
         &item("undo", "Undo", "CmdOrCtrl+Z")?, &item("redo", "Redo", "CmdOrCtrl+Shift+Z")?, &line()?,
@@ -278,6 +311,13 @@ fn main() {
                 return;
             }
             let focused = app.webview_windows().into_iter().find(|(_, w)| w.is_focused().unwrap_or(false)).map(|(l, _)| l);
+            // The same as the window's own button.
+            if e.id() == "close" {
+                if let Some(w) = focused.and_then(|l| app.get_webview_window(&l)) {
+                    let _ = w.close();
+                }
+                return;
+            }
             let front = match focused {
                 Some(l) if tools::owner_of(&l).is_some() => tools::front(app, tools::owner_of(&l).unwrap_or(0)),
                 Some(l) if l == "probes" => tools::front(app, 0),
@@ -286,7 +326,7 @@ fn main() {
             };
             let _ = app.emit_to(front.as_str(), "menu", e.id().as_ref());
         })
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, probe_window, picture, tools::palette])
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, sub_window, probe_window, choose, picture, tools::palette])
         .setup(|app| {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.
@@ -295,30 +335,36 @@ fn main() {
             tools::watch_pointer(app.clone());
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(6));
-                if !seen(&app, "main") && !seen(&app, "start") {
+                if !seen(&app, "main") && !seen(&app, "panel") && !seen(&app, "start") {
                     let _ = show_start(&app);
                 }
             });
             Ok(())
         })
         .on_window_event(|w, e| {
-            // The panel only hides. Closing the diagram ends VIcraft, once the
-            // page has asked about a program that is not saved.
+            // As in LabVIEW: the front panel closes the program, once the page has
+            // asked whether to save it. A block diagram is only put away.
             match e {
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    let app = w.app_handle();
+                    let hide = |panel: &str| w.hide().map(|_| {
+                        tools::sync(app);
+                        if let Some(p) = app.get_webview_window(panel) { let _ = p.set_focus(); }
+                    });
                     let _ = match w.label() {
-                        "panel" => w.hide(),
+                        "main" if seen(app, "panel") => hide("panel"),
+                        "main" | "panel" => w.emit_to("main", "menu", "close"),
                         // Nothing else is open: that was all.
-                        "start" if !seen(w.app_handle(), "main") => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
+                        "start" if !seen(app, "main") && !seen(app, "panel") => { end(w.app_handle(), &w.state::<Arc<App>>()); Ok(()) }
                         "start" => w.hide(),
                         "splash" => Ok(()),
                         // As in LabVIEW: closed, there are no probes any more.
                         "probes" => w.emit("probe-ask", serde_json::json!({ "do": "clear" })).and_then(|_| w.hide()),
-                        l if l.starts_with("subpanel-") => w.hide(),
-                        l if l.starts_with("sub-") => w.emit_to(l, "menu", "back"),
+                        l if l.starts_with("subpanel-") => w.emit_to(l.replacen("subpanel-", "sub-", 1), "menu", "back"),
+                        l if l.starts_with("sub-") => { let panel = l.replacen("sub-", "subpanel-", 1); if seen(app, &panel) { hide(&panel) } else { w.emit_to(l, "menu", "back") } }
                         l if l == tools::HELP || l.starts_with("tools-") => { tools::shut(w.app_handle(), l); Ok(()) }
-                        _ => w.emit_to("main", "menu", "quit"),
+                        _ => Ok(()),
                     };
                 }
                 WindowEvent::Focused(on) => tools::focused(w.app_handle(), w.label(), *on),

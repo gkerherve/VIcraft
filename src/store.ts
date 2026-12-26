@@ -1,8 +1,8 @@
 // What the window shows: the program with its undo steps, the selection, and
 // the running program's values.
 import { useSyncExternalStore } from 'react'
-import { type Opened, readFile, call, openFile, saveFile, saveVI } from './api'
-import { remember } from './startLink'
+import { type Opened, choose, readFile, call, openFile, saveFile, saveVI } from './api'
+import { ofExample, remember } from './startLink'
 import { read, tidy, write } from './edit'
 import { layWires } from './tidy'
 import { inApp, listen, role, send, subKey, windows } from './link'
@@ -538,6 +538,18 @@ export async function openEmpty() {
 }
 export async function load(doc: Doc, path: string | null) {
   begun = true
+  await put(doc, path)
+  if (inApp) await fitWindows()
+}
+/** As in LabVIEW: closed, one is back at the start window. False if the user would rather stay. */
+export async function closeProgram() {
+  if (!(await mayLeave())) return false
+  begun = false
+  await put({ ...empty }, null)
+  if (inApp) await windows('close')
+  return true
+}
+async function put(doc: Doc, path: string | null) {
   if (state.running) {
     await abort()
     // The next look at the engine sees that it has ended; then a new one may start.
@@ -550,13 +562,13 @@ export async function load(doc: Doc, path: string | null) {
   set({ iconOf: null, doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
   setLive(nothing)
   check()
-  if (inApp) await fitWindows()
 }
 async function mayLeave() {
   if (!dirty(state)) return true
   if (!inApp) return confirm(`Leave “${state.doc.name}” without saving it?`)
-  const { ask } = await import('@tauri-apps/plugin-dialog')
-  return ask(`Leave “${state.doc.name}” without saving it?`, { title: 'VIcraft', kind: 'warning' })
+  const r = await choose('leave', state.doc.name)
+  if (r === 'save') await save()
+  return r === 'drop' || (r === 'save' && !dirty(state))
 }
 export async function quit() {
   if (await mayLeave()) windows('quit')
@@ -572,13 +584,23 @@ async function show(f: Opened) {
 }
 /** A file that Getting Started named; what goes wrong is told there. */
 export async function openPath(path: string) {
+  if (path.startsWith(ofExample)) {
+    const x = (await import('./examples')).examples.find((e) => e.name === path.slice(ofExample.length))
+    if (!x) throw new Error('There is no such example any more.')
+    return open(x.text)
+  }
   const f = await readFile(path)
   if (await mayLeave()) await show(f)
 }
 export async function open(text?: string) {
   try {
     if (!(await mayLeave())) return
-    if (text) return load(read(text), null)
+    if (text) {
+      await load(read(text), null)
+      const x = (await import('./examples')).examples.find((e) => e.text === text)
+      if (x) remember(ofExample + x.name, x.name)
+      return
+    }
     const f = await openFile()
     if (f) await show(f)
   } catch (e) {
