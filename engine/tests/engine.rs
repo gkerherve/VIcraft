@@ -637,3 +637,55 @@ fn graphs_get_what_they_draw() {
     assert_eq!(groups(&Value::nums(vec![]), 5)["groups"][0]["n"], 0);
     assert_eq!(grid(&list(vec![]))["z"], json!([]));
 }
+
+#[test]
+fn peaks_are_found_and_fitted() {
+    use klab_engine::fit::{Ask, peaks};
+    let near = |a: f64, b: f64, by: f64| assert!((a - b).abs() < by, "{a} is not {b}");
+    // Noise that is the same each time.
+    let mut seed = 7u32;
+    let mut noise = move || { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); seed as f64 / u32::MAX as f64 - 0.5 };
+    let gauss = |x: f64, h: f64, c: f64, w: f64| h * (-4.0 * 2f64.ln() * ((x - c) / w).powi(2)).exp();
+    let lorentz = |x: f64, h: f64, c: f64, w: f64| h / (1.0 + 4.0 * ((x - c) / w).powi(2));
+    // Counted downwards, as binding energies often are.
+    let x: Vec<f64> = (0..600).map(|k| 300.0 - k as f64 * 0.05).collect();
+    let y: Vec<f64> = x.iter().map(|&x| 50.0 + 0.4 * (x - 280.0) + gauss(x, 100.0, 285.0, 1.4) + gauss(x, 40.0, 288.6, 1.8) + 4.0 * noise()).collect();
+    let f = peaks(&x, &y, Ask { count: 0, shape: 0, background: 2 });
+    assert_eq!(f.peaks.len(), 2, "{:?}", f.peaks);
+    near(f.peaks[0].at, 285.0, 0.02);
+    near(f.peaks[0].width, 1.4, 0.05);
+    near(f.peaks[1].at, 288.6, 0.05);
+    near(f.peaks[1].area, 40.0 * 1.8 * 1.0645, 4.0);
+    assert!(f.r2 > 0.99 && f.peaks[0].off > 0.0 && f.peaks[0].off < 0.01);
+    near(f.background[100], 50.0 + 0.4 * 15.0, 1.0);
+    // A shoulder that makes no top of its own, when told that there are two.
+    let y: Vec<f64> = x.iter().map(|&x| gauss(x, 100.0, 285.0, 1.6) + gauss(x, 45.0, 286.3, 1.6) + noise()).collect();
+    let f = peaks(&x, &y, Ask { count: 2, shape: 0, background: 0 });
+    near(f.peaks[0].at, 285.0, 0.03);
+    near(f.peaks[1].at, 286.3, 0.05);
+    near(f.peaks[1].height, 45.0, 2.0);
+    // Other shapes, and a step behind the peak.
+    let y: Vec<f64> = x.iter().map(|&x| lorentz(x, 30.0, 290.0, 2.0)).collect();
+    let f = peaks(&x, &y, Ask { count: 1, shape: 1, background: 0 });
+    near(f.peaks[0].area, 30.0 * 2.0 * std::f64::consts::FRAC_PI_2, 0.01);
+    let f = peaks(&x, &y, Ask { count: 1, shape: 2, background: 0 });
+    near(f.peaks[0].width, 2.0, 0.01);
+    let step = |x: f64| 20.0 / (1.0 + (-(x - 285.0) * 4.0f64).exp());
+    let y: Vec<f64> = x.iter().map(|&x| 10.0 + step(x) + gauss(x, 200.0, 285.0, 1.2)).collect();
+    let f = peaks(&x, &y, Ask { count: 0, shape: 0, background: 3 });
+    assert_eq!(f.peaks.len(), 1);
+    near(f.peaks[0].at, 285.0, 0.02);
+    near(f.peaks[0].height, 200.0, 5.0);
+    // Only noise has no peaks, and odd data must not fall over.
+    let y: Vec<f64> = x.iter().map(|_| noise()).collect();
+    assert_eq!(peaks(&x, &y, Ask { count: 0, shape: 0, background: 1 }).peaks.len(), 0);
+    for (x, y) in [(vec![], vec![]), (vec![1.0; 9], vec![2.0; 9]), (vec![f64::NAN, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], vec![0.0; 7]), ((0..9).map(f64::from).collect(), vec![3.0; 9])] {
+        for shape in 0..3 {
+            for background in 0..4 {
+                for count in [0, 3] {
+                    assert_eq!(peaks(&x, &y, Ask { count, shape, background }).fit.len(), x.len());
+                }
+            }
+        }
+    }
+}

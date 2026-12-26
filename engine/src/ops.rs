@@ -1,5 +1,5 @@
 //! What the functions of the palette do to values.
-use crate::signal;
+use crate::{fit, signal};
 use crate::value::*;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -15,7 +15,7 @@ pub enum Fun {
     Bundle, Unbundle,
     StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr,
     ErrorStatus, MergeErrors,
-    SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, TableColumn, TableTranspose,
+    SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, PeakFit, TableColumn, TableTranspose,
 }
 
 pub fn named(kind: &str) -> Option<Fun> {
@@ -38,7 +38,7 @@ pub fn named(kind: &str) -> Option<Fun> {
         "error_status" => ErrorStatus, "merge_errors" => MergeErrors,
         "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
         "sig_low" => SigLow, "sig_high" => SigHigh, "sig_diff" => SigDiff, "sig_int" => SigInt, "sig_rms" => SigRms,
-        "sig_fit" => SigFit, "sig_peaks" => SigPeaks, "sig_hist" => SigHist, "sig_stats" => SigStats, "table_column" => TableColumn, "table_transpose" => TableTranspose,
+        "sig_fit" => SigFit, "sig_peaks" => SigPeaks, "sig_hist" => SigHist, "sig_stats" => SigStats, "peak_fit" => PeakFit, "table_column" => TableColumn, "table_transpose" => TableTranspose,
         _ => return None,
     })
 }
@@ -306,6 +306,23 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             out[1] = Value::Num(sd);
             out[2] = Value::Num(mid);
             Value::Num(m)
+        }
+        PeakFit => {
+            let (px, py) = (x[0].floats(), x[1].floats());
+            let f = fit::peaks(&px, &py, fit::Ask { count: index(x[2]), shape: x[3].int(), background: x[4].int() });
+            let each = |g: fn(&fit::Peak) -> f64| Value::nums(f.peaks.iter().map(g).collect());
+            let n = f.fit.len();
+            let pair = |y: Vec<f64>| Value::Group(Arc::new(vec![Value::nums(px[..n].to_vec()), Value::nums(y)]));
+            let above = |p: &Vec<f64>| p.iter().zip(&f.background).map(|(a, b)| a + b).collect();
+            out[1] = each(|p| p.off);
+            out[2] = each(|p| p.height);
+            out[3] = each(|p| p.width);
+            out[4] = each(|p| p.area);
+            // For an XY graph: the data, the fit, the background, each peak.
+            out[5] = Value::List(Arc::new([py[..n].to_vec(), f.fit.clone(), f.background.clone()].into_iter().chain(f.parts.iter().map(above)).map(pair).collect()));
+            out[6] = Value::nums(f.fit.clone());
+            out[7] = Value::Num(f.r2);
+            each(|p| p.at)
         }
         // A row that is too short gives NaN, so the rows stay in step.
         TableColumn => {

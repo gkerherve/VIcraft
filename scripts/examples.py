@@ -269,3 +269,12 @@ p.n("i0", "array_index", 700, 260, inputs=dict(index=0)); p.n("h", "stat_graph",
 p.n("v", "array_const", 40, 430, props=nums(42, 27, 18, 13)); p.n("t0", "array_const", 40, 520, props=nums(4, 3, 5, 2, 4)); p.n("t1", "array_const", 40, 570, props=nums(2, 5, 3, 4, 3)); p.n("tb", "array_build", 220, 530, props=dict(n=2)); p.w(None, "t0.value>tb.element 0", "t1.value>tb.element 1")
 p.n("pie", "stat_graph", 340, 420, label="Pie", props=dict(auto=True, view="pie", cats="C 1s, O 1s, Si 2p, N 1s"), panel=(20, 270, 330, 240)); p.n("ring", "stat_graph", 340, 470, label="Columns", props=dict(auto=True, view="columns", cats="C 1s, O 1s, Si 2p, N 1s", numbers=True), panel=(360, 270, 330, 240)); p.w(None, "v.value>pie.value", "v.value>ring.value")
 p.n("rad", "stat_graph", 340, 530, label="Radar", props=dict(auto=True, view="radar", names="Sensor A, Sensor B", cats="Speed, Range, Noise, Cost, Size"), panel=(700, 270, 380, 240)); p.w(None, "tb.array>rad.value"); p.save()
+
+p = P("Data: find the peaks and fit them", "data-peak-fit")
+p.n("file", "str_control", 40, 60, label="Data file", props=path("example:spectrum.csv"), panel=(20, 20, 420, 58))
+p.n("rd", "file_table", 150, 55); p.n("cx", "table_column", 260, 40, inputs=dict(column=0)); p.n("cy", "table_column", 260, 130, inputs=dict(column=1))
+p.n("n", "num_control", 260, 230, label="Peaks (0 finds them)", props=num("numeric", 0, 24, 0, "i32"), panel=(460, 20, 170, 64)); p.n("fit", "peak_fit", 400, 90)
+p.n("g", "xy_graph", 640, 170, label="Fit", props=dict(auto=True, xlabel="Position", ylabel="Counts", curves=[dict(name="Measured", look="points", size=4), dict(name="Fit", width=2.2), dict(name="Background", dash="dash")] + [dict(name=f"Peak {k}") for k in range(1, 7)]), panel=(20, 90, 640, 380))
+for k, (o, t) in enumerate((("positions", "Position"), ("widths", "Width (FWHM)"), ("areas", "Area"))): p.n(f"o{k}", "array_indicator", 640, 40 + 50 * k if k < 2 else 230, label=t, panel=(680 + 130 * k, 90, 125, 220)); p.w(None, f"fit.{o}>o{k}.value")
+p.n("r", "num_indicator", 640, 290, label="R²", props=dict(num(), format="fixed", digits=5), panel=(680, 330, 130, 64))
+p.w(None, "file.value>rd.path", "rd.rows>cx.table", "rd.rows>cy.table", "cx.values>fit.X", "cy.values>fit.Y", "n.value>fit.peaks", "fit.curves>g.value", "fit.R²>r.value"); p.save()

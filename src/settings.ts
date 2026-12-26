@@ -59,6 +59,7 @@ export function settings(n: Node): MenuItem[] {
   for (const p of open) {
     const text = p.label ?? p.name, v = n.inputs[p.name] ?? p.default
     const put = (value: any) => edit((d) => E.change(d, n.id, (q) => ({ inputs: { ...q.inputs, [p.name]: value } })), `in${p.name}${n.id}`)
+    if (p.choices) { out.push({ text: text[0].toUpperCase() + text.slice(1), note: p.choices[v], sub: () => p.choices!.map((t, k) => ({ text: t, stay: true, ticked: (now().inputs[p.name] ?? p.default) === k, do: () => put(k) })) }); continue }
     out.push(p.type === 'bool' ? { text, ticked: !!v, do: () => put(!v) } : p.type === 'str' ? { text, field: { value: show(v), give: (q) => put(read(q)) } } : { text, field: { value: v, number: true, whole: p.type === 'i32', give: put } })
   }
   return out

@@ -35,7 +35,7 @@ export interface Wire { id: string; parent: string | null; frame: number; from: 
 export interface Part { name: string; nodes: Node[]; wires: Wire[] }
 export interface Doc extends Part { subs?: Record<string, Part> }
 
-export interface Port { name: string; /** If it is not the name. */ label?: string; type: string; default?: any }
+export interface Port { name: string; /** If it is not the name. */ label?: string; type: string; default?: any; /** A whole number that stands for one of these. */ choices?: string[] }
 export interface Spec { kind: string; title: string; group: string; symbol?: string; in: Port[]; out: Port[]; props?: Props; panel?: 'control' | 'indicator'; grow?: string }
 
 export const catalogue = list as unknown as Spec[]
