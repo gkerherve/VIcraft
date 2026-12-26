@@ -839,3 +839,43 @@ fn tunnels_that_join_choose_and_look_further_back() {
     let bad = problems(program(&nodes(json!(["a out join", "b out when"])), &["n.value>f.N", "f.a:b>a.value", "f.b:b>c.value", "f|f.i>lt.x", "f|three.value>lt.y", "f|f.i>f.a:a", "f|f.i>f.b:a"]));
     assert!(bad.iter().any(|m| m.contains("puts arrays together")) && bad.iter().any(|m| m.contains("conditional tunnel")), "{bad:?}");
 }
+
+#[test]
+fn an_ai_gets_answers() {
+    use klab_engine::mcp::reply;
+    use std::sync::Arc;
+    let app = Arc::new(App::default());
+    let page = app.clone();
+    // The page: does what is asked, or says why not.
+    std::thread::spawn(move || loop {
+        let q = page.call("mcp_next", json!({ "page": "a" })).unwrap();
+        if q.is_null() { continue; }
+        let a = if q["tool"] == "look" { json!({ "id": q["id"], "ok": { "png": "AAAA" } }) } else if q["tool"] == "undo" { json!({ "id": q["id"], "error": "no" }) } else { json!({ "id": q["id"], "ok": q["args"] }) };
+        page.call("mcp_answer", a).unwrap();
+    });
+    let pass = |t: &str, a: &Value| app.door.ask(t, a);
+    let ask = |m: &str, p: Value| reply(&json!({ "jsonrpc": "2.0", "id": 7, "method": m, "params": p }), &pass).unwrap();
+    let hello = ask("initialize", json!({ "protocolVersion": "2025-03-26" }));
+    assert_eq!((&hello["id"], &hello["result"]["protocolVersion"]), (&json!(7), &json!("2025-03-26")));
+    assert!(hello["result"]["instructions"].as_str().unwrap().contains("edit_program"));
+    let tools = ask("tools/list", json!({}));
+    for t in tools["result"]["tools"].as_array().unwrap() {
+        assert!(t["name"].is_string() && t["description"].as_str().unwrap().len() > 20 && t["inputSchema"]["type"] == "object", "{t}");
+    }
+    let call = |name: &str, a: Value| ask("tools/call", json!({ "name": name, "arguments": a }))["result"].clone();
+    assert!(call("guide", json!({ "topic": "shift" }))["content"][0]["text"].as_str().unwrap().starts_with("## Loops"));
+    assert_eq!(call("look", json!({}))["content"][0], json!({ "type": "image", "data": "AAAA", "mimeType": "image/png" }));
+    assert_eq!(call("undo", json!({}))["isError"], true);
+    assert!(call("set_control", json!({ "id": "k", "value": 3 }))["content"][0]["text"].as_str().unwrap().contains("\"k\""));
+    assert_eq!(ask("tools/call", json!({ "name": "end_show" }))["error"]["code"], -32602);
+    // A page that goes away leaves nobody waiting.
+    let lone = Arc::new(App::default());
+    let other = lone.clone();
+    let t = std::thread::spawn(move || other.door.ask("look", &json!({})));
+    assert_eq!(lone.call("mcp_next", json!({ "page": "a" })).unwrap()["tool"], "look");
+    let next = lone.clone();
+    std::thread::spawn(move || next.call("mcp_next", json!({ "page": "b" })));
+    assert!(t.join().unwrap().unwrap_err().contains("anew"));
+    assert_eq!(ask("what", json!({}))["error"]["code"], -32601);
+    assert!(reply(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }), &pass).is_none());
+}

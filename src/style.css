@@ -354,3 +354,16 @@ textarea.text.code { background: #1d232b !important; color: #cfe8ff; font: 12px/
 output.text.lcd { background: var(--tone, #b7cf9a) !important; color: #1d2a14; font: 600 17px/1.35 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px; border: 4px solid #4b555f !important; border-radius: 5px; box-shadow: inset 0 2px 5px #0005 !important; }
 output.text.banner { background: var(--tone, var(--accent)) !important; color: light-dark(#fff, #10151c); border: 0 !important; font-weight: 700; font-size: 16px; text-align: center; border-radius: 4px; padding: 7px; } output.text.badge { flex: none; align-self: center; max-width: 100%; background: var(--tone, var(--accent)) !important; color: light-dark(#fff, #10151c); border: 0 !important; border-radius: 13px !important; font-weight: 700; padding: 4px 14px; min-height: 18px; min-width: 30px; text-align: center; }
 output.text.bubble { position: relative; overflow: visible; border-radius: 12px !important; border: 1.5px solid light-dark(#97a3b0, #6a747e); margin-bottom: 12px; padding: 8px 12px; } output.text.bubble::after { content: ''; position: absolute; left: 22px; bottom: -8px; width: 13px; height: 13px; transform: rotate(45deg); background: inherit; border: solid light-dark(#97a3b0, #6a747e); border-width: 0 1.5px 1.5px 0; } output.text.paper { background: #fffef8 !important; color: #22262b; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; border: 0 !important; border-radius: 0 !important; box-shadow: 0 1px 5px #0005 !important; padding: 12px; border-left: 6px dotted #c5ced8 !important; }
+
+/* The pointer that shows how things are done. */
+.hand, .hand-words { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; }
+.hand svg { position: absolute; left: -2px; top: -2px; filter: drop-shadow(0 2px 3px #0007); }
+.hand i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #ff8a00; opacity: 0; }
+.hand.press i { animation: hand-press .42s ease-out; }
+.hand.right i { border-color: #1b7be0; }
+@keyframes hand-press { from { opacity: 1; transform: scale(.25); } to { opacity: 0; transform: scale(1.35); } }
+.hand-words { max-width: min(330px, calc(100vw - 16px)); background: #fffbe8; color: #23272e; border: 1.5px solid #e0a63a; border-radius: 9px; padding: 9px 13px; box-shadow: 0 5px 18px #0005; font-size: 14px; line-height: 1.4; }
+.hand-words p { margin: 0; }
+.hand-words small { display: block; margin-top: 4px; color: #6b5a2c; font-size: 12px; }
+.hand-box { position: fixed; z-index: 85; pointer-events: none; border: 2px dashed #ff8a00; background: #ff8a0014; }
+.showing .tip { display: none; }

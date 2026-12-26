@@ -13,6 +13,8 @@ use std::thread::JoinHandle;
 #[derive(Default)]
 pub struct App {
     current: Mutex<Option<(Arc<Run>, Option<JoinHandle<()>>)>>,
+    /// What an AI asks for.
+    pub door: crate::mcp::Door,
 }
 
 impl App {
@@ -70,6 +72,15 @@ impl App {
             "snapshot" => {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
                 Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))
+            }
+            "mcp_next" => Ok(self.door.next(args["page"].as_str().unwrap_or(""), std::time::Duration::from_secs(10))),
+            "mcp_command" => {
+                let me = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+                Ok(Value::from(if me.contains(' ') { format!("\"{me}\" --mcp") } else { format!("{me} --mcp") }))
+            }
+            "mcp_answer" => {
+                self.door.answer(args["id"].as_u64().unwrap_or(0), args["error"].as_str().map_or_else(|| Ok(args["ok"].clone()), |e| Err(e.to_string())));
+                Ok(Value::Null)
             }
             _ => Err(format!("Unknown request: {op}")),
         }

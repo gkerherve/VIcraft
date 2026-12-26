@@ -30,6 +30,8 @@ function follow(move: (e: PointerEvent) => void, end: () => void = () => {}) {
 
 /** From the page to the diagram. The one diagram on screen sets it. */
 let toWorld = (_x: number, _y: number) => ({ x: 0, y: 0 })
+/** And back. */
+export let toPage = (_x: number, _y: number) => ({ x: 0, y: 0 })
 
 export function openMenu(e: { clientX: number; clientY: number; preventDefault(): void; stopPropagation(): void }, items: (MenuItem | null)[]) {
   e.preventDefault()
@@ -378,6 +380,10 @@ export function DiagramView() {
       const r = host.current!.getBoundingClientRect(), v = viewNow.current
       return { x: (x - r.left - v.x) / v.k, y: (y - r.top - v.y) / v.k }
     }
+    toPage = (x, y) => {
+      const r = host.current!.getBoundingClientRect(), v = viewNow.current
+      return { x: x * v.k + v.x + r.left, y: y * v.k + v.y + r.top }
+    }
     const el = host.current!
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
@@ -392,8 +398,8 @@ export function DiagramView() {
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   }, [])
-  const fit = () => {
-    const r = host.current!.getBoundingClientRect(), all = get().doc.nodes
+  const fit = (all = get().doc.nodes) => {
+    const r = host.current!.getBoundingClientRect()
     if (!all.length || !r.width) return setView({ x: 20, y: 20, k: 1 })
     const x0 = Math.min(...all.map((n) => n.x)), y0 = Math.min(...all.map((n) => n.y)) - 20
     const x1 = Math.max(...all.map((n) => n.x + size(n).w)), y1 = Math.max(...all.map((n) => n.y + size(n).h)) + 20
@@ -420,9 +426,11 @@ export function DiagramView() {
         return x > 60 && x < r.width - 60 && y > 60 && y < r.height - 60 ? v : { ...v, x: v.x + r.width / 2 - x, y: v.y + r.height / 2 - y }
       })
     }
+    const see = (e: Event) => fit((e as CustomEvent<Node[]>).detail)
     addEventListener('klab-zoom', f)
+    addEventListener('klab-see', see)
     addEventListener('klab-found', go)
-    return () => { removeEventListener('klab-zoom', f); removeEventListener('klab-found', go) }
+    return () => { removeEventListener('klab-zoom', f); removeEventListener('klab-see', see); removeEventListener('klab-found', go) }
   }, [])
   // A tool dragged here from the palette's own window.
   useEffect(() => {
@@ -440,7 +448,7 @@ export function DiagramView() {
   // A program just opened: show all of it.
   const saved = use((s) => s.saved)
   const depth = use((s) => s.around.length)
-  useEffect(fit, [saved.nodes.length && saved.nodes[0].id, depth])
+  useEffect(() => fit(), [saved.nodes.length && saved.nodes[0].id, depth])
 
   const grab = useRef((e: RPointer, id: string, how?: 'size') => {
     if (e.button !== 0 || get().drawing || get().placing) return
@@ -522,7 +530,7 @@ export function DiagramView() {
         openMenu(e, [
           ...palette(false, (q) => { if (!isStructure({ kind: q.kind })) return put(q, at); edit((d) => { const [next, n] = E.addStructure(d, q.kind, { x: at.x, y: at.y, w: 320, h: 220 }); set({ selected: new Set([n.id]) }); return next }) }), null,
           { text: 'Create sub-VI from selection', off: !get().selected.size, do: createSub }, { text: 'Select all', do: () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }) },
-          { text: 'Clean up the diagram', do: () => { edit(cleanUp); requestAnimationFrame(fit) } }, { text: 'Show all of the program', do: fit }, { text: 'Snap to grid', ticked: grid, do: toggleGrid },
+          { text: 'Clean up the diagram', do: () => { edit(cleanUp); requestAnimationFrame(() => fit()) } }, { text: 'Show all of the program', do: () => fit() }, { text: 'Snap to grid', ticked: grid, do: toggleGrid },
         ])
       }}
       style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: Array(2).fill(`${E.gridStep * (view.k < 0.6 ? 2 : 1) * view.k}px`).join(' ') }}>
@@ -536,7 +544,7 @@ export function DiagramView() {
         <button onClick={() => zoom(1 / 1.25)} data-tip="Zoom out|Ctrl+−" aria-label="Zoom out">−</button>
         <button className="percent" onClick={() => zoom(1 / view.k)} data-tip="Actual size" aria-label="Actual size">{Math.round(view.k * 100)}%</button>
         <button onClick={() => zoom(1.25)} data-tip="Zoom in|Ctrl+=. Also: pinch, or Ctrl and the mouse wheel." aria-label="Zoom in">+</button>
-        <button onClick={fit} data-tip="Show all of the program|Ctrl+0" aria-label="Show all"><Icon name="fit" /></button>
+        <button onClick={() => fit()} data-tip="Show all of the program|Ctrl+0" aria-label="Show all"><Icon name="fit" /></button>
       </div>
       <ToolBox />
       

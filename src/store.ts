@@ -9,7 +9,7 @@ import type { Doc, Part, Term } from './model'
 import * as S from './subvi'
 import { bars, keepDark, keptDark, wear } from './theme'
 import { sizes } from './windowSize'
-import type { Entry } from './Toolbars'
+import type { Entry } from './entries'
 
 export interface Problem { node: string | null; wire: string | null; message: string }
 export interface Trace { first: number; count: number; step: number; lo: (number | null)[]; hi: (number | null)[] }
@@ -101,7 +101,7 @@ const gridKey = `klab-grid-${role}`
 const helpKey = inApp ? 'klab-help' : `klab-help-${role}`
 const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
-const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
+export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
   dark: keptDark(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', around: [], doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
@@ -153,6 +153,7 @@ export async function connectWindows(act: (name: string) => void) {
       case 'value': taken = m.n; return keep(m.id, m.value)
       case 'select': return set({ selected: new Set(m.ids) })
       case 'message': return set({ message: m.text })
+      case 'ask': case 'told': return void dispatchEvent(new CustomEvent(`klab-${m.t}`, { detail: m }))
       case 'help': return set({ help: m.on })
       case 'theme': wear(m.dark); return set({ dark: m.dark })
       case 'do': return act(m.name)
@@ -233,7 +234,7 @@ function check() {
   clearTimeout(timer)
   timer = window.setTimeout(checkNow, 60)
 }
-async function checkNow() {
+export async function checkNow() {
   const doc = state.doc
   try {
     const r = await call<{ problems: Problem[]; types: Record<string, string>; coerced: string[] }>('check', { program: doc })
@@ -350,6 +351,11 @@ async function poll() {
 /** Level k's program as it is now. */
 const now = (s: State, k: number) => s.around[k]?.doc ?? s.doc
 export const dirty = (s: State) => (now(s, 0) !== s.saved && (now(s, 0).nodes.length > 0 || s.path !== null)) || s.around.some((l, k) => now(s, k + 1) !== l.saved)
+/** It is as in this file now. */
+export function saved(doc: Doc, path: string) {
+  const name = path.split(/[\\/]/).at(-1)!.replace(/\.klab$/i, ''), named = { ...state.doc, name }
+  set({ path, doc: named, saved: state.doc === doc ? named : state.saved })
+}
 /** The program with the changes made in the sub-VIs now open put into it. */
 const insideKey = 'inside:'
 function put(l: Level, sub: Doc): Doc {
@@ -422,8 +428,8 @@ export async function insertSub(): Promise<string | null> {
   }
 }
 /** Both windows just large enough for the program, side by side. */
-export async function fitWindows() {
-  await windows('tile', sizes(state.doc, !inApp && (role === 'panel' || state.palette)))
+export async function fitWindows(doc = state.doc) {
+  await windows('tile', sizes(doc, !inApp && (role === 'panel' || state.palette)))
   // The page gets its new size a little later, and not always at once.
   const show = () => { dispatchEvent(new Event('klab-fitted')); requestAnimationFrame(() => dispatchEvent(new CustomEvent('klab-zoom', { detail: 0 }))) }
   addEventListener('resize', show)

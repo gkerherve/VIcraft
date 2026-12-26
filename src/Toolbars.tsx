@@ -4,37 +4,13 @@ import { add, toGrid } from './edit'
 import { about } from './describe'
 import { Icon } from './icons'
 import { Picture } from './pictures'
-import { type Doc, type Props, type Spec, catalogue, colours, isStructure, spec } from './model'
+import { type Doc, colours, isStructure, spec } from './model'
+import { type Entry, among, entries } from './entries'
 import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
 import { used } from './subvi'
-import { allShapes, booleans, numbers, texts } from './faces'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
 
-/** Things to put on the diagram. A numeric control has many faces. */
-export interface Entry { kind: string; title: string; group: string; symbol: string; props?: Props; panel: boolean; colour?: string }
-
-const faces: Record<string, [string, Props, string][]> = {
-  array_control: [['Numeric Array Control', { type: '[dbl]' }, '[1.2]'], ['Integer Array Control', { type: '[i32]' }, '[12]'], ['Boolean Array Control', { type: '[bool]' }, '[TF]'], ['String Array Control', { type: '[str]' }, '[abc]']],
-  graph: [['Waveform Graph', {}, '∿'], ['Area Graph', { look: 'area' }, '◢'], ['Stairs Graph', { look: 'stairs' }, '▟'], ['Stem Graph', { look: 'stem' }, '⫯⫯']],
-  xy_graph: [['XY Graph', {}, 'xy'], ['Scatter Graph', { look: 'points' }, '∴'], ['Bar Graph', { look: 'bars' }, '▂▅▃'], ['Polar Graph', { view: 'polar' }, '◎']],
-  intensity_graph: [['Intensity Graph', { view: 'heat' }, '▦'], ['Contour Graph', { view: 'contour' }, '◍'], ['3D Surface Graph', { view: 'surface' }, '3D'], ['Waterfall Graph', { view: 'waterfall' }, '≋']],
-  stat_graph: [['Histogram Graph', { view: 'histogram', normal: true }, '▁▆▂'], ['Box Plot', { view: 'box' }, '⊟'], ['Violin Plot', { view: 'violin' }, '⧫'], ['Column Chart', { view: 'columns' }, '▃▇'], ['Horizontal Bar Chart', { view: 'rows' }, '☰'], ['Radar Chart', { view: 'radar' }, '⬠'], ['Pie Chart', { view: 'pie' }, '◔'], ['Ring Chart', { view: 'donut' }, '◯']],
-}
-// Numbers, Booleans and texts: each shape once, as what it mostly is.
-for (const [kind, list] of [['num', numbers], ['bool', booleans], ['str', texts]] as const) for (const as of ['control', 'indicator'] as const)
-  faces[`${kind}_${as}`] = list.filter((q) => q.as === as).map((q) => [q.title, { style: q.style, ...q.props }, ''])
-faces.num_control.splice(1, 0, ['Integer Control', { style: 'numeric', rep: 'i32' }, ''])
-faces.num_indicator.unshift(['Numeric Indicator', { style: 'numeric' }, ''])
-const symbols: Record<string, string> = { str_control: 'abc', str_indicator: 'abc', array_indicator: '[ ]', chart: '∿→', graph: '∿', xy_graph: 'xy', while: '↻', for: 'N', case: '?', sequence: '▭▭', event: '⚡', num_const: '1.2', bool_const: 'T', str_const: '"a"', array_const: '[1,2]' }
-
-const entry = (s: Spec): Entry => ({ kind: s.kind, title: s.title, group: s.group, symbol: s.symbol ?? symbols[s.kind] ?? '', panel: !!s.panel, colour: tint(s) })
-function tint(s: Spec) {
-  const t = (s.out[0]?.type ?? s.in[0]?.type ?? '').replace(/[[\]]/g, '')
-  return colours[t === 'rep' || t === 'N' || t === 'D' || t === 'plot' || t === 'curve' || t === 'xy' || t === 'grid' || t === 'groups' ? 'dbl' : t === 'L' || t === 'B' ? 'bool' : t] ?? '#4a5160'
-}
-export const entries: Entry[] = catalogue.filter((s) => s.group).flatMap((s) => (faces[s.kind] ? faces[s.kind].map(([title, props, symbol]) => ({ ...entry(s), title, props, symbol, group: allShapes.find((q) => q.title === title)?.group ?? s.group, ...(props.type ? { colour: colours[props.type.slice(1, -1)] } : {}) })) : [entry(s)]))
-  .concat([{ kind: 'num_const', title: 'Integer constant', group: 'Numeric', symbol: '12', props: { rep: 'i32' }, panel: false, colour: colours.i32 }])
-
+export { type Entry, among, entries }
 
 /** Puts what was picked on the diagram, its middle at the point. */
 export function put(e: Entry, at: { x: number; y: number }) {
@@ -62,15 +38,6 @@ function help(e: Entry) {
 export const matches = (q: string) => {
   return among(entries, q)
 }
-/** Those of `list` with these words in their name or group, best first. */
-export const among = (list: Entry[], q: string) => {
-  const text = q.toLowerCase().trim(), w = text.split(/\s+/)
-  // What starts with the words comes first, then what has them in its name.
-  const rank = (e: Entry) => { const t = e.title.toLowerCase(); return t.startsWith(text) ? 0 : w.every((s) => t.includes(s)) ? 1 : 2 }
-  return list.filter((e) => w.every((s) => `${e.title} ${e.group} ${e.symbol}`.toLowerCase().includes(s))).sort((a, b) => rank(a) - rank(b))
-}
-
-
 type Group = [name: string, sign: string, colour?: string]
 const left: Group[] = [
   ['Structures', '↻'], ['Numeric', '1+2', colours.dbl], ['Mathematics', 'ƒ(x)', colours.dbl], ['Boolean', '&|', colours.bool],

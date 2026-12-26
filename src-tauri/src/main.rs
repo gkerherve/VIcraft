@@ -1,6 +1,7 @@
 // No console window beside the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod picture;
 mod tools;
 
 use klab_engine::api::App;
@@ -29,10 +30,20 @@ async fn read_program(path: String) -> Result<String, String> {
 
 /// Written beside it first, so that a failure cannot spoil the old file.
 #[tauri::command]
-async fn write_program(path: String, text: String) -> Result<(), String> {
+async fn write_program(path: String, text: String, fresh: Option<bool>) -> Result<(), String> {
     let p = klab(&path)?;
+    if fresh == Some(true) && p.exists() {
+        return Err(format!("There is a file {path} already. Ask the user whether it may be replaced, then give replace: true."));
+    }
     let new = p.with_extension("klab-new");
     std::fs::write(&new, text).and_then(|_| std::fs::rename(&new, p)).map_err(|e| format!("Could not save {path}: {e}"))
+}
+
+/// What a window shows, as a PNG in base64; none where only the page itself can tell.
+#[tauri::command]
+async fn picture(app: AppHandle, window: String) -> Result<Option<String>, String> {
+    let w = app.get_webview_window(&window).ok_or("no such window")?;
+    tauri::async_runtime::spawn_blocking(move || picture::take(&w)).await.map_err(|e| e.to_string())?
 }
 
 /// Front panel at the left, block diagram beside it, each only as large as what
@@ -137,15 +148,23 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?, &line()?, &item("palette", "Floating Palette", "CmdOrCtrl+K")?, &item("help", "Help Window", "Ctrl+H")?, &item("grid", "Snap to Grid", "CmdOrCtrl+G")?,
     ])?;
     let window = Submenu::with_items(app, "Window", true, &[
-        &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Fit Both Windows, Side by Side", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
+        &item("mcp", "Connect an AI…", "")?, &line()?, &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Fit Both Windows, Side by Side", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
     ])?;
     Menu::with_items(app, &[&own, &file, &edit, &view, &operate, &window])
 }
 
 fn main() {
+    // Started by an AI's program, to talk to the kLab that is open.
+    if std::env::args().nth(1).as_deref() == Some("--mcp") {
+        return klab_engine::mcp::relay();
+    }
+    let app = Arc::new(App::default());
+    if let Err(e) = klab_engine::mcp::serve(app.clone()) {
+        eprintln!("No AI can reach kLab: {e}");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Arc::new(App::default()))
+        .manage(app)
         .manage(tools::Tools::default())
         .menu(menu)
         // The window in front knows whether a text is being typed there.
@@ -159,7 +178,7 @@ fn main() {
             let front = if app.webview_windows().iter().any(|(l, w)| (l == "panel" || tools::owner_of(l) == Some(1)) && w.is_focused().unwrap_or(false)) { "panel" } else { "main" };
             let _ = app.emit_to(front, "menu", e.id().as_ref());
         })
-        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, tools::palette])
+        .invoke_handler(tauri::generate_handler![engine, read_program, write_program, windows, picture, tools::palette])
         .setup(|app| {
             // The page shows the windows, once it knows how large they must be.
             // Should it fail, they still have to come.

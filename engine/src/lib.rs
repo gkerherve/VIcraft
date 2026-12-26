@@ -8,6 +8,7 @@ pub mod compile;
 pub mod expand;
 pub mod file;
 pub mod fit;
+pub mod mcp;
 pub mod model;
 pub mod ops;
 pub mod panel;

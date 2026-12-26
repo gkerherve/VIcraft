@@ -1,6 +1,9 @@
 import { useEffect } from 'react'
 import { DiagramView, brief, copySelected, deleteSelected } from './Diagram'
 import * as E from './edit'
+import { examples, groupOf, groups } from './examples'
+import { lessons } from './lessons'
+import { copyCommand, startMcp, teach } from './mcp'
 import { inApp, onMenu, product, role, send, title, windows } from './link'
 import { hasFrames, spec } from './model'
 import { MenuView } from './Menu'
@@ -14,11 +17,6 @@ import { toolsWindow } from './toolsLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
 import { abort, closeSub, createSub, pause, connectWindows, dirty, edit, findPorts, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, setProbes, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use, useLive } from './store'
-
-const groups = ['Basics', 'Gallery', 'Data', 'Signals', 'Simulation', 'Maths', 'Electronics', 'Arduino', 'Serial', 'Text', 'Game']
-const groupOf = (name: string) => groups.find((g) => name.startsWith(g)) ?? 'Basics'
-const examples = Object.entries(import.meta.glob('../examples/*.klab', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>)
-  .map(([, text]) => ({ name: E.read(text).name, text })).sort((a, b) => a.name.localeCompare(b.name))
 
 function Toolbar() {
   const highlight = use((s) => s.highlight), around = use((s) => s.around)
@@ -38,10 +36,10 @@ function Toolbar() {
       <button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
       <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button>
       <button onClick={() => save()} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
-      <select value="" aria-label="Examples" onChange={(e) => open(examples.find((x) => x.name === e.target.value)!.text)}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}</select>
+      <select value="" aria-label="Examples" onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>
       <span className="name"><b>{product}</b> · {around.map((l, k) => <span key={l.key}><button className="way" onClick={() => closeSub(k)} data-tip={`Back to ${l.doc.name}`}>{l.doc.name}</button> › </span>)}{name}{changed ? ' *' : ''}</span>
       <button onClick={() => windows('switch')} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
-      <button onClick={fitWindows} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
+      <button onClick={() => fitWindows()} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
   )
 }
@@ -101,7 +99,7 @@ const acts: Record<string, () => void> = {
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
   grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
-  switch: () => windows('switch'), tile: fitWindows,
+  switch: () => windows('switch'), tile: () => fitWindows(), 'mcp': copyCommand,
 }
 const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]), textarea')
 let last = { name: '', at: 0 }
@@ -185,5 +183,6 @@ onMenu(act)
 connectWindows(act)
 if (role === 'diagram') {
   findPorts()
+  startMcp()
   load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)
 }
