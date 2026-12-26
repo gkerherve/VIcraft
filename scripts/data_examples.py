@@ -14,7 +14,11 @@ class Loop:
     def _t(s, kind, index):
         t = s.p.node(s.id)["tunnels"]; k = f"t{len(t)}"; t.append(dict(id=k, kind=kind, y=40 + 30 * len(t), index=index)); return k
     def into(s, ref, each=False): k = s._t("in", each); s.p.wire(ref, f"{s.id}.{k}:a", s.before); return f"{s.id}.{k}:b"
-    def out(s, ref, each=False): k = s._t("out", each); s.p.wire(ref, f"{s.id}.{k}:a", s.id); return f"{s.id}.{k}:b"
+    def out(s, ref, each=False, join=False, when=None):
+        k = s._t("out", each); s.p.wire(ref, f"{s.id}.{k}:a", s.id)
+        if join: s.p.node(s.id)["tunnels"][-1]["join"] = True
+        if when: s.p.node(s.id)["tunnels"][-1]["when"] = True; s.p.wire(when, f"{s.id}.{k}:when", s.id)
+        return f"{s.id}.{k}:b"
     @property
     def i(s): return f"{s.id}.i"
 
@@ -171,4 +175,11 @@ p = A("Data: a report in words", "data-report"); t = p.file_("samples.csv"); y =
 top = p.join(p.text("Sample A"), p.text(nl + "Pieces: "), say(p.o("array_size", y), 0), p.text(nl + "Mean: "), say(mean), p.text(" ± "), say(sd), p.text(" MPa")); low = p.join(p.text(nl + "Median: "), say(med), p.text(nl + "From "), say(hi[2]), p.text(" to "), say(hi[0]))
 p.words(p.join(top, low), "say", "Report", (20, 90, 420, 170), "terminal"); need = p.ask("need", "Needed mean (MPa)", (460, 90, 220, 86), num("slider", 5, 15, 10)); ok = p.o("ge", mean, need); p.show(ok, "ok", "Good enough", (460, 186, 150, 70), dict(style="plate"), "bool_indicator")
 p.o("stat_graph", y, id="g", label="All pieces", props=xy(view="histogram", bins=12, normal=True, xlabel="MPa", ylabel="Pieces"), panel=(20, 270, 660, 250)); p.save()
+p = A("Loop tunnels: last value, indexing, concatenating, conditional", "loop-tunnels"); n = p.ask("n", "Turns", (20, 20, 170, 74), num("stepper", 0, 50, 6, "i32"))
+with p.loop("for", n) as l:
+    odd = p.o("eq", p.o("quotient", l.i, 2)[0], 1); sq = p.o("square", l.i); two = p.many(l.i, sq)
+    last, each, some, joined, final = l.out(sq), l.out(sq, True), l.out(sq, True, when=odd), l.out(two, join=True), l.out(sq, when=odd)
+p.show(last, "last", "Last value", (20, 110, 170, 64), num(rep="i32")); p.show(final, "final", "Last value, conditional: odd turns", (20, 190, 230, 64), num(rep="i32"))
+for k, (v, id, title) in enumerate(((each, "each", "Indexing: every turn"), (some, "some", "Conditional: odd turns only"), (joined, "joined", "Concatenating: turn, square, turn…"))): p.o("array_indicator", v, id=id, label=title, panel=(270 + 230 * k, 20, 220, 330))
+p.save()
 subprocess.run(["node", os.path.join(HERE, "neat.mjs"), *made], cwd=os.path.join(HERE, ".."), check=True)

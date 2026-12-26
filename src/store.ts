@@ -50,6 +50,8 @@ export interface MenuItem {
   colours?: { list: string[]; value?: string; give: (v: string) => void }
   dot?: string
   pick?: (e: Entry) => void
+  /** A field to find one of these by name; what is found stands in place of the menu. */
+  find?: Entry[]
 }
 
 /** A program left behind to work on a sub-VI in it. */

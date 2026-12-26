@@ -65,6 +65,23 @@ pub struct Tunnel {
     /// Case outputs: frames that leave it unwired give the type's default.
     #[serde(default)]
     pub default: bool,
+    /// Loop outputs: the arrays of all turns, one after the other.
+    #[serde(default)]
+    pub join: bool,
+    /// Loop outputs: takes the value only in turns where `<tunnel>:when` is true.
+    #[serde(default)]
+    pub when: bool,
+    /// Shift registers: how many more left sides, for values of 2, 3… turns
+    /// ago, at `:get2` and `:init2` and so on.
+    #[serde(default)]
+    pub more: u32,
+}
+
+impl Tunnel {
+    /// The names of a shift register's left sides: "", "2", "3"…
+    pub fn turns_back(&self) -> impl Iterator<Item = String> + use<> {
+        std::iter::once(String::new()).chain((2..self.more.min(20) + 2).map(|k| k.to_string()))
+    }
 }
 
 impl Node {

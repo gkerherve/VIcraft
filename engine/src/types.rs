@@ -93,7 +93,14 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 match q.kind {
                     TunnelKind::In if q.index => sink(&format!("{}:a", q.id), 0, &|h| if h.item().is_some() { Ok(None) } else { Err("an array, as this tunnel is indexing".into()) }),
                     TunnelKind::In => {}
-                    TunnelKind::Out if q.index => {}
+                    TunnelKind::Out if n.is_loop() => {
+                        if q.when {
+                            sink(&format!("{}:when", q.id), 0, &fixed(Type::Bool));
+                        }
+                        if q.join {
+                            sink(&format!("{}:a", q.id), 0, &|h| if h.item().is_some() { Ok(None) } else { Err("an array, as this tunnel puts arrays together".into()) });
+                        }
+                    }
                     TunnelKind::Out => {
                         if let Some(w) = t.get(&(k, format!("{}:b", q.id))) {
                             for f in 0..n.frames().len() {
@@ -103,7 +110,9 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     }
                     TunnelKind::Shift => {
                         if let Some(w) = t.get(&(k, format!("{}:get", q.id))) {
-                            sink(&format!("{}:init", q.id), 0, &fixed(w.clone()));
+                            for b in q.turns_back() {
+                                sink(&format!("{}:init{b}", q.id), 0, &fixed(w.clone()));
+                            }
                             for f in 0..n.frames().len() {
                                 sink(&format!("{}:put", q.id), f, &fixed(w.clone()));
                             }
@@ -261,7 +270,7 @@ fn structure(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(S
             }
             TunnelKind::Shift => {
                 if let Some(ty) = at(format!("{}:init", q.id), 0).or_else(|| (0..n.frames().len()).find_map(|f| at(format!("{}:put", q.id), f))) {
-                    out.push((format!("{}:get", q.id), ty.clone()));
+                    out.extend(q.turns_back().map(|b| (format!("{}:get{b}", q.id), ty.clone())));
                     out.push((format!("{}:out", q.id), ty));
                 }
             }

@@ -84,6 +84,10 @@ pub struct Tunnelled {
     pub from: u32,
     pub to: u32,
     pub index: bool,
+    /// Outputs: arrays one after the other; and the slot that says whether
+    /// this turn counts.
+    pub join: bool,
+    pub when: Option<u32>,
     /// The type's default value; for an indexing tunnel, of an element.
     pub blank: Value,
     pub ty: Type,
@@ -94,7 +98,8 @@ pub struct Shift {
     pub init: Option<u32>,
     pub get: u32,
     pub put: u32,
-    pub out: u32,
+    /// None: a value of more than one turn ago.
+    pub out: Option<u32>,
     pub blank: Value,
 }
 
@@ -264,7 +269,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
         if n.tunnels.iter().any(|t| !seen.insert(&t.id)) {
             bad.push(at(n, "Two tunnels have the same id."));
         }
-        if matches!(n.kind.as_str(), "case" | "event") && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift) || !n.is_loop() && n.tunnels.iter().any(|t| t.index) {
+        if matches!(n.kind.as_str(), "case" | "event") && n.tunnels.iter().any(|t| t.kind == TunnelKind::Shift) || !n.is_loop() && n.tunnels.iter().any(|t| t.index || t.join || t.when || t.more > 0) {
             bad.push(at(n, "Only loops have shift registers and indexing tunnels."));
         }
     }
@@ -356,7 +361,7 @@ fn outer(n: &Node) -> (Vec<String>, Vec<String>) {
             TunnelKind::In => a.push(format!("{}:a", t.id)),
             TunnelKind::Out => b.push(format!("{}:b", t.id)),
             TunnelKind::Shift => {
-                a.push(format!("{}:init", t.id));
+                a.extend(t.turns_back().map(|k| format!("{}:init{k}", t.id)));
                 b.push(format!("{}:out", t.id));
             }
         }
@@ -384,9 +389,14 @@ fn inner(n: &Node, frame: usize) -> (Vec<String>, Vec<String>) {
     for t in &n.tunnels {
         match t.kind {
             TunnelKind::In => b.push(format!("{}:b", t.id)),
-            TunnelKind::Out => a.push(format!("{}:a", t.id)),
+            TunnelKind::Out => {
+                a.push(format!("{}:a", t.id));
+                if t.when {
+                    a.push(format!("{}:when", t.id));
+                }
+            }
             TunnelKind::Shift => {
-                b.push(format!("{}:get", t.id));
+                b.extend(t.turns_back().map(|k| format!("{}:get{k}", t.id)));
                 a.push(format!("{}:put", t.id));
             }
         }
@@ -640,9 +650,9 @@ impl Builder<'_> {
                 let ty = |p: &str| self.types.source.get(&(k, format!("{}:{p}", t.id))).cloned().unwrap_or(Type::Dbl);
                 let outside = |p: &str| b.of.get(&(k, format!("{}:{p}", t.id))).copied().unwrap_or(0);
                 match t.kind {
-                    TunnelKind::In => l.enter.push(Tunnelled { from: from.get(&format!("{}:a", t.id)).copied().unwrap_or(0), to: 0, index: t.index, blank: ty("b").blank(), ty: ty("b") }),
-                    TunnelKind::Out => l.leave.push(Tunnelled { from: 0, to: outside("b"), index: t.index, blank: ty("b").blank(), ty: ty("b").item().cloned().unwrap_or(Type::Dbl) }),
-                    TunnelKind::Shift => l.shifts.push(Shift { init: from.get(&format!("{}:init", t.id)).copied(), get: 0, put: 0, out: outside("out"), blank: ty("get").blank() }),
+                    TunnelKind::In => l.enter.push(Tunnelled { from: from.get(&format!("{}:a", t.id)).copied().unwrap_or(0), to: 0, index: t.index, join: false, when: None, blank: ty("b").blank(), ty: ty("b") }),
+                    TunnelKind::Out => l.leave.push(Tunnelled { from: 0, to: outside("b"), index: t.index, join: t.join, when: None, blank: ty("b").blank(), ty: ty("b").item().cloned().unwrap_or(Type::Dbl) }),
+                    TunnelKind::Shift => l.shifts.extend(t.turns_back().map(|k| Shift { init: from.get(&format!("{}:init{k}", t.id)).copied(), get: 0, put: 0, out: k.is_empty().then(|| outside("out")), blank: ty("get").blank() })),
                 }
             }
             let at = self.done.loops.len();
@@ -824,6 +834,12 @@ impl Builder<'_> {
                             Some(v) => self.done.loops[at_loop].leave[l].from = v,
                             None => self.bad.push(at(n, "Nothing is wired to one of its output tunnels.")),
                         }
+                        if t.when {
+                            match self.wired(b, k, &format!("{}:when", t.id), 0) {
+                                Some(v) => self.done.loops[at_loop].leave[l].when = Some(v),
+                                None => self.bad.push(at(n, "Wire True or False to the “?” of its conditional tunnel.")),
+                            }
+                        }
                         l += 1;
                     }
                     TunnelKind::Shift => {
@@ -833,6 +849,12 @@ impl Builder<'_> {
                             None => self.bad.push(at(n, "Nothing is wired to the right side of a shift register.")),
                         }
                         s += 1;
+                        // Each further one takes what the one before it had.
+                        for k in t.turns_back().skip(1) {
+                            self.done.loops[at_loop].shifts[s].get = inside(b, format!("{}:get{k}", t.id));
+                            self.done.loops[at_loop].shifts[s].put = self.done.loops[at_loop].shifts[s - 1].get;
+                            s += 1;
+                        }
                     }
                 }
             }

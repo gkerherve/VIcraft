@@ -5,7 +5,7 @@ import { toLine } from './lists'
 
 export type Props = Record<string, any>
 export interface Rect { x: number; y: number; w: number; h: number }
-export interface Tunnel { id: string; kind: 'in' | 'out' | 'shift'; index?: boolean; default?: boolean; /** From the structure's top. */ y: number }
+export interface Tunnel { id: string; kind: 'in' | 'out' | 'shift'; index?: boolean; default?: boolean; /** Loop outputs: arrays one after the other; only when told. */ join?: boolean; when?: boolean; /** Shift registers: left sides for 2, 3… turns ago. */ more?: number; /** From the structure's top. */ y: number }
 export interface Node {
   id: string
   kind: string
@@ -113,15 +113,18 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   for (const q of n.tunnels ?? []) {
     const y = tunnelY(n, q)
     if (q.kind === 'in') out.push(t(`${q.id}:a`, 'tunnel', 'in', at, -5, y), t(`${q.id}:b`, 'tunnel', 'out', inside, 5, y))
-    else if (q.kind === 'out') out.push(t(`${q.id}:a`, 'tunnel', 'in', inside, w - 5, y), t(`${q.id}:b`, 'tunnel', 'out', at, w + 5, y))
+    else if (q.kind === 'out') out.push(t(`${q.id}:a`, 'tunnel', 'in', inside, w - 5, y), t(`${q.id}:b`, 'tunnel', 'out', at, w + 5, y), ...(q.when ? [t(`${q.id}:when`, 'condition: only turns with True count', 'in', inside, w - 5, y + 14, 'bool')] : []))
     else if (n.kind === 'sequence') out.push(t(`${q.id}:init`, 'register: first value', 'in', at, -7, y), t(`${q.id}:get`, 'register: from the frames before', 'out', inside, 7, y),
       t(`${q.id}:put`, 'register: to the next frames', 'in', inside, w - 7, y), t(`${q.id}:out`, 'register: last value', 'out', at, w + 7, y))
     else out.push(t(`${q.id}:init`, 'shift register: first value', 'in', at, -7, y), t(`${q.id}:get`, 'shift register: from the last turn', 'out', inside, 7, y),
-      t(`${q.id}:put`, 'shift register: to the next turn', 'in', inside, w - 7, y), t(`${q.id}:out`, 'shift register: last value', 'out', at, w + 7, y))
+      t(`${q.id}:put`, 'shift register: to the next turn', 'in', inside, w - 7, y), t(`${q.id}:out`, 'shift register: last value', 'out', at, w + 7, y),
+      ...Array.from({ length: q.more ?? 0 }, (_, k) => [t(`${q.id}:init${k + 2}`, `shift register: first value for ${k + 2} turns ago`, 'in', at, -7, y + 18 * (k + 1)), t(`${q.id}:get${k + 2}`, `shift register: from ${k + 2} turns ago`, 'out', inside, 7, y + 18 * (k + 1))]).flat())
   }
   return out
 }
-export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14, q.y))
+/** How far a tunnel goes down from its middle. */
+export const tunnelLow = (q: Tunnel) => (q.when ? 14 : 18 * (q.more ?? 0))
+export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14 - tunnelLow(q), q.y))
 
 export const colours: Record<string, string> = {
   dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790',

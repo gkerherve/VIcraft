@@ -1,7 +1,7 @@
 // Keeps diagrams neat: wires find their own way around nodes and each other,
 // and Clean Up Diagram sets out the nodes in the order the data flows.
 import { wireEnds } from './edit'
-import { type Diagram, type Doc, type Node, type Term, type Wire, bendsOf, hasFrames, home, frames, isLoop, isStructure, route, same, size, terms } from './model'
+import { type Diagram, type Doc, type Node, type Term, type Wire, bendsOf, hasFrames, home, frames, isLoop, isStructure, route, same, size, terms, tunnelLow } from './model'
 
 interface Box { id: string; x0: number; y0: number; x1: number; y1: number }
 interface Line { source: string; level: boolean; at: number; from: number; to: number }
@@ -222,7 +222,7 @@ export function cleanUp(doc: Doc): Doc {
         q.t.y = Math.round(Math.max(q.y, y))
         // (A case's selector is halfway down.)
         if (left && n.kind === 'case' && Math.abs(q.t.y - n.h / 2) < 18) q.t.y = Math.round(n.h / 2) + (q.t.y < n.h / 2 && n.h / 2 - 18 >= y ? -18 : 18)
-        y = q.t.y + 16
+        y = q.t.y + 16 + tunnelLow(q.t)
       }
       n.h = Math.max(n.h, y + 12)
     }

@@ -389,7 +389,9 @@ impl Run {
             }
             self.block(l.body, t)?;
             for (e, g) in l.leave.iter().zip(&mut gathered) {
-                g.add(&t[e.from as usize]);
+                if e.when.is_none_or(|w| t[w as usize].flag()) {
+                    g.add(&t[e.from as usize]);
+                }
             }
             // All right sides are read before any left side changes: one
             // register may feed another.
@@ -407,12 +409,15 @@ impl Run {
             s[e.to as usize] = match g {
                 Gather::Last if i == 0 => e.blank.clone(),
                 Gather::Last => t[e.from as usize].clone(),
-                Gather::Nums(v) => Value::nums(v),
-                Gather::Items(v) => Value::array(&e.ty, v),
+                Gather::Kept(v) => v,
+                Gather::Nums(v) | Gather::JoinNums(v) => Value::nums(v),
+                Gather::Items(v) | Gather::Join(v) => Value::array(&e.ty, v),
             };
         }
         for (q, h) in l.shifts.iter().enumerate() {
-            s[h.out as usize] = t[h.get as usize].clone();
+            if let Some(out) = h.out {
+                s[out as usize] = t[h.get as usize].clone();
+            }
             if h.init.is_none() {
                 lock(&self.kept[k as usize])[q] = t[h.get as usize].clone();
             }
@@ -743,14 +748,21 @@ impl Run {
 /// An output tunnel at work.
 enum Gather {
     Last,
+    /// The last of those that count.
+    Kept(Value),
     Nums(Vec<f64>),
     Items(Vec<Value>),
+    JoinNums(Vec<f64>),
+    Join(Vec<Value>),
 }
 
 impl Gather {
     fn new(e: &Tunnelled, count: u64) -> Gather {
         let room = count.min(1 << 16) as usize;
         match (e.index, &e.ty) {
+            _ if e.join && e.ty == Type::Dbl => Gather::JoinNums(vec![]),
+            _ if e.join => Gather::Join(vec![]),
+            (false, _) if e.when.is_some() => Gather::Kept(e.blank.clone()),
             (false, _) => Gather::Last,
             (true, Type::Dbl) => Gather::Nums(Vec::with_capacity(if count == u64::MAX { 0 } else { room })),
             _ => Gather::Items(vec![]),
@@ -760,6 +772,9 @@ impl Gather {
     fn add(&mut self, v: &Value) {
         match self {
             Gather::Last => {}
+            Gather::Kept(k) => *k = v.clone(),
+            Gather::JoinNums(n) => n.extend_from_slice(&v.floats()),
+            Gather::Join(l) => l.extend(v.items()),
             Gather::Nums(n) => n.push(v.num()),
             Gather::Items(l) => l.push(v.clone()),
         }

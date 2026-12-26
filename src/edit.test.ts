@@ -162,3 +162,24 @@ test('the arrow keys move what is selected', () => {
   d = E.nudgePanel(s.d, new Set([s.out]), -500, 7)
   expect(d.nodes.find((n) => n.id === s.out)!.panel).toEqual({ ...p, x: 0, y: p.y + 7 })
 })
+
+test('tunnels move along their border, but not onto each other', () => {
+  const s = setup()
+  let d = E.connect(s.d, term(s.d, s.k, 'value'), term(s.d, s.add, 'x'), 'dbl')
+  d = E.addShift(d, s.loop, 100)
+  const loop = () => d.nodes.find((n) => n.id === s.loop)!, [t, r] = loop().tunnels!.map((q) => q.id), at = (id: string) => loop().tunnels!.find((q) => q.id === id)!.y
+  d = E.slideTunnel(d, s.loop, t, 40)
+  expect(at(t)).toBe(40)
+  d = E.slideTunnel(d, s.loop, t, at(r) + 5)
+  expect(at(t)).toBe(40)
+  d = E.slideTunnel(d, s.loop, t, -500)
+  expect(at(t)).toBe(14)
+})
+test('a shift register becomes two tunnels and keeps its wires', () => {
+  const s = setup()
+  let d = E.connect(s.d, term(s.d, s.k, 'value'), term(s.d, s.add, 'x'), 'dbl')
+  const t = d.nodes.find((n) => n.id === s.loop)!.tunnels![0].id
+  d = E.shiftToTunnels(E.tunnelToShift(d, s.loop, t), s.loop, t)
+  expect(d.wires.map((w) => [w.from.port, w.to.port])).toEqual([['value', `${t}:a`], [`${t}:b`, 'x']])
+  expect(d.nodes.find((n) => n.id === s.loop)!.tunnels).toHaveLength(1)
+})

@@ -1,7 +1,7 @@
 import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { type Diagram as At, type Node, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
+import { type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName } from './model'
 import { findOther } from './link'
 import { Icon } from './icons'
 import { Picture, hasPicture, isShape } from './pictures'
@@ -107,7 +107,11 @@ function tunnelMenu(n: Node, port: string): (MenuItem | null)[] {
   const t = n.tunnels?.find((q) => port.startsWith(`${q.id}:`))
   if (!t) return []
   const own: (MenuItem | null)[] = [null]
-  if (isLoop(n) && t.kind !== 'shift') own.push({ text: 'Auto-indexing', ticked: !!t.index, do: () => edit((d) => E.changeTunnel(d, n.id, t.id, { index: !t.index })) }, { text: 'Replace with shift register', do: () => edit((d) => E.tunnelToShift(d, n.id, t.id)) })
+  const turn = (p: Partial<Tunnel>) => () => edit((d) => E.changeTunnel(d, n.id, t.id, p))
+  if (isLoop(n) && t.kind === 'shift') own.push({ text: 'Add element (one turn further back)', do: turn({ more: (t.more ?? 0) + 1 }), off: (t.more ?? 0) > 8 }, ...(t.more ? [{ text: 'Remove element', do: turn({ more: t.more - 1 }) }] : []), { text: 'Replace with tunnels', do: () => edit((d) => E.shiftToTunnels(d, n.id, t.id)) })
+  if (isLoop(n) && t.kind === 'out') own.push({ text: 'Last value', ticked: !t.index && !t.join, do: turn({ index: false, join: false }) }, { text: 'Indexing', ticked: !!t.index, do: turn({ index: true, join: false }) }, { text: 'Concatenating', ticked: !!t.join, do: turn({ index: false, join: true }) }, null, { text: 'Conditional', ticked: !!t.when, do: turn({ when: !t.when }) })
+  if (isLoop(n) && t.kind === 'in') own.push({ text: 'Auto-indexing', ticked: !!t.index, do: turn({ index: !t.index }) })
+  if (isLoop(n) && t.kind !== 'shift') own.push({ text: 'Replace with shift register', do: () => edit((d) => E.tunnelToShift(d, n.id, t.id)) })
   if ((n.kind === 'case' || n.kind === 'event') && t.kind === 'out') own.push({ text: 'Use default if unwired', ticked: !!t.default, do: () => edit((d) => E.changeTunnel(d, n.id, t.id, { default: !t.default })) })
   own.push({ text: t.kind === 'shift' ? 'Remove shift register' : 'Remove tunnel', do: () => edit((d) => E.changeTunnel(d, n.id, t.id, null)) })
   return own
@@ -292,13 +296,27 @@ function TunnelView({ n, id }: { n: Node; id: string }) {
   const drag = (e: RPointer) => {
     if (e.button !== 0) return
     e.stopPropagation()
-    const el = e.currentTarget as HTMLElement
+    const el = e.currentTarget as HTMLElement, from = toWorld(e.clientX, e.clientY)
+    let moved = false
     el.setPointerCapture(e.pointerId)
-    el.onpointermove = (m) => { const at = toWorld(m.clientX, m.clientY).y - n.y; edit((d) => E.changeTunnel(d, n.id, id, { y: at }), `tunnel${id}`) }
-    el.onpointerup = () => { el.onpointermove = null }
+    el.onpointermove = (m) => {
+      moved ||= Math.abs(m.clientY - e.clientY) > 3
+      if (moved && !get().running) edit((d) => E.slideTunnel(d, n.id, id, y - n.y + toWorld(m.clientX, m.clientY).y - from.y), `tunnel${id}`)
+    }
+    el.onpointerup = () => {
+      el.onpointermove = el.onpointerup = null
+      // A click that moves nothing starts a wire, on the side clicked.
+      if (!moved) touchTerm(terms(n).filter((q) => q.port.startsWith(`${id}:`)).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0])
+    }
   }
-  if (t.kind === 'shift') return <>{[-8, w - 8].map((x, k) => <div key={k} className="shift" style={{ left: n.x + x, top: y - 9, borderColor: c, color: c }} onPointerDown={drag} title="Shift register">{k ? '▲' : '▼'}</div>)}</>
-  return <div className={`tunnel ${t.index ? 'index' : ''} ${whole ? '' : 'part'}`} style={{ left: n.x + (t.kind === 'in' ? -6 : w - 6), top: y - 6, borderColor: c, background: whole && !t.index ? c : undefined, color: c }} onPointerDown={drag}>{t.index ? '[]' : ''}</div>
+  const menu = (e: React.MouseEvent) => openMenu(e, tunnelMenu(n, `${id}:`).slice(1))
+  const hold = { onPointerDown: drag, onContextMenu: menu, 'data-tunnel': id }, tip = 'Drag it up or down. Right-click for its kinds.'
+  if (t.kind === 'shift') return <>{[w - 8, ...Array(1 + (t.more ?? 0)).fill(-8)].map((x, k) => <div key={k} className="shift" style={{ left: n.x + x, top: y - 9 + 18 * Math.max(0, k - 1), borderColor: c, color: c }} {...hold} title={`Shift register${k > 1 ? `: ${k} turns ago` : ''}. ${tip}`}>{k ? '▼' : '▲'}</div>)}</>
+  const x = n.x + (t.kind === 'in' ? -6 : w - 6), kind = t.index ? 'indexing' : t.join ? 'concatenating' : isLoop(n) && t.kind === 'out' ? 'last value' : ''
+  return <>
+    <div className={`tunnel ${t.index || t.join ? 'index' : ''} ${whole ? '' : 'part'}`} style={{ left: x, top: y - 6, borderColor: c, background: whole && !t.index && !t.join ? c : undefined, color: c }} {...hold} title={`Tunnel${kind && `: ${kind}`}${t.when ? ', conditional' : ''}. ${tip}`}>{t.index ? '[]' : t.join ? '+' : ''}</div>
+    {t.when && <div className="tunnel when" style={{ left: x, top: y + 8 }} {...hold} title="Only turns with True here count">?</div>}
+  </>
 }
 
 /** One diagram: its structures with what is in them, wires, then nodes. */

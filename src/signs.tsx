@@ -10,7 +10,7 @@ const groups = new Set(['Structures'])
 /** By the entry's name: '@' an icon, '=' a run of colours, else a sign. */
 const signs: Record<string, string> = {
   'Create constant': '1.2', 'Create control': '◴', 'Create indicator': '◔', 'Auto-indexing': '[i]', 'Replace with shift register': '▾▴', 'Add shift register': '▾▴', 'Add register (carries a value to the next frames)': '▾▴',
-  'Use default if unwired': '∅', 'Remove shift register': '@delete', 'Remove tunnel': '@delete', Probe: '@probe', 'Clean up wire': '@clean', 'Delete wire': '@delete', Breakpoint: '@break',
+  'Use default if unwired': '∅', 'Remove shift register': '@delete', 'Remove tunnel': '@delete', 'Last value': '■', Indexing: '[ ]', Concatenating: '+', Conditional: '?', 'Add element (one turn further back)': '▾+', 'Remove element': '▾−', 'Replace with tunnels': '■ ■', Probe: '@probe', 'Clean up wire': '@clean', 'Delete wire': '@delete', Breakpoint: '@break',
   'Find on the Front Panel': '@panel', 'Find on the Block Diagram': '@diagram', 'Create sub-VI from selection': '▣+', Duplicate: '@copy', Delete: '@delete', 'Delete with contents': '@delete', 'Open sub-VI': '@open', 'Look inside': '@open', 'What is this?': '@help',
   'Add frame': '▭+', 'Delete this frame': '▭−', 'This frame waits for': '⚡', 'Select all': '@all', 'Clean up the diagram': '@clean', 'Show all of the program': '@fit', 'Snap to grid': '@grid',
   Name: 'Aa', Label: 'Aa', Title: 'Aa', 'X title': 'X', 'Y title': 'Y', 'Text on it': 'Aa', Value: '#', Elements: '[ ]', Carries: '⇢', Style: '◴', 'Mechanical action': '⏎', Representation: 'DBL', 'DBL (real number)': 'DBL', 'I32 (integer)': 'I32',

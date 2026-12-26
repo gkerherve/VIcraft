@@ -19,7 +19,7 @@ fn program(nodes: &[(&str, &str, &str, Value)], wires: &[&str]) -> Value {
             let (parent, frame) = place(at);
             let tunnels: Vec<Value> = props["tunnels"].as_array().into_iter().flatten().map(|t| {
                 let w: Vec<&str> = t.as_str().unwrap().split(' ').collect();
-                json!({"id": w[0], "kind": w[1], "index": w.contains(&"index"), "default": w.contains(&"default")})
+                json!({"id": w[0], "kind": w[1], "index": w.contains(&"index"), "join": w.contains(&"join"), "when": w.contains(&"when"), "more": if w.contains(&"more") { 2 } else { 0 }, "default": w.contains(&"default")})
             }).collect();
             json!({"id": id, "kind": kind, "props": props, "inputs": props, "parent": parent, "frame": frame, "tunnels": tunnels})
         }).collect::<Vec<_>>(),
@@ -317,6 +317,9 @@ fn data_examples_give_the_right_answers() {
     for (k, want) in [20.0, 35.0, 30.0, 15.0].into_iter().enumerate() {
         near(&v[k], want, 1.5);
     }
+    let v = run("loop-tunnels")["values"].clone();
+    assert_eq!((&v["last"], &v["final"], &v["each"], &v["some"]), (&json!(25.0), &json!(25.0), &json!([0, 1, 4, 9, 16, 25]), &json!([1, 9, 25])));
+    assert_eq!(v["joined"], json!([0, 0, 1, 1, 2, 4, 3, 9, 4, 16, 5, 25]));
     assert_eq!(run("data-compare")["values"]["best"], json!("Best: sample D"));
     assert!(run("data-report")["values"]["say"].as_str().unwrap().contains("Pieces: 40"));
 }
@@ -777,4 +780,25 @@ fn the_insides_of_the_arduino_blocks_do_what_the_blocks_do() {
             _ => assert_eq!(a["out"], b["out"], "{kind}"),
         }
     }
+}
+
+#[test]
+fn tunnels_that_join_choose_and_look_further_back() {
+    let nodes = |tunnels: Value| [
+        ("n", "num_const", "", i(6)), ("f", "for", "", json!({ "tunnels": tunnels })), ("three", "num_const", "f", i(3)), ("lt", "lt", "f", none()),
+        ("two", "array_build", "f", json!({"n": 2})), ("zero", "num_const", "", n(0.0)), ("d", "to_dbl", "f", none()),
+        ("a", "array_indicator", "", none()), ("b", "array_indicator", "", none()), ("c", "num_indicator", "", none()), ("e", "array_indicator", "", none()), ("g", "array_indicator", "", none()),
+    ];
+    let v = values(&nodes(json!(["a out join", "b out index when", "c out when", "e out join when", "s shift more", "g out index"])), &[
+        "n.value>f.N", "zero.value>f.s:init", "zero.value>f.s:init2", "zero.value>f.s:init3", "f.a:b>a.value", "f.b:b>b.value", "f.c:b>c.value", "f.e:b>e.value", "f.g:b>g.value",
+        "f|f.i>lt.x", "f|three.value>lt.y", "f|f.i>two.element 0", "f|three.value>two.element 1", "f|two.array>f.a:a", "f|f.i>f.b:a", "f|lt.result>f.b:when", "f|f.i>f.c:a", "f|lt.result>f.c:when",
+        "f|two.array>f.e:a", "f|lt.result>f.e:when", "f|f.i>d.x", "f|d.dbl>f.s:put", "f|f.s:get3>f.g:a",
+    ]);
+    assert_eq!(v["a"], json!([0, 3, 1, 3, 2, 3, 3, 3, 4, 3, 5, 3]));
+    assert_eq!((&v["b"], &v["e"]), (&json!([0, 1, 2]), &json!([0, 3, 1, 3, 2, 3])));
+    assert_eq!(v["c"].as_f64(), Some(2.0));
+    // What was put in three turns ago.
+    assert_eq!(v["g"], json!([0.0, 0.0, 0.0, 0.0, 1.0, 2.0]));
+    let bad = problems(program(&nodes(json!(["a out join", "b out when"])), &["n.value>f.N", "f.a:b>a.value", "f.b:b>c.value", "f|f.i>lt.x", "f|three.value>lt.y", "f|f.i>f.a:a", "f|f.i>f.b:a"]));
+    assert!(bad.iter().any(|m| m.contains("puts arrays together")) && bad.iter().any(|m| m.contains("conditional tunnel")), "{bad:?}");
 }

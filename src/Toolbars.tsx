@@ -59,11 +59,15 @@ function help(e: Entry) {
   return [e.title, use, !e.panel && s.in.length ? `In: ${list(s.in)}` : '', !e.panel && s.out.length ? `Out: ${list(s.out)}` : ''].filter(Boolean).join('|')
 }
 
-const matches = (q: string) => {
+export const matches = (q: string) => {
+  return among(entries, q)
+}
+/** Those of `list` with these words in their name or group, best first. */
+export const among = (list: Entry[], q: string) => {
   const text = q.toLowerCase().trim(), w = text.split(/\s+/)
   // What starts with the words comes first, then what has them in its name.
   const rank = (e: Entry) => { const t = e.title.toLowerCase(); return t.startsWith(text) ? 0 : w.every((s) => t.includes(s)) ? 1 : 2 }
-  return entries.filter((e) => w.every((s) => `${e.title} ${e.group} ${e.symbol}`.toLowerCase().includes(s))).sort((a, b) => rank(a) - rank(b))
+  return list.filter((e) => w.every((s) => `${e.title} ${e.group} ${e.symbol}`.toLowerCase().includes(s))).sort((a, b) => rank(a) - rank(b))
 }
 
 
@@ -87,15 +91,16 @@ const sections: [string, string[]][] = [
 ]
 const of = (group: string) => entries.filter((e) => e.group === group)
 /** A picture; a sub-VI of one's own shows its name. */
-const Face = ({ e }: { e: Entry }) => (e.props?.sub ? <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
+export const Face = ({ e }: { e: Entry }) => (e.props?.sub ? <i>{e.symbol}</i> : <Picture kind={e.kind} title={e.title} />)
 /** A bar of icons, in a menu. */
 export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void }) {
   return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><Face e={e} /></button>)}</div>
 }
 /** Every tool, for a right click on an empty place. */
 export function palette(panel: boolean, pick: (e: Entry) => void): MenuItem[] {
-  return [...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => !panel || e.panel) })).filter((g) => g.list.length)
-    .map(({ name, list }) => ({ text: name, sign: [...left, ...right].find((g) => g[0] === name)![1], tint: [...left, ...right].find((g) => g[0] === name)![2], sub: () => [{ text: '', icons: list, pick }] }))
+  const all = [...entries.filter((e) => !panel || e.panel), ...(panel ? [] : ownSubs(get().doc, get().around))]
+  return [{ text: 'Find', find: all, pick }, ...[...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => !panel || e.panel) })).filter((g) => g.list.length)
+    .map(({ name, list }) => ({ text: name, sign: [...left, ...right].find((g) => g[0] === name)![1], tint: [...left, ...right].find((g) => g[0] === name)![2], sub: () => [{ text: '', icons: list, pick }] }))]
 }
 
 export const subEntry = (key: string, name: string): Entry => ({ kind: 'subvi', title: name, group: 'Sub-VIs', symbol: name.slice(0, 4), props: { sub: key }, panel: false, colour: '#4a5160' })

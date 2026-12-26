@@ -243,7 +243,7 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .node.fn.shape { border-color: transparent; background: none; } .node.fn.device { align-content: start; justify-content: center; } .node.fn.device .picture { margin: -1.200px; }
 .tile, .item { justify-items: center; } .tile .picture, .item .picture { width: 32px; height: 32px; } .item:has(.picture) { padding: 3px; } .helper .ports strong:has(.picture) { background: #fff; border-radius: 1px; } .helper .ports .picture > rect:first-child { stroke: none; } .ghost:has(.picture) { background: none; border: 0; opacity: .8; }
 /* The palette, in LabVIEW's dark grey: raised keys on a grey plate. */
-.palette, .menu:has(.items), .menu:has([aria-label=Structures]), .menu:has([aria-label='Numeric controls']) { --plate: #979ba0; --key: #c6c9cc; --lit: #eceeef; --dark: #63676c; background: var(--plate); color: #15181c; }
+.palette, .menu:has(.items), .menu:has(.seek), .menu:has([aria-label='Numeric controls']) { --plate: #979ba0; --key: #c6c9cc; --lit: #eceeef; --dark: #63676c; background: var(--plate); color: #15181c; }
 .palette { position: fixed; z-index: 30; width: 200px; border: 1px solid #3f4347; border-radius: 6px; box-shadow: inset 1px 1px #c3c6c9, 0 9px 26px #0005; overflow: hidden; }
 .palette .top { display: flex; align-items: center; height: 24px; padding: 0 3px 0 9px; color: #fff; background: linear-gradient(#5d6166, #484c50); border-bottom: 1px solid #35383b; cursor: move; touch-action: none; } .palette .top b { flex: 1; font-size: 12px; }
 .palette .top button { border: 0; background: none; width: 22px; height: 19px; border-radius: 3px; padding: 0; font-size: 11px; } .palette .top button:hover { background: #b3372f; }
@@ -272,7 +272,7 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 :root.dark { color-scheme: dark; }
 .node.fn, .helper .ports strong { color: #1c222b; color-scheme: light; } .probes i { color: #1c222b; }
 .dark .wires, .dark .panel-term, .dark .const, .dark .tunnel, .dark .shift, .dark .sign { filter: brightness(1.45); }
-.dark .palette, .dark .menu:has(.items), .dark .menu:has([aria-label=Structures]), .dark .menu:has([aria-label='Numeric controls']) { --plate: #3a3d42; --lit: #868b92; --dark: #1f2124; color: #e6e9ec; }
+.dark .palette, .dark .menu:has(.items), .dark .menu:has(.seek), .dark .menu:has(.seek) { --plate: #3a3d42; --lit: #868b92; --dark: #1f2124; color: #e6e9ec; }
 .dark .palette .search input { background: #202226; } .dark .palette .search button, .dark .tile, .dark .menu .item { background: linear-gradient(#a3a8ae, #858a91); } .dark .palette .search button:disabled { color: #83888f; }
 .dark .tile:hover:not(:disabled), .dark .tile.over:not(:disabled), .dark .menu .item:hover { background: linear-gradient(#bccbdb, #9db0c4); } .dark .tile:active:not(:disabled), .dark .tile.on { background: #46607c; }
 .dark .shelf h5 { background: #54585e; } .dark .palette .top { background: linear-gradient(#46494e, #2f3135); } .dark .palette > output { background: #45494e; box-shadow: none; } .dark .menu:has(.items) .cap { color: #e6e9ec; } .dark .tile i { color: #1c222b; }
@@ -334,3 +334,10 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .skin .digital .number { background: none; border: 0; box-shadow: none; } .digital .number button { background: #18302a; } .digital .number span { border-color: #18302a; }
 .skin output.text.headline { background: none; border: 0; box-shadow: none; } .skin output.text.terminal { background: #10151c; }
 .skin .bar.thermometer .level { background: var(--tone, light-dark(#d23b3b, #cc6666)); }
+
+/* A tunnel can be taken hold of; its two ends stick out beside it. While a wire is being laid only the ends count. */
+.tunnel, .shift { z-index: 4; } .world:has(.term.wanted) :is(.tunnel, .shift) { pointer-events: none; } .tunnel:hover, .shift:hover { box-shadow: 0 0 0 3px light-dark(#2f7fd640, #8dbbe850); }
+.tunnel.when { border-color: #28854a; color: #28854a; font-size: 9px; }
+.menu .seek { display: block; width: calc(100% - 4px); min-width: 176px; margin: 2px 2px 5px; padding: 4px 8px; font: inherit; color: light-dark(#15181c, #e6e9ec); background: light-dark(#fff, #202226); border: 1px solid var(--dark, var(--line)); border-radius: 4px; box-sizing: border-box; }
+.menu .hits { max-height: 340px; overflow: auto; } .menu .hits button { align-items: center; gap: 8px; padding: 3px 12px 3px 4px; } .menu .hits button.first { background: light-dark(#dcebfa, #46607c); } .menu .hits button > i { flex: none; width: 28px; height: 28px; display: grid; place-items: center; font-style: normal; font-size: 11px; background: #eef0f2; border-radius: 3px; color: #1c2126; } .menu .hits p { margin: 6px 8px; }
+.menu .hits { overflow-x: hidden; } .menu .hits em { color: inherit; opacity: .7; } .menu .hits button.first, .menu .hits button:hover:not(:disabled) { background: light-dark(#dcebfa, #46607c); }

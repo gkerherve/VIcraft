@@ -1,7 +1,7 @@
 // Changes to a program. Each takes a program and gives a new one.
 import { sizeOf } from './faces'
 import { portsOf, pruned, refresh } from './subvi'
-import { type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms } from './model'
+import { type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -38,7 +38,7 @@ export function descendants(d: Doc, ids: Set<string>): Set<string> {
 
 const isArray = (t?: string) => !!t?.startsWith('[')
 const free = (n: Node, y: number) => {
-  const taken = (v: number) => (n.tunnels ?? []).some((t) => Math.abs(t.y - v) < 13)
+  const taken = (v: number) => (n.tunnels ?? []).some((t) => v > t.y - 13 && v < t.y + tunnelLow(t) + 13)
   const h = size(n).h
   y = Math.max(16, Math.min(h - 16, y))
   for (let k = 0; k < 40; k++) for (const v of [y + k * 14, y - k * 14]) if (v >= 16 && v <= h - 16 && !taken(v)) return v
@@ -290,6 +290,24 @@ export function tunnelToShift(d: Doc, id: string, t: string): Doc {
   const names: Props = q.kind === 'in' ? { a: 'init', b: 'get' } : { a: 'put', b: 'out' }
   const turn = (e: End): End => (e.node === id && e.port.startsWith(`${t}:`) ? { ...e, port: `${t}:${names[e.port.split(':')[1]]}` } : e)
   return changeTunnel({ ...d, wires: d.wires.map((w) => ({ ...w, from: turn(w.from), to: turn(w.to) })), nodes: d.nodes.map((n) => n.id === id ? { ...n, tunnels: n.tunnels!.map((x) => (x.id === t ? { ...x, kind: 'shift' as const, index: false } : x)) } : n) }, id, t, {})
+}
+
+/** A shift register becomes a tunnel in and one out, with its wires. */
+export function shiftToTunnels(d: Doc, id: string, t: string): Doc {
+  const n = d.nodes.find((n) => n.id === id), q = n?.tunnels?.find((q) => q.id === t)
+  if (q?.kind !== 'shift') return d
+  const two = newId('t'), names: Record<string, string> = { init: `${t}:a`, get: `${t}:b`, put: `${two}:a`, out: `${two}:b` }
+  const turn = (e: End): End => (e.node === id && e.port.startsWith(`${t}:`) ? { ...e, port: names[e.port.split(':')[1]] ?? e.port } : e)
+  return tidy({ ...d, wires: d.wires.map((w) => ({ ...w, from: turn(w.from), to: turn(w.to) })), nodes: d.nodes.map((x) => (x.id === id ? { ...x, tunnels: x.tunnels!.flatMap((r) => (r.id === t ? [{ id: t, kind: 'in' as const, y: r.y }, { id: two, kind: 'out' as const, y: r.y }] : [r])) } : x)) })
+}
+
+/** Moves a tunnel along its border, not onto another one. */
+export function slideTunnel(d: Doc, id: string, t: string, y: number): Doc {
+  const n = d.nodes.find((n) => n.id === id), q = n?.tunnels?.find((q) => q.id === t)
+  if (!n || !q) return d
+  y = Math.round(tunnelY(n, { ...q, y }))
+  const near = (p: Tunnel) => p.id !== t && (p.kind === q.kind || p.kind === 'shift' || q.kind === 'shift') && y > p.y - tunnelLow(q) - 13 && y < p.y + tunnelLow(p) + 13
+  return y === q.y || n.tunnels!.some(near) || (n.kind === 'case' && q.kind === 'in' && Math.abs(y - size(n).h / 2) < 16) ? d : changeTunnel(d, id, t, { y })
 }
 
 export function addFrame(d: Doc, id: string): Doc {
