@@ -1,7 +1,7 @@
-//! Writes programs as VIs and reads them back: `write_vi OUT FILE.labcraft…`
+//! Writes programs as VIs and reads them back: `write_vi OUT FILE.vicraft…`
 use serde_json::Value;
 use std::path::Path;
-use labcraft_engine::{compile::check, vi, vi_write};
+use vicraft_engine::{compile::check, vi, vi_write};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();

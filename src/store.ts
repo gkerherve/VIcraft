@@ -354,7 +354,7 @@ const now = (s: State, k: number) => s.around[k]?.doc ?? s.doc
 export const dirty = (s: State) => (now(s, 0) !== s.saved && (now(s, 0).nodes.length > 0 || s.path !== null)) || s.around.some((l, k) => now(s, k + 1) !== l.saved)
 /** It is as in this file now. */
 export function saved(doc: Doc, path: string) {
-  const name = path.split(/[\\/]/).at(-1)!.replace(/\.(labcraft|vicraft|klab)$/i, ''), named = { ...state.doc, name }
+  const name = path.split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, ''), named = { ...state.doc, name }
   set({ path, doc: named, saved: state.doc === doc ? named : state.saved })
 }
 /** The program with the changes made in the sub-VIs now open put into it. */
@@ -462,7 +462,7 @@ async function mayLeave() {
   if (!dirty(state)) return true
   if (!inApp) return confirm(`Leave “${now(state, 0).name}” without saving it?`)
   const { ask } = await import('@tauri-apps/plugin-dialog')
-  return ask(`Leave “${now(state, 0).name}” without saving it?`, { title: 'LabCraft', kind: 'warning' })
+  return ask(`Leave “${now(state, 0).name}” without saving it?`, { title: 'VIcraft', kind: 'warning' })
 }
 export async function quit() {
   if (await mayLeave()) windows('quit')
@@ -512,7 +512,7 @@ export async function save(as = false) {
 }
 /** What the user should know about a VI that was written. */
 export const written = (name: string, notes: string[]) => `“${name}.vi” is saved, for LabVIEW 2021 or later. Open it in LabVIEW and look it through before you rely on it.${notes.map((n) => `\n• ${n}`).join('')}`
-/** A copy as a LabVIEW VI; the program itself stays the .labcraft file. */
+/** A copy as a LabVIEW VI; the program itself stays the .vicraft file. */
 export async function saveAsVI() {
   try {
     const all = whole(state), r = await saveVI(all.name, JSON.parse(write(all)))

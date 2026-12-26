@@ -277,7 +277,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
             bad.push(at(n, "Two nodes have the same id."));
         }
         if spec(&n.kind).is_none() {
-            bad.push(at(n, format!("This version of LabCraft has no node called “{}”.", n.kind)));
+            bad.push(at(n, format!("This version of VIcraft has no node called “{}”.", n.kind)));
         }
         let mut seen = HashSet::new();
         if n.tunnels.iter().any(|t| !seen.insert(&t.id)) {

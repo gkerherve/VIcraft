@@ -1,0 +1,790 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Signals: find a weak tone by averaging",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Spectra to average",
+   "props": {
+    "style": "slider",
+    "rep": "i32",
+    "value": 200,
+    "min": 1,
+    "max": 500
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_control",
+   "x": 129,
+   "y": 109,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 220,
+    "h": 86
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "array_init",
+   "x": 138,
+   "y": 155
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 41,
+   "y": 149
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 257,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n4",
+   "kind": "num_const",
+   "x": 40,
+   "y": 191
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop5",
+   "kind": "for",
+   "x": 286,
+   "y": 96,
+   "w": 571,
+   "h": 193,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 79,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 95,
+     "index": false
+    },
+    {
+     "id": "t2",
+     "kind": "out",
+     "y": 63,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "random",
+   "x": 336,
+   "y": 142
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "mul",
+   "x": 428,
+   "y": 153
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 360,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "num_const",
+   "x": 338,
+   "y": 202
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 512,
+    "amplitude": 0.2,
+    "frequency Hz": 125,
+    "rate Hz": 1000
+   },
+   "id": "n9",
+   "kind": "sig_sine",
+   "x": 507,
+   "y": 126
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 512,
+    "amplitude": 1
+   },
+   "id": "n10",
+   "kind": "sig_noise",
+   "x": 512,
+   "y": 213
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "add",
+   "x": 609,
+   "y": 142
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 1000
+   },
+   "id": "n12",
+   "kind": "sig_fft",
+   "x": 688,
+   "y": 154
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "add",
+   "x": 771,
+   "y": 163
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "div",
+   "x": 920,
+   "y": 96
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "bundle",
+   "x": 918,
+   "y": 154
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "One spectrum",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "Hz"
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "xy_graph",
+   "x": 1010,
+   "y": 187,
+   "panel": {
+    "x": 20,
+    "y": 116,
+    "w": 380,
+    "h": 290
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n17",
+   "kind": "bundle",
+   "x": 1019,
+   "y": 50
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Average",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "Hz"
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "xy_graph",
+   "x": 1129,
+   "y": 57,
+   "panel": {
+    "x": 410,
+    "y": 116,
+    "w": 380,
+    "h": 290
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 1,
+    "length": 255
+   },
+   "id": "n19",
+   "kind": "array_subset",
+   "x": 1019,
+   "y": 110
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n20",
+   "kind": "array_maxmin",
+   "x": 1138,
+   "y": 110
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n21",
+   "kind": "add",
+   "x": 1239,
+   "y": 116
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n22",
+   "kind": "num_const",
+   "x": 1141,
+   "y": 217
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n23",
+   "kind": "array_index",
+   "x": 1318,
+   "y": 98
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "The tone is at (Hz)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "hz",
+   "kind": "num_indicator",
+   "x": 1401,
+   "y": 105,
+   "panel": {
+    "x": 410,
+    "y": 20,
+    "w": 220,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "array"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "number"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "phase °"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "signal"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "noise"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n12",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n13",
+    "port": "x"
+   },
+   "bend": [
+    325,
+    119,
+    763
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "amplitude"
+   },
+   "to": {
+    "node": "n13",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t0:put"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "amplitude"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t1:a"
+   },
+   "bend": [
+    766,
+    203,
+    844
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "frequency"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t2:a"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t0:out"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "y"
+   },
+   "bend": [
+    225,
+    298,
+    912
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "a",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "n17",
+    "port": "element 0"
+   },
+   "bend": [
+    886
+   ],
+   "auto": true
+  },
+  {
+   "id": "w22",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n17",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "b",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n19",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "subarray"
+   },
+   "to": {
+    "node": "n20",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "max index"
+   },
+   "to": {
+    "node": "n21",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w27",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n22",
+    "port": "value"
+   },
+   "to": {
+    "node": "n21",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w28",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "n23",
+    "port": "array"
+   },
+   "bend": [
+    876,
+    34,
+    1310
+   ],
+   "auto": true
+  },
+  {
+   "id": "w29",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n21",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n23",
+    "port": "index"
+   }
+  },
+  {
+   "id": "w30",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n23",
+    "port": "element"
+   },
+   "to": {
+    "node": "hz",
+    "port": "value"
+   }
+  }
+ ]
+}

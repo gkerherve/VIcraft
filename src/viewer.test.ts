@@ -13,5 +13,5 @@ test('a data file opens in the program that shows such a file', async () => {
     expect([f.path, f.go]).toEqual([null, true])
   }
   expect((await viewer('/a/Au 4f.vms'))!.name).toBe('Au 4f.vms')
-  expect(await viewer('/a/b.labcraft')).toBeNull()
+  expect(await viewer('/a/b.vicraft')).toBeNull()
 })

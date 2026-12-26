@@ -1,11 +1,11 @@
-# LabCraft
+# VIcraft
 
-Called kLab until version 38 and VIcraft until version 44: `.klab` and `.vicraft` files still open, the app's identifier is still `com.kerherve.vicraft` so that settings are kept, and the names of stored settings and of events between windows still begin with `klab-`. The board's greeting is still `kL`, so boards with the older sketch work.
+Called kLab until version 38: `.klab` files still open, and the names of stored settings and of events between windows still begin with `klab-`. The board's greeting is still `kL`, so boards with the older sketch work.
 
-Graphical dataflow programming that works the way LabVIEW does: a front panel, a block diagram, wires. Rust engine, React interface, Tauri 2 window. Shown name: **LabCraft** (capital L and C). Not KherveLAB, which is the instrument-booking app.
+Graphical dataflow programming that works the way LabVIEW does: a front panel, a block diagram, wires. Rust engine, React interface, Tauri 2 window. Shown name: **VIcraft** (capital V and I, small c). Not KherveLAB, which is the instrument-booking app.
 
 ## Decided by the owner
-- Follow LabVIEW's behaviour everywhere: wiring, tunnels, auto-indexing, shift registers, case frames, error wires, types and coercion, palettes, shortcuts. When unsure what LabCraft should do, do what LabVIEW does. The name, icons and artwork are our own. `.vi` files are read, and written as copies.
+- Follow LabVIEW's behaviour everywhere: wiring, tunnels, auto-indexing, shift registers, case frames, error wires, types and coercion, palettes, shortcuts. When unsure what VIcraft should do, do what LabVIEW does. The name, icons and artwork are our own. `.vi` files are read, and written as copies.
 - It must be fast. Arduino and serial matter most among devices.
 
 - Two separate windows, as in LabVIEW: the Front Panel has only a slim bar with start, pause and stop, then the controls and indicators; everything else is in the Block Diagram window (a slim bar on top, vertical bars at the left and right, no floating palettes). The bars show icons only; names and help show on hover, and a group's tools lie over the diagram until one is put down, so the diagram keeps the room. The owner wants no mess: wires lay themselves around blocks and each other (`src/tidy.ts`), one laid by hand stays, and Clean Up Diagram (Ctrl+U) sets out everything.
@@ -23,7 +23,7 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - `engine/src/`: `model` (the file), `types` (what each wire carries), `compile` (graph to ordered steps), `run` (threads, loops, devices), `ops` (functions), `board` (Arduino), `serial`, `panel` (values shared with the front panel), `api` (what the interface calls).
 - Wires never cross a structure's border: they end at its tunnels (`<id>:a` where data goes in, `<id>:b` where it comes out). `src/edit.ts` makes the tunnels when the user draws one wire across.
 - A wait only sets when its diagram may end, so it overlaps with the rest, as in LabVIEW. Slow steps that do not depend on each other get threads.
-- `firmware/LabCraft_Arduino`: 500 000 baud, frames described in `board.rs`. Change `LABCRAFT_PROTOCOL` and `PROTOCOL` together when they change.
+- `firmware/VIcraft_Arduino`: 500 000 baud, frames described in `board.rs`. Change `VICRAFT_PROTOCOL` and `PROTOCOL` together when they change.
 - `src/link.ts`: the two windows. The diagram's owns the program; the panel's (`index.html?panel`) shows it and sends its changes.
 - `src/`: `store` (state, undo, running), `edit` (changes to a program), `model` (geometry, colours), `Diagram`, `Panel`, `Plot`, `Toolbars` (the palette), `Menu` with `signs` (its drawings), `Help` with `describe`.
 
@@ -47,10 +47,10 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 - Themes: colours in `style.css` are written `light-dark(light, dark)`; `src/theme.ts` sets the class `dark`. The switch is in the status bar. The Front Panel is white in the light theme; the owner asked for that.
 - Plots follow the theme, white in the light one, unless one was given its own (`mode` in `draw.ts`).
 - The stop terminal of a While loop turns round with a click (`go_on`: continue if true).
-- Pictures (`src/pictures.tsx`, 32 x 32, SVG written out): every tool has one, in LabVIEW's manner but drawn for LabCraft, never copied from it; `pictures.test.ts` wants one for a new node. Shapes such as triangles and gates are the whole block on the diagram.
+- Pictures (`src/pictures.tsx`, 32 x 32, SVG written out): every tool has one, in LabVIEW's manner but drawn for VIcraft, never copied from it; `pictures.test.ts` wants one for a new node. Shapes such as triangles and gates are the whole block on the diagram.
 - Help window (Ctrl+H, `src/Help.tsx`): tells what is under the pointer, with inputs and outputs. A new node wants a line in `src/describe.ts`.
 - Arduino blocks open by double-click: `src/insides.json` (written by `scripts/examples.py`) has what they are built from, on `arduino_command`. The engine still runs the blocks themselves; an engine test checks that both do the same. Changing the inside turns that one block into a sub-VI (`own` in `src/subvi.ts`).
-- The titles show `LabCraft <commit count>`, from `package.json`. The status bar shows state, time, loop speed and processor load.
+- The titles show `VIcraft <commit count>`, from `package.json`. The status bar shows state, time, loop speed and processor load.
 - Peak Fit (`peak_fit`, `engine/src/fit.rs`): finds peaks by prominence over the noise, then Levenberg-Marquardt on all at once; its `curves` output goes straight into an XY graph. An input with `choices` in the catalogue is a whole number that the menu shows by name.
 - Graphs: `src/draw.ts` draws all of them (pure, tested in every form by `draw.test.ts`), `src/Plot.tsx` has the mouse, `src/plotSettings.ts` every setting. Per-curve settings are in `props.curves[k]`; `props.look` is for all; `names`/`looks` lines are from older programs and still read. `intensity_graph` and `stat_graph` choose their form by `props.view`. The engine sends summaries (`panel::grid`, `panel::groups`), never the raw data; for `stat_graph` the panel's `widths` entry is the number of bins.
 - `findOther(id)` goes to the same thing in the other window (double-click on a terminal, or on a label of the panel).
@@ -60,16 +60,16 @@ Graphical dataflow programming that works the way LabVIEW does: a front panel, a
 ## Rules
 - The version is the number of commits. Commit subject: `v<N>: <type>: <what>`, N = `git rev-list --count HEAD` + 1. The hooks in `.githooks` set `package.json` and check the subject (`git config core.hooksPath .githooks` once in a new clone).
 - Work on `dev`. There is no remote yet; no push or release without the owner's approval.
-- MCP, for an AI: `labcraft --mcp` (`engine/src/mcp.rs`, `relay`) speaks MCP on stdin/stdout and passes calls to the open LabCraft over 127.0.0.1, with a port and a secret in a file only the user can read (`serve`; `LABCRAFT_MCP=<file>` puts it elsewhere, and makes the bridge listen too: `bridge --mcp` then talks to it). The diagram's page takes them with `mcp_next` and answers with `mcp_answer` (`src/mcp.ts`). Tools: `engine/src/mcp_tools.json`; the guide the AI reads: `docs/MCP_GUIDE.md`, to be kept true when blocks or steps change. What would use a real port or write a file needs `user_agreed`, what would lose unsaved work `discard`.
+- MCP, for an AI: `vicraft --mcp` (`engine/src/mcp.rs`, `relay`) speaks MCP on stdin/stdout and passes calls to the open VIcraft over 127.0.0.1, with a port and a secret in a file only the user can read (`serve`; `VICRAFT_MCP=<file>` puts it elsewhere, and makes the bridge listen too: `bridge --mcp` then talks to it). The diagram's page takes them with `mcp_next` and answers with `mcp_answer` (`src/mcp.ts`). Tools: `engine/src/mcp_tools.json`; the guide the AI reads: `docs/MCP_GUIDE.md`, to be kept true when blocks or steps change. What would use a real port or write a file needs `user_agreed`, what would lose unsaved work `discard`.
 - Steps by name (`add`, `wire "a" to "b.x"`, …) are done by `src/steps.ts`, pure and tested. The pointer that moves by itself is `src/show.ts`: it opens the real menus and draws the wire, and the change is the step's. Lessons for it: `src/lessons.ts`; a new one is tested by being there. In a hidden browser tab timers are slow and a lesson seems to hang; in the app they are not.
 
 ## LabVIEW's `.vi` files
 
-`engine/src/vi.rs` turns a `.vi` into a LabCraft program (`open_vi`; File ▸ Open, Select a VI, the AI's `open_program`). National Instruments does not describe the format, so the numbers in it come from looking at files.
+`engine/src/vi.rs` turns a `.vi` into a VIcraft program (`open_vi`; File ▸ Open, Select a VI, the AI's `open_program`). National Instruments does not describe the format, so the numbers in it come from looking at files.
 
 - Never guess. `primitive()` lists only functions whose number is certain; anything else becomes an empty sub-VI with `missing: true`, its wires attached, which stops the program from running until it is filled in or replaced. Everything left out is said in `notes`.
 - Not taken over: event, disable, in-place and flat sequence structures, local variables, property nodes, feedback nodes, default values of controls, free text. LabVIEW 8.5 and older keep their types elsewhere (`TRec`), so names and types are missing there; LabVIEW 7 and older cannot be read.
-- `engine/src/vi_write.rs` writes one (`write_vi`; File ▸ Save a Copy as LabVIEW VI, the AI's `save_program`), without compiled code. Standard controls come from `vi_parts.txt`, functions from `vi_functions.txt`. What cannot be written goes into the notes, never away silently. No such file has been opened in LabVIEW yet: until that is done, do not claim that it works there. A VI that LabCraft did not write is never replaced.
+- `engine/src/vi_write.rs` writes one (`write_vi`; File ▸ Save a Copy as LabVIEW VI, the AI's `save_program`), without compiled code. Standard controls come from `vi_parts.txt`, functions from `vi_functions.txt`. What cannot be written goes into the notes, never away silently. No such file has been opened in LabVIEW yet: until that is done, do not claim that it works there. A VI that VIcraft did not write is never replaced.
 - `cargo run --release --example write_vi -- <folder> <programs>` writes programs as VIs, reads them back and tells what differs.
 - `cargo run --release --example vis -- <folder>` opens every VI in a folder and counts what is missing; `--example run_vi -- <file> <ms> "Label=value"` runs one. VIs belong to whoever made them: none go in this repository. The tests build their own small file.
 

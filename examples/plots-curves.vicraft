@@ -1,0 +1,630 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Plots: lines, areas, bars, error bars, polar",
+ "nodes": [
+  {
+   "id": "sin",
+   "kind": "sig_sine",
+   "x": 40,
+   "y": 60,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 80,
+    "frequency Hz": 30
+   }
+  },
+  {
+   "id": "sin2",
+   "kind": "sig_sine",
+   "x": 40,
+   "y": 190,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 80,
+    "frequency Hz": 30,
+    "amplitude": 0.5,
+    "phase °": 60
+   }
+  },
+  {
+   "id": "two",
+   "kind": "array_build",
+   "x": 230,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "g0",
+   "kind": "graph",
+   "x": 340,
+   "y": 60,
+   "parent": null,
+   "frame": 0,
+   "label": "Area",
+   "props": {
+    "auto": true,
+    "look": "area",
+    "names": "First, Second"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 330,
+    "h": 220
+   }
+  },
+  {
+   "id": "g1",
+   "kind": "graph",
+   "x": 340,
+   "y": 120,
+   "parent": null,
+   "frame": 0,
+   "label": "Stairs",
+   "props": {
+    "auto": true,
+    "look": "stairs",
+    "names": "First, Second"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 360,
+    "y": 20,
+    "w": 330,
+    "h": 220
+   }
+  },
+  {
+   "id": "g2",
+   "kind": "graph",
+   "x": 340,
+   "y": 180,
+   "parent": null,
+   "frame": 0,
+   "label": "Stems",
+   "props": {
+    "auto": true,
+    "look": "stem",
+    "names": "First, Second"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 700,
+    "y": 20,
+    "w": 330,
+    "h": 220
+   }
+  },
+  {
+   "id": "x",
+   "kind": "array_const",
+   "x": 40,
+   "y": 330,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "inputs": {}
+  },
+  {
+   "id": "y",
+   "kind": "array_const",
+   "x": 40,
+   "y": 385,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     2.1,
+     3.9,
+     6.2,
+     7.8,
+     9.7,
+     12.4
+    ]
+   },
+   "inputs": {}
+  },
+  {
+   "id": "e",
+   "kind": "array_const",
+   "x": 40,
+   "y": 440,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     0.4,
+     0.6,
+     0.5,
+     0.9,
+     0.7,
+     1.1
+    ]
+   },
+   "inputs": {}
+  },
+  {
+   "id": "y2",
+   "kind": "array_const",
+   "x": 40,
+   "y": 495,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "type": "[dbl]",
+    "value": [
+     3,
+     3.4,
+     5.1,
+     6,
+     8.2,
+     9
+    ]
+   },
+   "inputs": {}
+  },
+  {
+   "id": "err",
+   "kind": "bundle",
+   "x": 330,
+   "y": 340,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 3
+   },
+   "inputs": {}
+  },
+  {
+   "id": "b1",
+   "kind": "bundle",
+   "x": 330,
+   "y": 430,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "b2",
+   "kind": "bundle",
+   "x": 330,
+   "y": 510,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "both",
+   "kind": "array_build",
+   "x": 440,
+   "y": 460,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "ge",
+   "kind": "xy_graph",
+   "x": 560,
+   "y": 350,
+   "parent": null,
+   "frame": 0,
+   "label": "Error bars",
+   "props": {
+    "auto": true,
+    "look": "both",
+    "xlabel": "Dose",
+    "ylabel": "Response"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 250,
+    "w": 330,
+    "h": 240
+   }
+  },
+  {
+   "id": "gb",
+   "kind": "xy_graph",
+   "x": 560,
+   "y": 465,
+   "parent": null,
+   "frame": 0,
+   "label": "Bars",
+   "props": {
+    "auto": true,
+    "look": "bars",
+    "names": "Before, After",
+    "xlabel": "Sample"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 360,
+    "y": 250,
+    "w": 330,
+    "h": 240
+   }
+  },
+  {
+   "id": "deg",
+   "kind": "sig_ramp",
+   "x": 40,
+   "y": 590,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 361,
+    "start": 0,
+    "end": 360
+   }
+  },
+  {
+   "id": "r",
+   "kind": "sig_sine",
+   "x": 40,
+   "y": 690,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 361,
+    "frequency Hz": 2,
+    "rate Hz": 360
+   }
+  },
+  {
+   "id": "ab",
+   "kind": "abs",
+   "x": 180,
+   "y": 720,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "pol",
+   "kind": "bundle",
+   "x": 330,
+   "y": 620,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "gp",
+   "kind": "xy_graph",
+   "x": 560,
+   "y": 620,
+   "parent": null,
+   "frame": 0,
+   "label": "Polar",
+   "props": {
+    "auto": true,
+    "view": "polar",
+    "look": "area"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 700,
+    "y": 250,
+    "w": 330,
+    "h": 240
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "sin",
+    "port": "signal"
+   },
+   "to": {
+    "node": "two",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "sin2",
+    "port": "signal"
+   },
+   "to": {
+    "node": "two",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "two",
+    "port": "array"
+   },
+   "to": {
+    "node": "g0",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "two",
+    "port": "array"
+   },
+   "to": {
+    "node": "g1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "sin",
+    "port": "signal"
+   },
+   "to": {
+    "node": "g2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "err",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "y",
+    "port": "value"
+   },
+   "to": {
+    "node": "err",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "e",
+    "port": "value"
+   },
+   "to": {
+    "node": "err",
+    "port": "element 2"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "b1",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "y",
+    "port": "value"
+   },
+   "to": {
+    "node": "b1",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "b2",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "y2",
+    "port": "value"
+   },
+   "to": {
+    "node": "b2",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b1",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "both",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "b2",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "both",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "err",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "ge",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "both",
+    "port": "array"
+   },
+   "to": {
+    "node": "gb",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "r",
+    "port": "signal"
+   },
+   "to": {
+    "node": "ab",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "deg",
+    "port": "ramp"
+   },
+   "to": {
+    "node": "pol",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "ab",
+    "port": "|x|"
+   },
+   "to": {
+    "node": "pol",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "pol",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "gp",
+    "port": "value"
+   }
+  }
+ ]
+}

@@ -1,0 +1,467 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Case structure: thermostat",
+ "nodes": [
+  {
+   "id": "start",
+   "kind": "num_const",
+   "x": 40,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 18,
+    "rep": "dbl"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "l",
+   "kind": "while",
+   "x": 130,
+   "y": 40,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 780,
+   "h": 440,
+   "tunnels": [
+    {
+     "id": "s",
+     "kind": "shift",
+     "y": 70,
+     "index": false
+    }
+   ]
+  },
+  {
+   "id": "set",
+   "kind": "num_control",
+   "x": 170,
+   "y": 250,
+   "parent": "l",
+   "frame": 0,
+   "label": "Set point (°C)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 22,
+    "min": 5,
+    "max": 35
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 170
+   }
+  },
+  {
+   "id": "lt",
+   "kind": "lt",
+   "x": 290,
+   "y": 230,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "c",
+   "kind": "case",
+   "x": 390,
+   "y": 140,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "frames": [
+     "True",
+     "False"
+    ]
+   },
+   "inputs": {},
+   "w": 250,
+   "h": 180,
+   "show": 0,
+   "tunnels": [
+    {
+     "id": "t",
+     "kind": "in",
+     "y": 50,
+     "index": false
+    },
+    {
+     "id": "o",
+     "kind": "out",
+     "y": 50,
+     "index": false
+    }
+   ]
+  },
+  {
+   "id": "k0",
+   "kind": "num_const",
+   "x": 420,
+   "y": 240,
+   "parent": "c",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.08,
+    "rep": "dbl"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "o0",
+   "kind": "add",
+   "x": 520,
+   "y": 180,
+   "parent": "c",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "k1",
+   "kind": "num_const",
+   "x": 420,
+   "y": 240,
+   "parent": "c",
+   "frame": 1,
+   "label": "",
+   "props": {
+    "value": 0.05,
+    "rep": "dbl"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "o1",
+   "kind": "sub",
+   "x": 520,
+   "y": 180,
+   "parent": "c",
+   "frame": 1,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "heat",
+   "kind": "bool_indicator",
+   "x": 420,
+   "y": 380,
+   "parent": "l",
+   "frame": 0,
+   "label": "Heating",
+   "props": {
+    "style": "led"
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 210,
+    "w": 110,
+    "h": 90
+   }
+  },
+  {
+   "id": "temp",
+   "kind": "num_indicator",
+   "x": 740,
+   "y": 230,
+   "parent": "l",
+   "frame": 0,
+   "label": "Temperature",
+   "props": {
+    "style": "thermometer",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 40
+   },
+   "inputs": {},
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 110,
+    "h": 280
+   }
+  },
+  {
+   "id": "ch",
+   "kind": "chart",
+   "x": 740,
+   "y": 290,
+   "parent": "l",
+   "frame": 0,
+   "label": "History",
+   "props": {
+    "history": 600,
+    "auto": false,
+    "min": 10,
+    "max": 35
+   },
+   "inputs": {},
+   "panel": {
+    "x": 320,
+    "y": 20,
+    "w": 480,
+    "h": 280
+   }
+  },
+  {
+   "id": "t",
+   "kind": "metronome",
+   "x": 200,
+   "y": 400,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "millisecond multiple": 20
+   }
+  },
+  {
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 740,
+   "y": 400,
+   "parent": "l",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 310,
+    "w": 130,
+    "h": 80
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "c",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "t:b"
+   },
+   "to": {
+    "node": "o0",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "c",
+   "frame": 0,
+   "from": {
+    "node": "k0",
+    "port": "value"
+   },
+   "to": {
+    "node": "o0",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "c",
+   "frame": 0,
+   "from": {
+    "node": "o0",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "c",
+    "port": "o:a"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "c",
+   "frame": 1,
+   "from": {
+    "node": "c",
+    "port": "t:b"
+   },
+   "to": {
+    "node": "o1",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "c",
+   "frame": 1,
+   "from": {
+    "node": "k1",
+    "port": "value"
+   },
+   "to": {
+    "node": "o1",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "c",
+   "frame": 1,
+   "from": {
+    "node": "o1",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "c",
+    "port": "o:a"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "start",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "s:init"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "s:get"
+   },
+   "to": {
+    "node": "c",
+    "port": "t:a"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "s:get"
+   },
+   "to": {
+    "node": "lt",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "set",
+    "port": "value"
+   },
+   "to": {
+    "node": "lt",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "lt",
+    "port": "result"
+   },
+   "to": {
+    "node": "c",
+    "port": "?"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "lt",
+    "port": "result"
+   },
+   "to": {
+    "node": "heat",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "o:b"
+   },
+   "to": {
+    "node": "l",
+    "port": "s:put"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "o:b"
+   },
+   "to": {
+    "node": "temp",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "o:b"
+   },
+   "to": {
+    "node": "ch",
+    "port": "value"
+   }
+  }
+ ]
+}

@@ -115,7 +115,7 @@ struct Types {
     /// The types of the objects; they count from 1.
     heap: Vec<usize>,
 }
-/// Types LabVIEW has and LabCraft has not.
+/// Types LabVIEW has and VIcraft has not.
 const U32: u8 = 7;
 const I16: u8 = 2;
 impl Types {
@@ -228,7 +228,7 @@ fn place(s: &str) -> Area {
     [v(1), v(0), v(3), v(2)]
 }
 
-/// LabCraft's kinds and the number of the function that does the same.
+/// VIcraft's kinds and the number of the function that does the same.
 fn function(kind: &str) -> Option<(i64, &'static [(i64, &'static str)])> {
     FUNCTIONS.lines().filter_map(|l| l.split(' ').next()?.parse().ok()).find_map(|id| primitive(id).filter(|p| p.0 == kind).map(|p| (id, p.1)))
 }
@@ -287,19 +287,19 @@ impl Writer<'_> {
             "array_control" => Type::parse(text(props, "type"))?,
             "array_indicator" => {
                 if let Some(g) = props["was"].as_str() {
-                    let s = format!("“{g}” is an XY graph in LabCraft and arrays of its X and Y values in the VI. In LabVIEW: bundle each pair and wire it to an XY Graph.");
+                    let s = format!("“{g}” is an XY graph in VIcraft and arrays of its X and Y values in the VI. In LabVIEW: bundle each pair and wire it to an XY Graph.");
                     if !self.notes.contains(&s) { self.notes.push(s) }
                 }
                 gets.unwrap_or(Type::Dbl.arr())
             }
             "graph" => {
                 let t = gets.filter(|t| t.is_num() && t.item().is_some())?;
-                self.notes.push(format!("“{label}” is a graph in LabCraft and an array of numbers in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph."));
+                self.notes.push(format!("“{label}” is a graph in VIcraft and an array of numbers in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph."));
                 t
             }
             "chart" => {
                 let t = gets.filter(|t| t.is_num())?;
-                self.notes.push(format!("“{label}” is a chart in LabCraft and shows only the latest value in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph."));
+                self.notes.push(format!("“{label}” is a chart in VIcraft and shows only the latest value in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph."));
                 t
             }
             _ => return None,
@@ -392,7 +392,7 @@ impl Writer<'_> {
         Some(object(ITEM, 22, term, vec![raw(172, if indicator { "028040" } else { "020040" }), refer(48, dco), area(14, [x, y, x + 32.0, y + 16.0]), label]))
     }
 
-    /// The type an input takes: what reaches it, or what LabCraft's block says.
+    /// The type an input takes: what reaches it, or what VIcraft's block says.
     fn input(&self, n: &Value, port: &str) -> Type {
         self.feed(text(n, "id"), port, None).unwrap_or_else(|| {
             let p = spec(text(n, "kind")).and_then(|s| s.inputs(&serde_json::from_value(n.clone()).ok()?).into_iter().find(|p| p.name == port));
@@ -1078,7 +1078,7 @@ fn container(parts: &[(&str, i32, Vec<u8>)], name: &str) -> Vec<u8> {
 /// A program as the bytes of a VI, and what the user should know about it.
 pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), String> {
     let p = spelled_out(program);
-    let read: Program = serde_json::from_value(p.clone()).map_err(|e| format!("This is not a LabCraft program: {e}"))?;
+    let read: Program = serde_json::from_value(p.clone()).map_err(|e| format!("This is not a VIcraft program: {e}"))?;
     let given = check(&read).1.types.into_iter().filter_map(|(k, t)| Some((k, Type::parse(&t)?))).collect();
     let empty = vec![];
     let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], starts: vec![], lost: 0 };
@@ -1152,7 +1152,7 @@ pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), Stri
 
     let mut notes = vec![];
     if !w.left_out.is_empty() {
-        notes.push(format!("Left out, with {} wire{}, because LabCraft cannot write it to a VI yet: {}.", w.lost, if w.lost == 1 { "" } else { "s" }, w.left_out.join(", ")));
+        notes.push(format!("Left out, with {} wire{}, because VIcraft cannot write it to a VI yet: {}.", w.lost, if w.lost == 1 { "" } else { "s" }, w.left_out.join(", ")));
     } else if w.lost > 0 {
         notes.push(format!("{} wire{} could not be written.", w.lost, if w.lost == 1 { "" } else { "s" }));
     }
@@ -1164,8 +1164,8 @@ pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), Stri
     Ok((file, notes))
 }
 
-/// Saves it as a file. A VI that came from LabVIEW holds more than LabCraft can
-/// write, so only LabCraft's own are replaced.
+/// Saves it as a file. A VI that came from LabVIEW holds more than VIcraft can
+/// write, so only VIcraft's own are replaced.
 pub fn save(program: &Value, path: &Path, fresh: bool) -> Result<Value, String> {
     if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("vi")) {
         return Err("LabVIEW VIs end in .vi.".into());
@@ -1178,7 +1178,7 @@ pub fn save(program: &Value, path: &Path, fresh: bool) -> Result<Value, String> 
         let old = std::fs::read(path).map_err(|e| format!("Could not look at {shown}: {e}"))?;
         let mark = icon().1;
         if !old.windows(mark.len()).any(|w| w == mark) {
-            return Err(format!("{shown} was not written by LabCraft, and may hold what LabCraft cannot write. It was left as it is: choose another name."));
+            return Err(format!("{shown} was not written by VIcraft, and may hold what VIcraft cannot write. It was left as it is: choose another name."));
         }
     }
     let (bytes, notes) = write(program, &path.file_stem().unwrap_or_default().to_string_lossy())?;

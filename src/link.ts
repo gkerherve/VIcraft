@@ -23,7 +23,7 @@ export type Message =
   /** Shows where this is in the other window. */
   | { t: 'find'; id: string }
 
-const channel = inApp ? null : new BroadcastChannel('labcraft')
+const channel = inApp ? null : new BroadcastChannel('vicraft')
 const other = role === 'panel' ? 'main' : 'panel'
 
 export async function send(m: Message) {
@@ -54,8 +54,8 @@ export async function findOther(id: string) {
   await send({ t: 'find', id })
 }
 declare const __VERSION__: string
-/** LabCraft and its version, for the titles. */
-export const product = `LabCraft ${typeof __VERSION__ === 'string' ? __VERSION__ : ''}`
+/** VIcraft and its version, for the titles. */
+export const product = `VIcraft ${typeof __VERSION__ === 'string' ? __VERSION__ : ''}`
 
 export async function title(text: string) {
   document.title = text

@@ -47,7 +47,7 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
         // It stands for something of a LabVIEW VI, and nobody has filled it in.
         let missing = unfilled(n, part);
         if missing {
-            wrong(format!("LabCraft has no “{}”. Put something else in its place, or open it and draw what it does.", part.name));
+            wrong(format!("VIcraft has no “{}”. Put something else in its place, or open it and draw what it does.", part.name));
         }
         chain.push(key.into());
         let mut within = vec![];

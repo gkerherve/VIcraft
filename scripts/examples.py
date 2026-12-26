@@ -1,4 +1,4 @@
-"""Writes examples/*.labcraft. python3 scripts/examples.py"""
+"""Writes examples/*.vicraft. python3 scripts/examples.py"""
 import json, os
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples")
 
@@ -16,7 +16,7 @@ class P:
             s.W.append({"id": f"w{len(s.W)+1}", "parent": parent, "frame": frame, "from": dict(node=f, port=fp), "to": dict(node=t, port=tp)})
     def stop(s, loop, x, y, panel): s.n("stop", "bool_control", x, y, loop, "Stop", dict(style="stop", action="latch", value=False), panel=panel); s.w(loop, f"stop.value>{loop}.stop")
     def part(s): return dict(name=s.name, nodes=s.N, wires=s.W)
-    def save(s): json.dump(dict(format="labcraft", version=1, **s.part(), **(dict(subs=s.subs) if s.subs else {})), open(os.path.join(HERE, s.file + ".labcraft"), "w"), indent=1, ensure_ascii=False)
+    def save(s): json.dump(dict(format="vicraft", version=1, **s.part(), **(dict(subs=s.subs) if s.subs else {})), open(os.path.join(HERE, s.file + ".vicraft"), "w"), indent=1, ensure_ascii=False)
 
 num = lambda style="numeric", lo=0, hi=10, value=0, rep="dbl": dict(style=style, rep=rep, value=value, min=lo, max=hi)
 i32 = lambda v: dict(value=v, rep="i32")
@@ -148,7 +148,7 @@ p.n("t", "metronome", 200, 440, "l", inputs={"millisecond multiple": 40}); p.sto
 p.w("l", "f1.value>s.frequency Hz", "na.value>nz.amplitude", "s.signal>add.x", "nz.noise>add.y", "add.x+y>lp.X", "fc.value>lp.cutoff Hz", "add.x+y>arr.element 0", "lp.filtered>arr.element 1", "arr.array>g.value", "lp.filtered>fft.X", "fft.frequency>b.element 0", "fft.amplitude>b.element 1", "b.cluster>sp.value"); p.save()
 
 p = P("Data: log Arduino readings to a CSV file", "data-log")
-p.n("file", "str_control", 40, 260, label="Save to", props=path("~/LabCraft-log.csv"), panel=(20, 20, 420, 58)); p.n("o", "arduino_open", 40, 100, props=dict(port="Simulated"))
+p.n("file", "str_control", 40, 260, label="Save to", props=path("~/VIcraft-log.csv"), panel=(20, 20, 420, 58)); p.n("o", "arduino_open", 40, 100, props=dict(port="Simulated"))
 p.n("l", "while", 170, 40, w=600, h=380, tunnels=[("b", "in", 60), ("e", "in", 110), ("p", "in", 225), ("bo", "out", 60), ("eo", "out", 110)])
 p.n("a", "arduino_analog_read", 240, 90, "l", inputs=dict(pin=0)); p.n("ms", "num_const", 240, 330, "l", props=dbl(0.2)); p.n("mul", "mul", 330, 280, "l"); p.n("row", "array_build", 420, 260, "l", props=dict(n=2))
 p.n("w", "file_row", 520, 240, "l", inputs=dict(header="seconds,volts")); p.n("ch", "chart", 660, 60, "l", "Volts at A0", dict(history=300, auto=False, min=0, max=5, xlabel="Reading", ylabel="V"), panel=(20, 90, 620, 280)); p.n("m", "merge_errors", 640, 180, "l", props=dict(n=2))

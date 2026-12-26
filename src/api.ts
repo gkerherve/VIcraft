@@ -11,12 +11,12 @@ export async function call<T = unknown>(op: string, args: object = {}): Promise<
   return v
 }
 
-const kinds = [{ name: 'LabCraft program', extensions: ['labcraft'] }]
-const readable = ['labcraft', 'vicraft', 'klab', 'vi'], tables = ['csv', 'txt', 'tsv', 'dat'], spectra = ['vms', 'vamas']
+const kinds = [{ name: 'VIcraft program', extensions: ['vicraft'] }]
+const readable = ['vicraft', 'klab', 'vi'], tables = ['csv', 'txt', 'tsv', 'dat'], spectra = ['vms', 'vamas']
 
 export interface Opened { path: string | null; name: string; text: string; /** What did not come over from a LabVIEW VI. */ notes?: string[]; /** The file, also of a VI. */ from?: string; /** It shows a data file: it can run at once. */ go?: boolean }
 export const isVI = (path: string) => /\.vi$/i.test(path)
-/** A LabVIEW VI as a LabCraft program. It has no path: it is saved as a new file. */
+/** A LabVIEW VI as a VIcraft program. It has no path: it is saved as a new file. */
 export async function readVI(from: { path: string } | { name: string; bytes: number[] }): Promise<Opened> {
   const r = await call<{ program: { name: string }; notes: string[] }>('open_vi', from)
   return { path: null, name: r.program.name, text: JSON.stringify(r.program), notes: r.notes }
@@ -24,7 +24,7 @@ export async function readVI(from: { path: string } | { name: string; bytes: num
 
 /** With `data`, also a data file. */
 export async function pickProgram(data = true): Promise<string | null> {
-  const filters = [data ? { name: 'LabCraft programs, LabVIEW VIs, CSV and VAMAS data', extensions: [...readable, ...tables, ...spectra] } : { name: 'LabCraft programs and LabVIEW VIs', extensions: readable }]
+  const filters = [data ? { name: 'VIcraft programs, LabVIEW VIs, CSV and VAMAS data', extensions: [...readable, ...tables, ...spectra] } : { name: 'VIcraft programs and LabVIEW VIs', extensions: readable }]
   return (await import('@tauri-apps/plugin-dialog')).open({ filters, multiple: false })
 }
 /** A data file, in the program that shows such a file. Null if it is none. */
@@ -50,7 +50,7 @@ export async function openFile(data = true): Promise<Opened | null> {
     return path ? readFile(path) : null
   }
   return new Promise((done, fail) => {
-    const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.labcraft,.vicraft,.klab,.vi' })
+    const f = Object.assign(document.createElement('input'), { type: 'file', accept: '.vicraft,.klab,.vi' })
     f.onchange = async () => f.files?.[0] && isVI(f.files[0].name) ? readVI({ name: f.files[0].name.replace(/\.vi$/i, ''), bytes: [...new Uint8Array(await f.files[0].arrayBuffer())] }).then(done, fail) : done(f.files?.[0] ? { path: null, name: baseName(f.files[0].name), text: await f.files[0].text() } : null)
     f.oncancel = () => done(null)
     f.click()
@@ -67,14 +67,14 @@ export async function saveFile(path: string | null, name: string, text: string):
   if (inWindow) {
     if (!path) {
       const { save } = await import('@tauri-apps/plugin-dialog')
-      path = await save({ filters: kinds, defaultPath: `${name}.labcraft` })
+      path = await save({ filters: kinds, defaultPath: `${name}.vicraft` })
       if (!path) return null
     }
     const { invoke } = await import('@tauri-apps/api/core')
     await invoke('write_program', { path, text })
     return { path, name: baseName(path) }
   }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text])), download: `${name}.labcraft` })
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text])), download: `${name}.vicraft` })
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   return { path: null, name }
@@ -95,4 +95,4 @@ export async function saveVI(name: string, program: object): Promise<{ name: str
   return { name, notes: r.notes }
 }
 
-const baseName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.(labcraft|vicraft|klab|vi)$/i, '')
+const baseName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.(vicraft|klab|vi)$/i, '')

@@ -1,5 +1,5 @@
 #!/bin/sh
-# LabCraft — GPL-3.0-or-later. See LICENSE.
+# VIcraft — GPL-3.0-or-later. See LICENSE.
 # The subject must start "v<N>: <type>: " — N the number of this commit
 # (`git rev-list --count HEAD` + 1; HEAD's own number for --amend), type
 # one of feat fix refactor style docs perf. A wrong number is refused, except
@@ -7,16 +7,16 @@
 # number is corrected in place so the rebase can go on.
 HOOKS=$(cd "$(dirname "$0")" && pwd)
 . "$HOOKS/version.sh"
-N=$(labcraft_next_version)
+N=$(vicraft_next_version)
 MSG="$1"
 SUBJECT=$(grep -v '^#' "$MSG" | sed '/^[[:space:]]*$/d' | head -n 1)
 TYPES='feat|fix|refactor|style|docs|perf'
 
-if labcraft_in_rebase || labcraft_is_amend; then
+if vicraft_in_rebase || vicraft_is_amend; then
   if printf '%s\n' "$SUBJECT" | grep -Eq '^v[0-9]+: '; then
     # Renumber the first line that holds the subject.
     awk -v n="$N" 'done || /^#/ || /^[[:space:]]*$/ { print; next }
-      { sub(/^v[0-9]+: /, "v" n ": "); print; done = 1 }' "$MSG" > "$MSG.labcraft" && mv "$MSG.labcraft" "$MSG"
+      { sub(/^v[0-9]+: /, "v" n ": "); print; done = 1 }' "$MSG" > "$MSG.vicraft" && mv "$MSG.vicraft" "$MSG"
     SUBJECT=$(grep -v '^#' "$MSG" | sed '/^[[:space:]]*$/d' | head -n 1)
   fi
 fi

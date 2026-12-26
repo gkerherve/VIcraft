@@ -315,7 +315,7 @@ impl Types {
     }
 }
 
-/// The type a wire of LabCraft carries for it.
+/// The type a wire of VIcraft carries for it.
 fn wire_type(t: &Ty) -> Option<String> {
     Some(match t {
         Ty::Num(1..=3 | 5 | 6) | Ty::Enum(..) => "i32".into(),
@@ -405,7 +405,7 @@ fn constant(t: &Ty, b: &[u8]) -> Option<(Value, usize)> {
 
 // ---- the blocks both have ----
 
-/// LabVIEW's functions by their number: what they are in LabCraft, and which
+/// LabVIEW's functions by their number: what they are in VIcraft, and which
 /// terminal is which. Only those whose meaning is certain are here.
 pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'static str)])> {
     const TWO: [(i64, &str); 2] = [(2, "x"), (1, "y")];
@@ -496,7 +496,7 @@ struct Shared<'a> {
     /// Sub-VIs already taken in: file, key, terminals by name.
     taken: HashMap<PathBuf, (String, Vec<(String, String, bool)>)>,
     notes: Vec<String>,
-    /// What LabCraft has not got: needed, and not needed.
+    /// What VIcraft has not got: needed, and not needed.
     missing: Vec<String>,
     idle: Vec<String>,
 }
@@ -558,7 +558,7 @@ impl Import<'_, '_> {
         self.shared.note(s);
     }
 
-    /// A block LabCraft has no counterpart for: a sub-VI with the same terminals
+    /// A block VIcraft has no counterpart for: a sub-VI with the same terminals
     /// and nothing in it, which stops the program from running.
     fn missing(&mut self, at: Place, id: &str, title: &str, [x, y]: [f64; 2], terms: &[usize]) {
         let (mut inner, mut y_in, mut y_out) = (vec![], 40, 40);
@@ -787,7 +787,7 @@ impl Import<'_, '_> {
             47 => {
                 let number = whole(t.data(o, PRIMITIVE));
                 let found = primitive(number).filter(|(kind, ports)| {
-                    // Any wire on a terminal that LabCraft's block has not got makes it another block.
+                    // Any wire on a terminal that VIcraft's block has not got makes it another block.
                     let all = terms.iter().filter(|q| self.wired.contains(q)).all(|&q| ports.iter().any(|p| p.0 == index(q)) || matches!((*kind, number, index(q)), ("num_to_str", 1180, 1) | ("num_to_str", 1183, 3)));
                     all && (*kind != "array_size" || terms.iter().all(|&q| flat(self, q)))
                 });
@@ -894,7 +894,7 @@ impl Import<'_, '_> {
         }
     }
 
-    /// Bundle and Unbundle By Name: LabCraft goes by place, so all elements are
+    /// Bundle and Unbundle By Name: VIcraft goes by place, so all elements are
     /// taken out, and for Bundle put together again.
     fn by_name(&mut self, at: Place, o: usize, id: &str, place: [f64; 2], terms: &[usize]) {
         let t = self.t;
@@ -1057,7 +1057,7 @@ impl Import<'_, '_> {
                 46 => {
                     self.end(q, &id, "?");
                     selector = Some(d);
-                    // Used inside as well: LabCraft needs a tunnel of its own for that.
+                    // Used inside as well: VIcraft needs a tunnel of its own for that.
                     let used: Vec<usize> = inside(self).into_iter().filter(|q| self.wired.contains(q)).collect();
                     if !used.is_empty() {
                         tunnels.push(json!({ "id": tunnel, "kind": "in", "y": y + 24.0, "index": false }));
@@ -1074,7 +1074,7 @@ impl Import<'_, '_> {
                 for q in t.list(d, TERMS) {
                     if port == "stop" && kind == "for" {
                         if self.wired.contains(&q) {
-                            self.say("a For Loop that can end early: LabCraft's has no stop terminal.".into());
+                            self.say("a For Loop that can end early: VIcraft's has no stop terminal.".into());
                         }
                         continue;
                     }
@@ -1218,7 +1218,7 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     let get = |n: &str| s.get(&(n.to_string(), 0)).copied();
     let read = |n: &str| get(n).and_then(unpack).and_then(|d| Tree::read(&d));
     let Some(diagram) = read("BDHb") else {
-        return Err(if get("BDHP").is_some() || get("BDHc").is_some() { "it was saved by a version of LabVIEW whose diagrams LabCraft cannot read yet. Save it again from LabVIEW 8.6 to 2023." } else if get("BDHb").is_some() { "its block diagram could not be read." } else { "it was saved without its block diagram, so there is nothing to open." }.into());
+        return Err(if get("BDHP").is_some() || get("BDHc").is_some() { "it was saved by a version of LabVIEW whose diagrams VIcraft cannot read yet. Save it again from LabVIEW 8.6 to 2023." } else if get("BDHb").is_some() { "its block diagram could not be read." } else { "it was saved without its block diagram, so there is nothing to open." }.into());
     };
     let panel = read("FPHb");
     let types = get("VCTP").and_then(unpack).and_then(|d| Types::read(&d, get("DTHP").unwrap_or(&[])));
@@ -1238,22 +1238,22 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     Ok((json!({ "name": name, "nodes": nodes, "wires": wires }), ports))
 }
 
-/// A VI as a LabCraft program, and what the user should know about it.
+/// A VI as a VIcraft program, and what the user should know about it.
 pub fn open(bytes: &[u8], name: &str, path: &Path, find: Find) -> Result<Value, String> {
     let mut shared = Shared { find, subs: Map::new(), taken: HashMap::from([(path.to_path_buf(), (String::new(), vec![]))]), notes: vec![], missing: vec![], idle: vec![] };
     let (mut v, _) = part(bytes, name, path, &mut shared)?;
     for p in shared.subs.values_mut() {
         p.as_object_mut().unwrap().remove("sign");
     }
-    v["format"] = json!("labcraft");
+    v["format"] = json!("vicraft");
     v["version"] = json!(1);
     v["subs"] = json!(shared.subs);
     let mut notes = vec![];
     if !shared.missing.is_empty() {
-        notes.push(format!("Not in LabCraft, so they stand empty with their wires, to be replaced or filled in before it can run: {}.", shared.missing.join(", ")));
+        notes.push(format!("Not in VIcraft, so they stand empty with their wires, to be replaced or filled in before it can run: {}.", shared.missing.join(", ")));
     }
     if !shared.idle.is_empty() {
-        notes.push(format!("Not in LabCraft, and left empty; it runs without: {}.", shared.idle.join(", ")));
+        notes.push(format!("Not in VIcraft, and left empty; it runs without: {}.", shared.idle.join(", ")));
     }
     notes.extend(shared.notes);
     Ok(json!({ "program": v, "notes": notes }))

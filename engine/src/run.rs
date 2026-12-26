@@ -114,7 +114,7 @@ impl Run {
         let t = thread::spawn(move || {
             let work = std::panic::AssertUnwindSafe(|| r.block(0, &mut lock(&r.slots[0])));
             if std::panic::catch_unwind(work).is_err() {
-                r.fail(None, "LabCraft's engine failed. This is a fault in LabCraft, not in the program.".into());
+                r.fail(None, "VIcraft's engine failed. This is a fault in VIcraft, not in the program.".into());
             }
             lock(&r.devices).clear(); // lets go of the ports
             let took = r.work();
@@ -130,7 +130,7 @@ impl Run {
     /// A block does not come to an end, so the program is over without it.
     /// Its thread ends by itself, should the block ever return.
     pub fn leave(&self) {
-        lock(&self.failure).get_or_insert(Failure { node: None, message: "Stopped, but one block has not ended: a file or a device does not answer. If macOS asks whether LabCraft may read a folder, answer that first.".into() });
+        lock(&self.failure).get_or_insert(Failure { node: None, message: "Stopped, but one block has not ended: a file or a device does not answer. If macOS asks whether VIcraft may read a folder, answer that first.".into() });
         self.over.store(true, Relaxed);
     }
     pub fn pause(&self, on: bool) {

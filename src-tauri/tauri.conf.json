@@ -1,12 +1,12 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "LabCraft",
+  "productName": "VIcraft",
   "version": "../package.json",
   "identifier": "com.kerherve.vicraft",
   "build": { "frontendDist": "../dist", "devUrl": "http://127.0.0.1:5196", "beforeDevCommand": "npm run dev", "beforeBuildCommand": "npm run build" },
   "app": {
     "windows": [
-      { "label": "splash", "title": "LabCraft", "url": "index.html?splash", "width": 600, "height": 340, "center": true, "decorations": false, "resizable": false, "maximizable": false, "minimizable": false, "skipTaskbar": true, "visible": false, "backgroundThrottling": "disabled" },
+      { "label": "splash", "title": "VIcraft", "url": "index.html?splash", "width": 600, "height": 340, "center": true, "decorations": false, "resizable": false, "maximizable": false, "minimizable": false, "skipTaskbar": true, "visible": false, "backgroundThrottling": "disabled" },
       { "label": "start", "title": "Getting Started", "url": "index.html?start", "width": 860, "height": 600, "minWidth": 680, "minHeight": 420, "center": true, "visible": false, "backgroundThrottling": "disabled" },
       { "label": "main", "title": "Block Diagram", "width": 1000, "height": 800, "minWidth": 640, "minHeight": 420, "visible": false, "backgroundThrottling": "disabled" },
       { "label": "panel", "title": "Front Panel", "url": "index.html?panel", "width": 720, "height": 800, "minWidth": 240, "minHeight": 180, "visible": false, "backgroundThrottling": "disabled" },

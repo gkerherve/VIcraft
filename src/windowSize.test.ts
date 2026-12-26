@@ -3,7 +3,7 @@ import * as E from './edit'
 import { size } from './model'
 import { sizes } from './windowSize'
 
-const texts = import.meta.glob('../examples/*.labcraft', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
+const texts = import.meta.glob('../examples/*.vicraft', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
 test.each(Object.keys(texts))('the windows hold all of %s', (f) => {
   const d = E.read(texts[f]), s = sizes(d, true)
   for (const n of d.nodes) if (n.panel) expect(n.panel.x + n.panel.w <= s.panel.w && n.panel.y + n.panel.h + 58 <= s.panel.h).toBe(true)

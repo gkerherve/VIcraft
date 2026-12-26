@@ -1593,33 +1593,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "labcraft"
-version = "0.1.0"
-dependencies = [
- "block2",
- "labcraft-engine",
- "objc2",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
-]
-
-[[package]]
-name = "labcraft-engine"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "libc",
- "miniz_oxide 0.8.9",
- "rustfft",
- "serde",
- "serde_json",
- "serialport",
- "tiny_http",
-]
-
-[[package]]
 name = "libappindicator"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3641,6 +3614,33 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vicraft"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "objc2",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "vicraft-engine",
+]
+
+[[package]]
+name = "vicraft-engine"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "libc",
+ "miniz_oxide 0.8.9",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "serialport",
+ "tiny_http",
+]
 
 [[package]]
 name = "vswhom"

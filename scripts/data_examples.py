@@ -61,11 +61,11 @@ class A:
     def stop(s, loop, panel, ms=50):
         s.o("wait", ms); s.wire(s.ask("stop", "Stop", panel, dict(style="stop", action="latch", value=False), "bool_control"), f"{loop.id}.stop", loop.id)
     def save(s):
-        f = os.path.join(OUT, s.file + ".labcraft"); made.append(f)
+        f = os.path.join(OUT, s.file + ".vicraft"); made.append(f)
         for n in s.N:
             if n["kind"] in ("while", "for"):
                 c = sum(q["parent"] == n["id"] for q in s.N); n["w"], n["h"] = 80 + 110 * min(c, 9), max(140 + 90 * (c // 9), 80 + 30 * len(n["tunnels"]))
-        json.dump(dict(format="labcraft", version=1, name=s.name, nodes=s.N, wires=s.W), open(f, "w"), indent=1, ensure_ascii=False)
+        json.dump(dict(format="vicraft", version=1, name=s.name, nodes=s.N, wires=s.W), open(f, "w"), indent=1, ensure_ascii=False)
 
 # --- made-up measurements, the same each time
 R = random.Random(11); g = R.gauss

@@ -1,0 +1,387 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Arduino: all six inputs at once",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "arduino_open",
+   "x": 40,
+   "y": 153
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 123,
+   "y": 40,
+   "w": 468.20000000000005,
+   "h": 366,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 118,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 118,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "pins": 6
+   },
+   "id": "n3",
+   "kind": "arduino_analog_many",
+   "x": 173,
+   "y": 153
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Now",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 5,
+    "view": "columns",
+    "cats": "A0, A1, A2, A3, A4, A5",
+    "numbers": true,
+    "ylabel": "V"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "stat_graph",
+   "x": 256,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 260
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 0
+   },
+   "id": "n5",
+   "kind": "array_index",
+   "x": 265,
+   "y": 133
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 1
+   },
+   "id": "n6",
+   "kind": "array_index",
+   "x": 265,
+   "y": 193
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 2
+   },
+   "id": "n7",
+   "kind": "array_index",
+   "x": 265,
+   "y": 253
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 3
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "bundle",
+   "x": 375,
+   "y": 193
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "A0, A1 and A2",
+   "props": {
+    "history": 400,
+    "auto": false,
+    "min": 0,
+    "max": 5,
+    "names": "A0, A1, A2",
+    "ylabel": "V"
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "chart",
+   "x": 458,
+   "y": 200,
+   "panel": {
+    "x": 450,
+    "y": 20,
+    "w": 440,
+    "h": 260
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 40
+   },
+   "id": "n10",
+   "kind": "wait",
+   "x": 173,
+   "y": 330
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 433.20000000000005,
+   "y": 330,
+   "panel": {
+    "x": 760,
+    "y": 290,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "arduino_close",
+   "x": 634,
+   "y": 153
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n3",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "volts"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   },
+   "bend": [
+    239
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "volts"
+   },
+   "to": {
+    "node": "n5",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "volts"
+   },
+   "to": {
+    "node": "n6",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "volts"
+   },
+   "to": {
+    "node": "n7",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "element"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "element"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "element"
+   },
+   "to": {
+    "node": "n8",
+    "port": "element 2"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:a"
+   },
+   "bend": [
+    221,
+    129,
+    578.2
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n12",
+    "port": "board"
+   }
+  }
+ ]
+}

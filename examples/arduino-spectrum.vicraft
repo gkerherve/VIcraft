@@ -1,0 +1,463 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Arduino fast sampling and spectrum",
+ "nodes": [
+  {
+   "id": "o",
+   "kind": "arduino_open",
+   "x": 30,
+   "y": 100,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated"
+   },
+   "inputs": {}
+  },
+  {
+   "id": "st",
+   "kind": "arduino_stream_start",
+   "x": 130,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "pin": 2,
+    "rate Hz": 1000
+   }
+  },
+  {
+   "id": "l",
+   "kind": "while",
+   "x": 260,
+   "y": 40,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "w": 640,
+   "h": 420,
+   "tunnels": [
+    {
+     "id": "b",
+     "kind": "in",
+     "y": 62,
+     "index": false
+    },
+    {
+     "id": "e",
+     "kind": "in",
+     "y": 100,
+     "index": false
+    },
+    {
+     "id": "r",
+     "kind": "in",
+     "y": 190,
+     "index": false
+    },
+    {
+     "id": "bo",
+     "kind": "out",
+     "y": 62,
+     "index": false
+    },
+    {
+     "id": "eo",
+     "kind": "out",
+     "y": 100,
+     "index": false
+    }
+   ]
+  },
+  {
+   "id": "rd",
+   "kind": "arduino_stream_read",
+   "x": 330,
+   "y": 90,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples": 2000
+   }
+  },
+  {
+   "id": "fft",
+   "kind": "sig_fft",
+   "x": 500,
+   "y": 200,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "xy",
+   "kind": "bundle",
+   "x": 610,
+   "y": 200,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {}
+  },
+  {
+   "id": "g",
+   "kind": "graph",
+   "x": 740,
+   "y": 150,
+   "parent": "l",
+   "frame": 0,
+   "label": "Signal, 2000 samples (V)",
+   "props": {
+    "auto": false,
+    "min": -0.5,
+    "max": 5.5
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 560,
+    "h": 210
+   }
+  },
+  {
+   "id": "sp",
+   "kind": "xy_graph",
+   "x": 740,
+   "y": 205,
+   "parent": "l",
+   "frame": 0,
+   "label": "Amplitude spectrum (V against Hz)",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 3
+   },
+   "inputs": {},
+   "panel": {
+    "x": 20,
+    "y": 240,
+    "w": 560,
+    "h": 230
+   }
+  },
+  {
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 740,
+   "y": 380,
+   "parent": "l",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "panel": {
+    "x": 600,
+    "y": 20,
+    "w": 130,
+    "h": 80
+   }
+  },
+  {
+   "id": "end",
+   "kind": "arduino_stream_stop",
+   "x": 960,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "cl",
+   "kind": "arduino_close",
+   "x": 1070,
+   "y": 90,
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "l",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "board"
+   },
+   "to": {
+    "node": "st",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "o",
+    "port": "error out"
+   },
+   "to": {
+    "node": "st",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "st",
+    "port": "board"
+   },
+   "to": {
+    "node": "l",
+    "port": "b:a"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "st",
+    "port": "error out"
+   },
+   "to": {
+    "node": "l",
+    "port": "e:a"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "st",
+    "port": "actual Hz"
+   },
+   "to": {
+    "node": "l",
+    "port": "r:a"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "bo:b"
+   },
+   "to": {
+    "node": "end",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "eo:b"
+   },
+   "to": {
+    "node": "end",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "end",
+    "port": "board"
+   },
+   "to": {
+    "node": "cl",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "end",
+    "port": "error out"
+   },
+   "to": {
+    "node": "cl",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "b:b"
+   },
+   "to": {
+    "node": "rd",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "e:b"
+   },
+   "to": {
+    "node": "rd",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "board"
+   },
+   "to": {
+    "node": "l",
+    "port": "bo:a"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "error out"
+   },
+   "to": {
+    "node": "l",
+    "port": "eo:a"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "volts"
+   },
+   "to": {
+    "node": "fft",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "l",
+    "port": "r:b"
+   },
+   "to": {
+    "node": "fft",
+    "port": "rate Hz"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "rd",
+    "port": "volts"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "fft",
+    "port": "frequency"
+   },
+   "to": {
+    "node": "xy",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "fft",
+    "port": "amplitude"
+   },
+   "to": {
+    "node": "xy",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "l",
+   "frame": 0,
+   "from": {
+    "node": "xy",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "sp",
+    "port": "value"
+   }
+  }
+ ]
+}

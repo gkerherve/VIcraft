@@ -1,4 +1,4 @@
-use labcraft_engine::{file, vamas};
+use vicraft_engine::{file, vamas};
 
 const HEAD: &str = "VAMAS Surface Chemical Analysis Standard Data Transfer Format 1988 May 4\nHere\nIt\nMe\nTest\n0\nNORM";
 const BLOCK: &str = "2026\n1\n2\n3\n4\n5\n0\n1\nA comment\nXPS\nMg Ka\n1253.6\n1e37\n1e37\n1e37\n1e37\n1e37\nFAT\n20\n1e37\n1e37\n1e37\n1e37\n1e37\n1e37\n1e37\nN 1s\n\n-1";

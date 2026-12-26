@@ -224,9 +224,9 @@ with p.loop("while") as l:
 p.save()
 
 p = B("Basics: when something goes wrong", "basics-error"); f = p.typed("path", "File to read", (20, 20, 420, 58), "~/this file is not there.txt", "path"); text, err = p.o("file_read", f); bad, why = p.o("error_status", err)
-p.lamp(bad, "bad", "Error", (20, 90, 110, 110), "warning"); p.words(why, "why", "What LabCraft says", (140, 90, 480, 90), "shown"); p.words(p.pick(p.text("The file could not be read. The program goes on."), bad, text), "text", "Text", (20, 210, 600, 120), "paper"); p.save()
+p.lamp(bad, "bad", "Error", (20, 90, 110, 110), "warning"); p.words(why, "why", "What VIcraft says", (140, 90, 480, 90), "shown"); p.words(p.pick(p.text("The file could not be read. The program goes on."), bad, text), "text", "Text", (20, 210, 600, 120), "paper"); p.save()
 
-p = B("Basics: write a note to a file and read it back", "basics-file"); f = p.typed("path", "File", (20, 20, 420, 58), "~/LabCraft example note.txt", "path"); note = p.typed("note", "Note", (20, 90, 200, 150), "Bought new filters.\nNext check in March.", "note")
+p = B("Basics: write a note to a file and read it back", "basics-file"); f = p.typed("path", "File", (20, 20, 420, 58), "~/VIcraft example note.txt", "path"); note = p.typed("note", "Note", (20, 90, 200, 150), "Bought new filters.\nNext check in March.", "note")
 e = p.o("file_write", f, note, False); back, e2 = p.o("file_read", f, e); p.words(back, "back", "What is in the file", (240, 90, 300, 150), "paper"); p.show(p.fn("str_len", back), "n", "Characters", (240, 250, 140, 64), num(rep="i32")); p.lamp(p.o("error_status", e2)[0], "bad", "Error", (400, 250, 100, 80)); p.save()
 
 # --- Texts

@@ -1,0 +1,579 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Data: chromatogram, how much of each",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Data file",
+   "props": {
+    "style": "path",
+    "value": "example:chromatogram.csv"
+   },
+   "inputs": {},
+   "id": "file",
+   "kind": "str_control",
+   "x": 40,
+   "y": 174,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 58
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "file_table",
+   "x": 141,
+   "y": 182
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "column": 0
+   },
+   "id": "n3",
+   "kind": "table_column",
+   "x": 224,
+   "y": 152
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "column": 1
+   },
+   "id": "n4",
+   "kind": "table_column",
+   "x": 224,
+   "y": 212
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "peaks": 4,
+    "shape": 0,
+    "background": 1
+   },
+   "id": "n5",
+   "kind": "peak_fit",
+   "x": 316,
+   "y": 115
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "array_sum",
+   "x": 484,
+   "y": 103
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "div",
+   "x": 602,
+   "y": 96
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "mul",
+   "x": 712,
+   "y": 95
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 100,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 602,
+   "y": 311
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "bundle",
+   "x": 336,
+   "y": 215
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "bundle",
+   "x": 484,
+   "y": 163
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "array_build",
+   "x": 600,
+   "y": 150
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Chromatogram",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Measured, Fit",
+    "looks": "points, line",
+    "xlabel": "Minute",
+    "ylabel": "Signal"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 701,
+   "y": 166,
+   "panel": {
+    "x": 20,
+    "y": 90,
+    "w": 620,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Share of each (%)",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "pie",
+    "cats": "Caffeine, Theobromine, Vanillin, Catechin"
+   },
+   "inputs": {},
+   "id": "pie",
+   "kind": "stat_graph",
+   "x": 811,
+   "y": 68,
+   "panel": {
+    "x": 650,
+    "y": 90,
+    "w": 380,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Minutes",
+   "props": {},
+   "inputs": {},
+   "id": "at",
+   "kind": "array_indicator",
+   "x": 475,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 400,
+    "w": 180,
+    "h": 130
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Share (%)",
+   "props": {},
+   "inputs": {},
+   "id": "part",
+   "kind": "array_indicator",
+   "x": 811,
+   "y": 131,
+   "panel": {
+    "x": 220,
+    "y": 400,
+    "w": 180,
+    "h": 130
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "R² of the fit",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 5
+   },
+   "inputs": {},
+   "id": "r2",
+   "kind": "num_indicator",
+   "x": 475,
+   "y": 240,
+   "panel": {
+    "x": 420,
+    "y": 400,
+    "w": 160,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "file",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "path"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "n3",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "rows"
+   },
+   "to": {
+    "node": "n4",
+    "port": "table"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n5",
+    "port": "X"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "n5",
+    "port": "Y"
+   },
+   "bend": [
+    306
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "areas"
+   },
+   "to": {
+    "node": "n6",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "areas"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   },
+   "bend": [
+    528
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "sum"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   },
+   "bend": [
+    644.5
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "values"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "values"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 0"
+   },
+   "bend": [
+    290,
+    204,
+    476
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "fit"
+   },
+   "to": {
+    "node": "n11",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 0"
+   },
+   "bend": [
+    384,
+    216,
+    592
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "pie",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "positions"
+   },
+   "to": {
+    "node": "at",
+    "port": "value"
+   },
+   "bend": [
+    402
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "part",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "R²"
+   },
+   "to": {
+    "node": "r2",
+    "port": "value"
+   },
+   "bend": [
+    402
+   ],
+   "auto": true
+  }
+ ]
+}
