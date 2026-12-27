@@ -1,0 +1,370 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: live camera, read a barcode",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": ""
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "str_const",
+   "x": 40,
+   "y": 89
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 131,
+   "y": 40,
+   "w": 910,
+   "h": 307,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 60,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Camera (empty: the first)",
+   "props": {
+    "style": "line",
+    "value": ""
+   },
+   "inputs": {},
+   "id": "cam",
+   "kind": "str_control",
+   "x": 181,
+   "y": 158,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 260,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width": 640,
+    "height": 480,
+    "mirrored": false
+   },
+   "id": "n4",
+   "kind": "img_live",
+   "x": 374,
+   "y": 163
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 0
+   },
+   "id": "n5",
+   "kind": "img_plane",
+   "x": 477,
+   "y": 166
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "img_read_barcode",
+   "x": 569,
+   "y": 131
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "select",
+   "x": 818,
+   "y": 77
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Hold a barcode before the camera",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "view",
+   "kind": "img_view",
+   "x": 560,
+   "y": 208,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Last one read",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "o",
+   "kind": "str_indicator",
+   "x": 908,
+   "y": 87,
+   "panel": {
+    "x": 460,
+    "y": 94,
+    "w": 260,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "In sight",
+   "props": {
+    "style": "square"
+   },
+   "inputs": {},
+   "id": "ok",
+   "kind": "bool_indicator",
+   "x": 807,
+   "y": 160,
+   "panel": {
+    "x": 460,
+    "y": 168,
+    "w": 260,
+    "h": 110
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 1
+   },
+   "id": "n11",
+   "kind": "wait",
+   "x": 181,
+   "y": 271
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 883,
+   "y": 271,
+   "panel": {
+    "x": 580,
+    "y": 294,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "cam",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "name"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "image"
+   },
+   "to": {
+    "node": "n5",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n6",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "text"
+   },
+   "to": {
+    "node": "n7",
+    "port": "t"
+   },
+   "bend": [
+    615
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "found"
+   },
+   "to": {
+    "node": "n7",
+    "port": "s"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "f"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:put"
+   },
+   "bend": [
+    892,
+    118,
+    1026
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "image out"
+   },
+   "to": {
+    "node": "view",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "o",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "found"
+   },
+   "to": {
+    "node": "ok",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  }
+ ]
+}

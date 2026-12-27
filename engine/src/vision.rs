@@ -780,8 +780,10 @@ pub const ALL: &[(&str, Rule)] = &[
         let (lx, ly, reach) = (x[2].num(), x[3].num(), x[4].num());
         let ask = seek::Ask { least: x[5].num() / 1000.0, most: 1, turn: x[6].num().abs() };
         let mut f = vec![];
+        // A piece of a bare wall is nowhere; that does not end a program that follows a camera.
+        let bare = seek::bare(&shades(p));
         // First near the last place; if it is gone from there, everywhere.
-        if lx.is_finite() && ly.is_finite() && lx >= 0.0 && ly >= 0.0 && reach > 0.0 {
+        if lx.is_finite() && ly.is_finite() && lx >= 0.0 && ly >= 0.0 && reach > 0.0 && !bare {
             let (rx, ry) = (p.w as f64 / 2.0 + reach, p.h as f64 / 2.0 + reach);
             if let Ok(r) = region(&arr(vec![lx - rx, ly - ry, 2.0 * rx, 2.0 * ry]), m) && r.2 >= p.w && r.3 >= p.h {
                 f = seek::find(&shades(&cut(m, r)), &shades(p), &ask)?;
@@ -789,7 +791,7 @@ pub const ALL: &[(&str, Rule)] = &[
             }
         }
         let near = !f.is_empty();
-        if !near { f = seek::find(&shades(m), &shades(p), &ask)? }
+        if !near && !bare { f = seek::find(&shades(m), &shades(p), &ask)? }
         let q = f.first();
         // While it is hidden, the last place stays.
         Ok(vec![Value::Bool(q.is_some()), n(q.map_or(lx, |f| f.x)), n(q.map_or(ly, |f| f.y)), n(q.map_or(0.0, |f| f.score * 1000.0)), n(q.map_or(0.0, |f| f.angle))])

@@ -85,6 +85,9 @@ impl Mask {
 /// How far the top of a hill is from its middle point.
 fn top(a: f32, b: f32, c: f32) -> f64 { let d = a - 2.0 * b + c; if d >= -1e-9 { 0.0 } else { (0.5 * (a - c) / d).clamp(-0.5, 0.5) as f64 } }
 
+/// Of one shade only: there is nothing in it to look for.
+pub fn bare(pattern: &Shades) -> bool { mask(pattern, 0.0).is_none() }
+
 /// Best first. The place is that of the pattern's middle, counted from the
 /// middle of the first pixel.
 pub fn find(image: &Shades, pattern: &Shades, ask: &Ask) -> Result<Vec<Found>, String> {

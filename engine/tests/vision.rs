@@ -61,6 +61,8 @@ fn letters_are_found_where_they_are() {
     // Not there at all.
     let f = do_("img_match", &[("image", write(&ground, "XYZ", 200.0, 100.0, 0.0)), ("pattern", pattern.clone())]);
     assert!(!f[0].flag() && f[1].num().is_nan());
+    // Followed, it is only not found.
+    assert!(!do_("img_follow", &[("image", m.clone()), ("pattern", ground.clone())])[0].flag());
     assert!(run("img_match", &[("image", m), ("pattern", ground)]).unwrap_err().contains("only one shade"));
 }
 

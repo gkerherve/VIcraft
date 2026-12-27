@@ -1,5 +1,6 @@
 // What the window shows: the program with its undo steps, the selection, and
 // the running program's values.
+import { look, type Wanted } from './camera'
 import { useSyncExternalStore } from 'react'
 import { type Opened, choose, pickProgram, readFile, call, openFile, saveFile, saveVI } from './api'
 import { ofExample, remember } from './startLink'
@@ -39,6 +40,8 @@ export interface Live {
   lit?: string[]
   /** What Property Nodes have changed: control, property. */
   looks?: Record<string, Record<string, any>>
+  /** The camera that the program wants. */
+  camera?: Wanted
   /** Values that have just set out along their wires ("node:port"). */
   flow?: [string, any][]
 }
@@ -501,6 +504,7 @@ async function poll() {
   try {
     const l = await call<Live | null>('snapshot', role === 'panel' || playing ? { widths, watch: false, have: have(live.values, again) } : { charts: false })
     again.clear()
+    look(l?.running ? l.camera : undefined)
     if (l) {
       l.values = keptPictures(live.values, l.values)
       if (role === 'diagram' && l.lit) l.lit = shine(l.lit)

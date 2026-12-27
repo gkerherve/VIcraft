@@ -160,7 +160,7 @@ fn fill(new: &Path, exe: &Path, bundle: Option<&Path>, name: &str, version: &str
     said(fs::write(inner.join("Resources").join(INSIDE), card), "write", new)?;
     let safe = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let plist = [("CFBundleDevelopmentRegion", "English"), ("CFBundleDisplayName", name), ("CFBundleName", name), ("CFBundleExecutable", name), ("CFBundleIconFile", "icon.icns"), ("CFBundleIdentifier", id),
-        ("CFBundleInfoDictionaryVersion", "6.0"), ("CFBundlePackageType", "APPL"), ("CFBundleShortVersionString", version), ("CFBundleVersion", version), ("LSMinimumSystemVersion", "10.13")]
+        ("CFBundleInfoDictionaryVersion", "6.0"), ("CFBundlePackageType", "APPL"), ("CFBundleShortVersionString", version), ("CFBundleVersion", version), ("LSMinimumSystemVersion", "10.13"), ("NSCameraUsageDescription", "This program shows pictures of the camera.")]
         .iter().map(|(k, v)| format!("  <key>{k}</key><string>{}</string>\n", safe(v))).collect::<String>();
     said(fs::write(inner.join("Info.plist"), format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict>\n{plist}  <key>NSHighResolutionCapable</key><true/>\n</dict></plist>\n")), "write", new)?;
     // Without a signature of its own macOS does not start it.

@@ -61,6 +61,7 @@ fn processor_time() -> Option<f64> {
 pub struct Run {
     pub program: Compiled,
     pub panel: Panel,
+    pub camera: crate::camera::Camera,
     /// The slots of each block. A block never runs twice at once.
     slots: Vec<Mutex<Vec<Value>>>,
     /// What shift registers that nobody initialises held last.
@@ -113,6 +114,7 @@ impl Run {
     pub fn start(program: Compiled, watch: u8) -> (Arc<Run>, JoinHandle<()>) {
         let run = Arc::new(Run {
             question: Mutex::default(),
+            camera: Default::default(),
             asked: AtomicU64::new(0),
             panel: Panel::new(&program.panel),
             slots: program.blocks.iter().map(|b| Mutex::new(b.slots.clone())).collect(),
@@ -760,7 +762,7 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
+        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::Camera(_) | Dev::CameraClose | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
             s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
@@ -859,6 +861,8 @@ impl Run {
             Dev::FileRow => return file::row(x[0].str(), &x[1].floats(), x[2].str()).map(|_| vec![]),
             Dev::FileTable => return Ok(vec![file::table(x[0].str())?]),
             Dev::File(k) => return crate::files::ALL[k as usize].1(x),
+            Dev::Camera(k) => return self.camera.take(k, x, &self.halt),
+            Dev::CameraClose => { self.camera.close(); return Ok(vec![]) }
             Dev::Exec => return crate::outside::exec(x, &self.halt),
             Dev::Python(k) => return self.python(k, x),
             Dev::Ask(k) => return self.ask(ASKS[k as usize], x),

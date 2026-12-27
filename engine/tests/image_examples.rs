@@ -34,6 +34,8 @@ fn they_all_start() {
         // Until all pictures are there.
         while begin.elapsed().as_secs() < 8 {
             s = app.call("snapshot", json!({})).unwrap();
+            // What a page would send from the camera: grey, all of it.
+            if s["camera"].is_object() { let c = &s["camera"]; app.call("camera", json!({ "page": "t", "id": c["id"], "w": c["w"], "h": c["h"], "px": "gICA".repeat((c["w"].as_u64().unwrap() * c["h"].as_u64().unwrap()) as usize) })).unwrap(); }
             let wide = |n: &J| s["values"][n["id"].as_str().unwrap()]["w"].as_u64() > Some(0);
             if s["failure"] != J::Null || program(name)["nodes"].as_array().unwrap().iter().filter(|n| n["kind"] == "img_view").all(wide) { break }
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -42,7 +44,7 @@ fn they_all_start() {
         if begin.elapsed().as_secs_f64() > 4.0 { bad.push(format!("{name}: took {:.1} s", begin.elapsed().as_secs_f64())) }
         app.call("abort", json!({})).unwrap();
     }
-    assert!(count >= 30 && bad.is_empty(), "{count} {bad:#?}");
+    assert!(count >= 38 && bad.is_empty(), "{count} {bad:#?}");
 }
 #[test]
 fn following_tells_the_place() {

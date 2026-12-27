@@ -64,6 +64,8 @@ pub enum Dev {
     Daq(crate::daq::Daq),
     /// One of `files::ALL`, and one of `ASKS`.
     File(u16), Ask(u16),
+    /// The next picture, for this node; and to let go of the camera.
+    Camera(u32), CameraClose,
     /// One of `Compiled::pythons`; System Exec.
     Python(u32), Exec,
 }
@@ -724,6 +726,8 @@ impl Builder<'_> {
             "wait" => Op::Wait,
             "event_send" => Op::Send,
             "sys_exec" => Op::Dev(Dev::Exec),
+            "img_live" => Op::Dev(Dev::Camera(k as u32)),
+            "img_live_close" => Op::Dev(Dev::CameraClose),
             "python_node" => {
                 let (ins, outs) = (names(n, "ins"), names(n, "outs"));
                 // What Python takes for a name, less a few words of its own that it will tell itself.

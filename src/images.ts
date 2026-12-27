@@ -35,3 +35,21 @@ export function kept(old: Record<string, any>, now: Record<string, any>) {
   for (const [k, v] of Object.entries(now)) if (isSent(v) && !v.px && old[k]?.id === v.id) now[k] = old[k]
   return now
 }
+
+// For the live camera.
+/** Without the fourth byte of each pixel. */
+export function rgb(d: Uint8ClampedArray) {
+  const out = new Uint8Array((d.length / 4) * 3)
+  for (let i = 0, o = 0; i < d.length; i += 4) { out[o++] = d[i]; out[o++] = d[i + 1]; out[o++] = d[i + 2] }
+  return out
+}
+/** The part of a picture of `a` × `b` that fills `w` × `h` without being squeezed. */
+export function filling(a: number, b: number, w: number, h: number) {
+  const k = Math.max(w / a, h / b)
+  return { x: (a - w / k) / 2, y: (b - h / k) / 2, w: w / k, h: h / k }
+}
+/** The camera whose name has `name` in it. */
+export function chosen(name: string, all: { label: string; deviceId: string }[]) {
+  const q = name.trim().toLowerCase()
+  return all.find((d) => d.label.toLowerCase() === q) ?? all.find((d) => d.label.toLowerCase().includes(q))
+}

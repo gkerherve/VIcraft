@@ -212,3 +212,53 @@ with p.loop("while") as l:
     t, n = p.ask("t", "Direction (°)", (460, 20, 200, 190), num("dial", -90, 90, 30)), p.ask("n", "Noise", (460, 224, 200, 86), slide(0, 100, 30)); g = p.o("img_band", p.o("img_noise", p.o("img_new", 460, 460, 0x808080), 60.0, 3), 1.0, 9.0); long = p.o("img_kernel", g, p.o("array_const", props=dict(type="[[dbl]]", value=[[1] * 25]))); now = p.o("img_noise", p.o("img_stretch", p.o("img_crop", p.o("img_rotate", long, t, False, 128.0), p.o("array_const", props=dict(type="[dbl]", value=[90, 110, 280, 240])))), n, l.i)
     a, order = p.o("img_direction", now); view(p, now, "view", "Fibres", (20, 20, 420, 360)); p.show(a, "a", "Main direction (°)", (460, 324, 200, 60), big(1)); p.show(order, "o", "Order, 0 to 1", (460, 394, 200, 60), big(2)); p.stop(l, (300, 394, 140, 60), 150)
 p.save()
+
+# --- the real camera
+def cam(p, w=640, h=480, at=(460, 20, 260, 60), mirrored=False):
+    """The camera in a loop, by the name on the panel; empty: the first one."""
+    return p.o("img_live", p.ask("cam", "Camera (empty: the first)", at, dict(style="line", value=""), "str_control"), w, h, mirrored)
+
+p = pic("live camera", "live")
+with p.loop("while") as l:
+    m, n, age, names, _ = cam(p, 320, 240); how = ring(p, "how", "Show", (460, 94, 260, 64), "As it is, Grey, Edges, Black and white, Cartoon, Upside down"); grey = p.o("img_plane", m, 0)
+    is_ = lambda k: p.o("eq", how, k)
+    v = p.pick(grey, is_(1), m); v = p.pick(p.o("img_edges", grey, 1.5, 6.0)[0], is_(2), v); v = p.pick(p.o("img_auto_threshold", grey)[0], is_(3), v); v = p.pick(p.o("img_rotate", m, 180.0), is_(5), v)
+    v = p.pick(p.o("img_overlay", p.o("img_blur", m, 2.5), p.o("img_edges", grey, 1.5, 6.0)[1], 0x101010, 1.0), is_(4), v)
+    view(p, v, "view", "Camera", (20, 20, 420, 330)); p.show(names, "names", "Cameras of this computer", (460, 172, 260, 110), {}, "array_indicator"); p.show(n, "n", "Picture", (460, 296, 120, 60), num(rep="i32")); s, c = p.o("img_histogram", grey); p.plot(p.pair(s, c), "h", "Its shades", (20, 364, 420, 180), look="area"); p.stop(l, (580, 390, 140, 70), 1)
+p.save()
+
+p = pic("live camera, follow what you box", "live-follow"); none = p.o("img_noise", p.o("img_new", 40, 40, 0x808080), 40.0, 1)
+with p.loop("while") as l:
+    now = p.o("img_plane", cam(p, 320, 240)[0], 0); pat, x0, y0, on = l.keep(none), l.keep(160.0), l.keep(120.0), l.keep(p.o("bool_const", props=dict(value=False)))
+    b = box(p, "view"); learn = p.press("learn", "", (460, 94, 260, 50), text="Follow what is in the box"); new = p.pick(p.o("img_crop", now, b), learn, pat); l.then(pat, new); has = p.o("or", learn, on); l.then(on, has)
+    mid = lambda k: p.fn("array_index", b, k) + p.fn("array_index", b, k + 2) / 2.0
+    ok, x, y, score, angle = p.o("img_follow", now, new, p.pick(mid(0), learn, x0), p.pick(mid(1), learn, y0), 45.0, 600.0, p.pick(25.0, has, 0.0)); l.then(x0, x); l.then(y0, y); ok = p.o("and", ok, has); w, h = p.o("img_info", new)[:2]
+    view(p, p.pick(p.o("img_mark", now, one(p, x), one(p, y), p.o("to_dbl", w), p.o("to_dbl", h), 0x00c853, False), ok, now), "view", "Camera: drag a box round something", (20, 20, 420, 340), [130, 90, 60, 60]); view(p, new, "pat", "What it looks for", (460, 158, 120, 110)); p.lamp(ok, "ok", "In sight", (600, 158, 120, 110), "square")
+    p.show(x, "x", "x (pixels)", (460, 282, 125, 60), big(1)); p.show(y, "y", "y (pixels)", (595, 282, 125, 60), big(1)); p.live(p.pair(x, y), "c", "Its way", (20, 374, 420, 190), 300, names="x, y", ylabel="Pixels"); p.show(score, "s", "Score of 1000", (460, 356, 260, 60), big(0)); p.stop(l, (580, 480, 140, 70), 1)
+p.save()
+
+p = pic("live camera, find a colour", "live-colour")
+with p.loop("while") as l:
+    m = cam(p, 320, 240)[0]; c = p.ask("c", "Colour to look for", (460, 94, 260, 70), num("colour", 0, 0xffffff, 0xd23b30, "i32")); tol = p.ask("tol", "Tolerance", (460, 178, 260, 86), slide(5, 200, 60)); bw, x, y, part = p.o("img_find_colour", m, c, tol); a = p.o("img_particles", p.o("img_largest" , p.o("img_morph", bw, 2, 2.0)), 40)
+    view(p, p.o("img_mark", m, a[1], a[2], 40.0, 40.0, 0x101010, False, True), "view", "Camera", (20, 20, 420, 330)); view(p, bw, "bw", "Where that colour is", (460, 278, 160, 130)); p.show(part, "part", "Share (%)", (635, 278, 85, 60), big(1)); p.live(part, "g", "Share of the picture (%)", (20, 364, 420, 180), 300); p.stop(l, (580, 460, 140, 70), 1)
+p.save()
+
+p = pic("live camera, tell when something moves", "live-motion"); black = p.o("img_new", 320, 240, 0)
+with p.loop("while") as l:
+    now = p.o("img_plane", cam(p, 320, 240)[0], 0); old = l.keep(black); l.then(old, now); t = p.ask("t", "How different", (460, 94, 260, 86), slide(5, 100, 25)); bw = p.o("img_threshold", p.o("img_blur", p.o("img_math", now, old, 2), 1.0), t, 255.0); part = p.o("img_stats", bw)[0] / 2.55
+    view(p, p.o("img_overlay", now, bw, 0xff2d2d, 0.6), "view", "Camera", (20, 20, 420, 330)); p.lamp(part > 0.5, "m", "Something moves", (460, 194, 260, 120), "jewel", tone="#ff3b30"); p.live(part, "c", "Changed (%)", (20, 364, 420, 180), 300); p.stop(l, (580, 460, 140, 70), 1)
+p.save()
+
+p = pic("live camera, colour of a place over time", "live-shades")
+with p.loop("while") as l:
+    m = cam(p, 320, 240)[0]; q = p.o("img_crop", m, box(p, "view")); mean = [p.o("img_stats", p.o("img_plane", q, k))[0] for k in (1, 2, 3)]
+    view(p, m, "view", "Camera: drag a box on the place to measure", (20, 20, 420, 340), [130, 90, 60, 60])
+    for k, name in enumerate(("Red", "Green", "Blue")): p.show(mean[k], f"o{k}", name, (460 + 90 * k, 94, 80, 60), big(0))
+    p.live(p.pair(*mean), "c", "Mean of the box", (20, 374, 700, 190), 600, names="Red, Green, Blue", ylabel="Shade", curves=[dict(colour=c) for c in ("#e0483e", "#2f9e4f", "#2f6fd6")]); view(p, q, "q", "The place", (460, 168, 260, 100)); p.stop(l, (580, 284, 140, 70), 1)
+p.save()
+
+p = pic("live camera, read a barcode", "live-barcode"); empty = p.text("")
+with p.loop("while") as l:
+    m = p.o("img_plane", cam(p)[0], 0); ok, t, kind = p.o("img_read_barcode", m); last = l.keep(empty); now = p.pick(t, ok, last); l.then(last, now)
+    view(p, m, "view", "Hold a barcode before the camera", (20, 20, 420, 330)); p.words(now, "o", "Last one read", (460, 94, 260, 60), "line"); p.lamp(ok, "ok", "In sight", (460, 168, 260, 110), "square"); p.stop(l, (580, 294, 140, 70), 1)
+p.save()

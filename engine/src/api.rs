@@ -113,6 +113,11 @@ impl App {
                 }
                 Ok(Value::Null)
             }
+            // From the page that has the camera.
+            "camera" => {
+                let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
+                Ok(json!(match run { Some(r) => r.camera.told(&args, || !r.running())?, None => false }))
+            }
             "snapshot" => {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
                 Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))
@@ -216,6 +221,9 @@ fn snapshot(r: &Run, args: &Value) -> Value {
     let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops, "going": going });
     if !looks.is_empty() {
         all["looks"] = looks.into();
+    }
+    if running && let Some(c) = r.camera.wanted() {
+        all["camera"] = c;
     }
     if let Some(q) = r.question() {
         all["ask"] = q;
