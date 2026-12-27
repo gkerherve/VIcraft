@@ -240,7 +240,8 @@ pub fn compile(p: &Program) -> Result<Compiled, Vec<Problem>> {
 
 pub fn check(p: &Program) -> (Option<Compiled>, Report) {
     // What only decorates the front panel does nothing.
-    let decor = |n: &Node| n.kind == "decor";
+    // Nor does the end of a wire that goes nowhere: its wire is then told to have a loose end.
+    let decor = |n: &Node| n.kind == "decor" || n.kind == "wire_end";
     if p.nodes.iter().chain(p.subs.values().flat_map(|q| &q.nodes)).any(decor) {
         let mut p = p.clone();
         p.nodes.retain(|n| !decor(n));

@@ -10,6 +10,7 @@
  {"kind": "cluster_control", "title": "Cluster control", "group": "Array controls", "in": [], "out": [{"name": "value", "type": "given"}], "props": {"type": "{Name:str,Number:dbl,On:bool}", "value": ["", 0, false]}, "panel": "control"},
  {"kind": "cluster_indicator", "title": "Cluster indicator", "group": "Array controls", "in": [{"name": "value", "type": "cluster"}], "out": [], "panel": "indicator"},
  {"kind": "decor", "title": "Decoration", "group": "Decorations", "in": [], "out": [], "props": {"style": "words", "text": ""}, "panel": "indicator"},
+ {"kind": "wire_end", "title": "Loose end of a wire", "group": "", "in": [{"name": "value", "type": "any"}], "out": [], "props": {}},
  {"kind": "chart", "title": "Waveform chart", "group": "Graph controls", "in": [{"name": "value", "type": "plot"}], "out": [], "props": {"history": 1024, "auto": true, "min": 0, "max": 10}, "panel": "indicator"},
  {"kind": "graph", "title": "Waveform graph", "group": "Graph controls", "in": [{"name": "value", "type": "curve"}], "out": [], "props": {"auto": true, "min": 0, "max": 10}, "panel": "indicator"},
  {"kind": "xy_graph", "title": "XY graph", "group": "Graph controls", "in": [{"name": "value", "type": "xy"}], "out": [], "props": {"auto": true, "min": 0, "max": 10}, "panel": "indicator"},

@@ -50,6 +50,8 @@ export function openMenu(e: { clientX: number; clientY: number; preventDefault()
 /** Finishes the wire being drawn, or starts one. */
 function touchTerm(t: Term) {
   const w = get().wiring
+  // The end of a wire that goes nowhere: the wire is in hand again.
+  if (!w && get().doc.nodes.find((n) => n.id === t.node)?.kind === 'wire_end') return carryOn(t.node)
   if (w && w.dir !== t.dir) {
     const [a, b] = w.dir === 'out' ? [w, t] : [t, w]
     set({ wiring: null, aim: null })
@@ -57,6 +59,14 @@ function touchTerm(t: Term) {
   } else set({ wiring: t })
 }
 
+/** The wire in hand ends here, at nothing: it stays, broken, until it is carried on. */
+const endLoose = (t: Term, at: { x: number; y: number }) => { set({ wiring: null, aim: null }); place(t, 'wire_end', {}, get().types[key(t)] ?? t.type, 'constant', at) }
+/** Takes the wire that ends at nothing in hand again. */
+function carryOn(id: string) {
+  const d = get().doc, w = d.wires.find((q) => q.to.node === id), from = w && E.wireEnds(d, w)?.[0]
+  edit((q) => E.remove(q, new Set([id])))
+  if (from) set({ wiring: from, selected: new Set() })
+}
 /** `at`: where it is to stand, if not beside the terminal. */
 function create(t: Term, what: 'constant' | 'control' | 'indicator', at?: { x: number; y: number }) {
   const type = (t.dir === 'out' ? get().types[key(t)] : undefined) ?? t.type
@@ -255,7 +265,8 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   }
   const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
-  if (s.panel) {
+  if (n.kind === 'wire_end') body = <div {...common} className={`node loose-end ${st.className}`} title="This wire ends at nothing. Click to carry it on." onDoubleClick={() => carryOn(n.id)} />
+  else if (s.panel) {
     const t = n.props.rep ? n.props.rep : n.props.type ?? type ?? { bool_control: 'bool', bool_indicator: 'bool', str_control: 'str', str_indicator: 'str' }[n.kind] ?? 'dbl'
     const c = look(t).colour
     body = <div {...common} onDoubleClick={() => get().tool === 'auto' || get().tool === 'select' ? findOther(n.id) : undefined} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, ['--tone' as string]: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? <svg viewBox="0 0 30 16" width="30" height="16" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" aria-hidden="true"><path d="M3 8Q9 -4 15 8T27 8" /></svg> : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
@@ -529,7 +540,8 @@ export function DiagramView() {
       const { e: tool, x, y, drop } = (e as CustomEvent<Carry>).detail, p = toWorld(x, y), r = host.current!.getBoundingClientRect()
       const on = x > r.left && x < r.right && y > r.top && y < r.bottom
       if (isStructure(tool)) return set({ wiring: null, placing: null, drawing: on ? tool.kind : null })
-      if (on && drop) return put(tool, p)
+      // Dropped from the palette's own window: one, and the hand is empty.
+      if (on && drop) return put(tool, p), set({ placing: null })
       setMouse(p)
       if (!on || get().placing?.title !== tool.title) set({ wiring: null, drawing: null, placing: on ? tool : null })
     }
@@ -553,15 +565,27 @@ export function DiagramView() {
     } else if (!ids.has(id)) ids = new Set([id])
     set({ selected: ids, wiring: null })
     const from = toWorld(e.clientX, e.clientY)
-    const first = get().doc
-    const moving = E.descendants(first, new Set(first.nodes.filter((n) => ids.has(n.id)).map((n) => n.id)))
+    let first = get().doc, took = id, all = ids
+    let moving = E.descendants(first, new Set(first.nodes.filter((n) => ids.has(n.id)).map((n) => n.id)))
+    const copies = e.shiftKey && how !== 'size'
     const step = `drag${Math.random()}`
     let moved = false
     follow((m) => {
       const p = toWorld(m.clientX, m.clientY)
       if (!moved && Math.abs(p.x - from.x) + Math.abs(p.y - from.y) < 4) return
       // The one taken hold of lands on the grid; the others keep their places beside it.
-      const held = first.nodes.find((q) => q.id === id)!, far = how === 'size' ? { x: held.x + size(held).w, y: held.y + size(held).h } : held
+      // Shift and drag: the blocks stay, and copies of them come along.
+      if (!moved && copies) {
+        const of = [...new Set([...get().selected, id])].filter((q) => first.nodes.some((n) => n.id === q))
+        const [next, made] = E.duplicate(first, new Set(of), 0)
+        took = [...made][of.indexOf(id)] ?? id
+        all = made
+        first = next
+        edit(() => next, step)
+        moving = E.descendants(first, made)
+        set({ selected: made })
+      }
+      const held = first.nodes.find((q) => q.id === took)!, far = how === 'size' ? { x: held.x + size(held).w, y: held.y + size(held).h } : held
       const on = get().grid && !m.altKey
       const dx = on ? E.toGrid(far.x, p.x - from.x) : snap(p.x - from.x), line = how === 'size' ? 0 : E.lineOf(held)
       let dy = on ? E.toGrid(far.y + line, p.y - from.y) : snap(p.y - from.y)
@@ -574,7 +598,7 @@ export function DiagramView() {
         edit((d) => E.follow(first, put(d)), step)
       }
     }, () => {
-      if (moved) edit((d) => layWires(how === 'size' ? d : E.settle(d, ids)), step)
+      if (moved) edit((d) => layWires(how === 'size' ? d : E.settle(d, all)), step)
     })
   }).current
 
@@ -587,7 +611,8 @@ export function DiagramView() {
     if (e.button !== 0) return
     ;(document.activeElement as HTMLElement | null)?.blur()
     if (placing) return put(placing, p)
-    if (wiring) return set({ wiring: null })
+    // A click on an empty place ends the wire there: it stays, broken, as in LabVIEW.
+    if (wiring) return wiring.dir === 'out' ? endLoose(wiring, p) : set({ wiring: null })
     const kind = drawing
     let box: Rubber = { x: p.x, y: p.y, w: 0, h: 0, draws: !!kind }
     follow((m) => {
@@ -632,6 +657,7 @@ export function DiagramView() {
           const held = wiring, end = (what: 'constant' | 'control' | 'indicator') => () => { set({ wiring: null }); create(held, what, at) }
           return openMenu(e, [
             ...(held.dir === 'out' ? [{ text: 'Create an indicator here', do: end('indicator') }] : [{ text: 'Create a control here', off: !creatable(held.type), do: end('control') }, { text: 'Create a constant here', off: !creatable(held.type), do: end('constant') }]),
+            ...(held.dir === 'out' ? [{ text: 'End the wire here', do: () => endLoose(held, at) }] : []),
             null, { text: 'Let go of the wire', do: () => set({ wiring: null }) },
           ])
         }

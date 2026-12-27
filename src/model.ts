@@ -87,6 +87,7 @@ export function outputs(n: Node): Port[] {
 /** Some nodes fit in a square; those with words need more room. */
 export function size(n: Node): { w: number; h: number } {
   if (isStructure(n)) return { w: n.w ?? 240, h: n.h ?? 160 }
+  if (n.kind === 'wire_end') return { w: 10, h: 10 }
   if (spec(n.kind).panel) return { w: 58, h: 26 }
   if (n.kind === 'num_const') return { w: Math.max(34, String(n.props.value ?? 0).length * 7.5 + 14), h: 22 }
   if (n.kind === 'bool_const') return { w: 34, h: 22 }

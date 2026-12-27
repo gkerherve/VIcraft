@@ -140,7 +140,9 @@ const tunnelsOf = (ids: Set<string>) => [...ids].filter((k) => k.includes('>')).
 export function remove(doc: Doc, ids: Set<string>): Doc {
   for (const [n, t] of tunnelsOf(ids)) doc = changeTunnel(doc, n, t, null)
   const gone = descendants(doc, ids)
-  return tidy({ ...doc, nodes: doc.nodes.filter((n) => !gone.has(n.id)), wires: doc.wires.filter((w) => !ids.has(w.id) && !gone.has(w.from.node) && !gone.has(w.to.node)) })
+  const d = tidy({ ...doc, nodes: doc.nodes.filter((n) => !gone.has(n.id)), wires: doc.wires.filter((w) => !ids.has(w.id) && !gone.has(w.from.node) && !gone.has(w.to.node)) })
+  // The loose end of a wire goes with its wire.
+  return { ...d, nodes: d.nodes.filter((n) => n.kind !== 'wire_end' || d.wires.some((w) => w.to.node === n.id)) }
 }
 
 /** The innermost visible structure around a rectangle's middle. */

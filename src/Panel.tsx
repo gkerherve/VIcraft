@@ -423,7 +423,7 @@ function Placing({ box }: { box: React.RefObject<HTMLDivElement | null> }) {
     </>
   )
 }
-const putOnPanel = (e: Entry, p: { x: number; y: number }) => edit((d) => { const [next, n] = addOnPanel(d, e.kind, e.props, p.x, p.y); set({ selected: new Set([n.id]), placing: null }); return next })
+const putOnPanel = (e: Entry, p: { x: number; y: number }) => edit((d) => { const [next, n] = addOnPanel(d, e.kind, e.props, p.x, p.y); set({ selected: new Set([n.id]) }); return next })
 
 export function PanelView() {
   const placing = use((s) => s.placing && !s.running)

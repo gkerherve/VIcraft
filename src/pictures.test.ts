@@ -5,7 +5,7 @@ import { hasPicture } from './pictures'
 import { flags, pulled, scales } from './art'
 
 test('every tool has a picture', () => {
-  expect(catalogue.filter((s) => !hasPicture(s.kind)).map((s) => s.kind)).toEqual([])
+  expect(catalogue.filter((s) => s.kind !== 'wire_end' && !hasPicture(s.kind)).map((s) => s.kind)).toEqual([])
 })
 test('every shape of a control has its own picture', () => {
   expect(allShapes.filter((q) => !hasPicture(q.title)).map((q) => q.title)).toEqual([])

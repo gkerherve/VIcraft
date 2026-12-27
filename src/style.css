@@ -627,3 +627,5 @@ header button svg .glass { fill: light-dark(#fff3b0, #8a7636); } header button s
 .ask.equation .range { margin: 10px 0 6px; } .ask.equation .range input { width: 90px; } .ask.equation .slide { display: grid; grid-template-columns: 18px 1fr 90px; gap: 8px; align-items: center; margin-top: 4px; } .ask.equation .slide input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--accent); }
 
 .ask.connect label.tick { padding: 7px 9px; border: 1px solid light-dark(#d5d9de, #3a3f47); border-radius: 6px; } .ask.connect label.tick em { margin-left: auto; font-style: normal; color: light-dark(#5d6672, #a3abb6); } .ask.connect label.on em { color: light-dark(#1c7a3a, #6fd08c); font-weight: 600; } .ask.connect label.absent { opacity: .6; }
+
+.node.loose-end { border: 0; border-radius: 50%; background: light-dark(#c62828, #ff6b6b); box-shadow: 0 0 0 2px light-dark(#fff, #1d1f23); }

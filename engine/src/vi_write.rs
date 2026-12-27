@@ -1048,7 +1048,7 @@ impl Writer<'_> {
             order += 2;
             let kind = text(n, "kind");
             let done = match kind {
-                "decor" => continue,
+                "decor" | "wire_end" => continue,
                 "while" | "for" | "case" | "event" => Some(self.structure(n, origin, order)),
                 _ if kind.ends_with("_const") || spec(kind).is_some() && n["panel"].is_object() => match self.terminal(n, origin) {
                     Some(t) => { terms.push(t); continue }

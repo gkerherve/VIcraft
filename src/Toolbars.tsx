@@ -23,7 +23,8 @@ export function put(e: Entry, at: { x: number; y: number }) {
   const x = at.x - 18 + (on ? toGrid(at.x - 18, 0) : 0), y = at.y - line + (on ? toGrid(at.y, 0) : 0)
   edit((d) => {
     const [next, n] = add(d, e.kind, x, y, { props: e.props })
-    set({ selected: new Set([n.id]), placing: null })
+    // The tool stays in hand, for more of them: Escape or a right click lets go.
+    set({ selected: new Set([n.id]) })
     return next
   })
 }
