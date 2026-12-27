@@ -43,6 +43,36 @@ pub trait Board: Send {
     fn info(&self) -> (u8, u8, f64);
 }
 
+/// The plain lines that the firmware also understands, answered for a board
+/// that is only pretended: what a VI in LabVIEW sends over the serial port.
+pub fn obey_line(b: &mut dyn Board, line: &str) -> String {
+    let mut letters = line.chars();
+    let what = letters.next().unwrap_or(' ');
+    let v: Vec<f64> = letters.as_str().split_whitespace().map_while(|w| w.parse().ok()).collect();
+    let byte = |k: usize| v.get(k).filter(|v| (0.0..256.0).contains(*v)).map(|v| *v as u8).ok_or(String::new());
+    let real = |k: usize| v.get(k).copied().ok_or(String::new());
+    let ok = |_: ()| "ok".to_string();
+    let list = |v: Vec<u8>| v.iter().map(u8::to_string).collect::<Vec<_>>().join(" ");
+    let mut answer = || -> Result<String, String> {
+        Ok(match what {
+            '?' => { let (a, d, step) = b.info(); format!("VIcraft {PROTOCOL} {a} {d} {step:.8}") }
+            'A' => format!("{:.5}", b.analog_read(byte(0)?)?),
+            'M' => (0..byte(0)?).map(|k| b.analog_read(k).map(|v| format!("{v:.5}"))).collect::<Result<Vec<_>, _>>()?.join(" "),
+            'D' => (b.digital_read(byte(0)?, v.get(1).is_some_and(|v| *v != 0.0))? as u8).to_string(),
+            'W' => b.digital_write(byte(0)?, real(1)? != 0.0).map(ok)?,
+            'P' => b.pwm(byte(0)?, (real(1)? / 100.0).clamp(0.0, 1.0)).map(ok)?,
+            'S' => b.servo(byte(0)?, real(1)?).map(ok)?,
+            'T' => b.tone(byte(0)?, real(1)?).map(ok)?,
+            'U' => b.pulse(Some(byte(0)?).filter(|t| *t != 255), byte(1)?, real(2)? != 0.0)?.to_string(),
+            'C' => b.count(byte(0)?)?.to_string(),
+            'I' => { let mut found = vec![]; for a in 8..120 { if b.i2c(a, &[], 0)?.is_some() { found.push(a) } } list(found) }
+            'R' => list(b.i2c(byte(0)?, &[byte(1)?], byte(2)?)?.ok_or(String::new())?),
+            _ => return Err(String::new()),
+        })
+    };
+    answer().unwrap_or("error".into())
+}
+
 /// Sampling keeps count of what comes, so it has blocks of its own.
 fn allowed(command: u8, length: usize) -> Result<(), String> {
     match command {
@@ -323,7 +353,7 @@ fn period(hertz: f64) -> Result<u32, String> {
 /// back what was written; pin 2 changes every second, and counts 25 pulses a
 /// second. An ultrasonic sensor sees something move between 10 and 50 cm. An
 /// I²C temperature sensor (TMP102) is at address 72.
-struct Simulated {
+pub struct Simulated {
     start: Instant,
     level: [bool; 20],
     duty: f64,
@@ -334,7 +364,7 @@ struct Simulated {
 }
 
 impl Simulated {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Simulated { start: Instant::now(), level: [false; 20], duty: 0.0, memory: [0; 32], register: 0, stream: None }
     }
     fn pin(pin: u8, count: u8) -> Result<usize, String> {

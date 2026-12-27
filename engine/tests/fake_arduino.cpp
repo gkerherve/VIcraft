@@ -3,6 +3,9 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <string>
 #include <poll.h>
 #include <unistd.h>
 #define HIGH 1
@@ -51,6 +54,12 @@ struct {
   }
   int availableForWrite() { return 1; }
   void write(uint8_t b) { write(&b, 1); }
+  void print(const char *s) { write((const uint8_t *)s, strlen(s)); }
+  void print(char c) { write((uint8_t)c); }
+  void print(int v) { print(std::to_string(v).c_str()); }
+  void print(unsigned long v) { print(std::to_string(v).c_str()); }
+  void print(uint32_t v) { print(std::to_string(v).c_str()); }
+  void print(double v, int digits) { char s[40]; snprintf(s, sizeof s, "%.*f", digits, v); print(s); }
   void write(const uint8_t *p, int n) { if (::write(1, p, n) != n) exit(1); }
 } Serial;
 #include "../../firmware/VIcraft_Arduino/VIcraft_Arduino.ino"

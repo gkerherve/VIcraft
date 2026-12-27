@@ -8,7 +8,7 @@ Programs drawn as wires, with a front panel. While and For loops, shift register
 
 **Applications:** File › Build Application makes a copy of VIcraft with your program inside. It runs without VIcraft, shows the front panel only and keeps its theme. It is made for the kind of computer it is built on.
 
-**LabVIEW files:** VIcraft reads many `.vi` files and says what it had to leave out; blocks it does not know stand empty in their place, with their LabVIEW name. It can also save a copy as a `.vi`. Maths and signal blocks that LabVIEW has no simple function for are written as Formula Nodes. Those copies are checked by reading them back and comparing the results; they have not been tried in LabVIEW yet.
+**LabVIEW files:** VIcraft reads many `.vi` files and says what it had to leave out; blocks it does not know stand empty in their place, with their LabVIEW name. It opens `.lvproj` projects too. Event Structures, Property Nodes, NI-DAQmx and VISA come over. It can also save a copy as a `.vi`, with graphs, charts and 2D maps as LabVIEW’s own, and Arduino and serial blocks as VISA calls (the board then needs the newest sketch). Maths and signal blocks that LabVIEW has no simple function for are written as Formula Nodes. Those copies are checked by reading them back and comparing the results; they have not been tried in LabVIEW yet.
 
 ## Trying it
 

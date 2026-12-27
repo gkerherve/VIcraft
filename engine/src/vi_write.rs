@@ -19,6 +19,8 @@ use std::path::Path;
 
 const PARTS: &str = include_str!("vi_parts.txt");
 const FUNCTIONS: &str = include_str!("vi_functions.txt");
+/// The graphs, in the same form.
+const GRAPHS: &str = include_str!("vi_graphs.txt");
 const VERSION: [u8; 4] = [0x21, 0, 0x80, 0];
 
 // ---- objects ----
@@ -116,8 +118,8 @@ struct Types {
     /// The types of the objects; they count from 1.
     heap: Vec<usize>,
 }
-/// LabVIEW's paths are a type of their own. No Arduino block is ever written, so
-/// the type of a board stands for them here.
+/// LabVIEW's paths are a type of their own. Arduino blocks become VISA calls
+/// before they are written, so the type of a board stands for paths here.
 const PATH: Type = Type::Board;
 /// Types LabVIEW has and VIcraft has not.
 const U32: u8 = 7;
@@ -164,8 +166,28 @@ impl Types {
                 self.put(0x50, &body, name)
             }
             Type::Board => self.put(0x32, &[0xff; 4], name),
-            Type::Serial => self.put(0, &[], ""),
+            Type::Serial => self.put(0x70, b"\0\x0e\x05Instr\0\0\x12\0\x80\x04\0\0\0\x01\0\x04\0\0\0\x01\0\0\0\0\0\0", name),
             Type::Task => self.put(0x70, b"\0\x15\x04Task\0\0\x01\0\x01\x05NIDAQ", name),
+        }
+    }
+    /// What the legends and the palette of a graph are made of.
+    fn graph(&mut self, name: &str) -> usize {
+        let of = |q: &[usize]| [q.len()].iter().chain(q).flat_map(|&k| (k as u16).to_be_bytes()).collect::<Vec<_>>();
+        if let Some(k) = name.strip_suffix("_list") {
+            let e = self.graph(k);
+            return self.put(0x40, &[&[0, 1, 0xff, 0xff, 0xff, 0xff][..], &(e as u16).to_be_bytes()].concat(), "");
+        }
+        match name {
+            "u32" => self.put(U32, &[0], ""),
+            "str" => self.of(&Type::Str, ""),
+            "strs" => { let e = self.of(&Type::Str, ""); self.put(0x40, &[&[0, 1, 0xff, 0xff, 0xff, 0xff][..], &(e as u16).to_be_bytes()].concat(), "") }
+            "box_" => self.of(&Type::Bool, "Checkbox"),
+            "bool" => self.of(&Type::Bool, ""),
+            _ => {
+                let (s, b, c) = (self.of(&Type::Str, ""), self.of(&Type::Bool, ""), self.of(&Type::Bool, "Checkbox"));
+                let q = match name { "three" => vec![s, b, c], "four" => vec![s, b, b, b], _ => vec![b; 4] };
+                self.put(0x50, &of(&q), "")
+            }
         }
     }
     fn next(&mut self, k: usize) -> i64 {
@@ -219,6 +241,8 @@ struct Writer<'a> {
     /// The Event Data Node of each frame, until its diagram is made.
     told: HashMap<(String, usize), Ob>,
     lost: usize,
+    /// The numbers of a graph's inner objects, by the ones they have in the text.
+    inside: HashMap<i32, i32>,
 }
 
 fn text<'v>(n: &'v Value, f: &str) -> &'v str {
@@ -248,6 +272,7 @@ fn function(kind: &str) -> Option<(i64, &'static [(i64, &'static str)])> {
         "vi_path" => return Some((1078, &[(1, "x"), (0, "path")])),
         "vi_table" => return Some((1539, &[(3, "string"), (4, "format"), (1, "delimiter"), (0, "rows")])),
         "vi_sheet" => return Some((1540, &[(2, "rows"), (3, "format"), (1, "delimiter"), (0, "text")])),
+        "vi_visa" => return Some((2308, &[(11, "name"), (8, "error in"), (3, "port"), (0, "error out")])),
         "sheet_read" | "sheet_write" => return None,
         // Number To Engineering String has the same terminals, but another result.
         "num_to_str" => return Some((1506, primitive(1506)?.1)),
@@ -267,7 +292,8 @@ impl Writer<'_> {
     }
     /// One of the standard parts, filled in.
     fn part(&mut self, name: &str, fill: &dyn Fn(&str) -> Vec<u8>, types: &[usize]) -> Vec<Ob> {
-        let lines: Vec<(usize, &str)> = PARTS.lines().skip_while(|l| l.strip_prefix("= ") != Some(name)).skip(1).take_while(|l| !l.starts_with('=')).map(|l| (l.len() - l.trim_start().len(), l.trim_start())).collect();
+        self.inside.clear();
+        let lines: Vec<(usize, &str)> = PARTS.lines().chain(GRAPHS.lines()).skip_while(|l| l.strip_prefix("= ") != Some(name)).skip(1).take_while(|l| !l.starts_with(['=', '#'])).map(|l| (l.len() - l.trim_start().len(), l.trim_start())).collect();
         self.grown(&lines, &mut 0, 0, fill, types)
     }
     fn grown(&mut self, lines: &[(usize, &str)], at: &mut usize, deep: usize, fill: &dyn Fn(&str) -> Vec<u8>, types: &[usize]) -> Vec<Ob> {
@@ -284,6 +310,13 @@ impl Writer<'_> {
                     o.list = true;
                 } else if let Some(c) = w.strip_prefix('c').and_then(|c| c.parse().ok()).filter(|_| o.id.is_none() && o.class.is_none()) {
                     o.class = Some(c);
+                } else if let Some(k) = w.strip_prefix(['#', '@']).and_then(|k| k.parse().ok()) {
+                    let new = match self.inside.get(&k) { Some(k) => *k, None => self.id() };
+                    self.inside.insert(k, new);
+                    o.id = Some(new);
+                } else if let Some(k) = w.strip_prefix('%') {
+                    let k = if k == "own" { types[0] } else { self.types.graph(k) };
+                    o.data = small(self.types.next(k));
                 } else if let Some(k) = w.strip_prefix("$type") {
                     o.data = small(self.types.next(types[k.parse::<usize>().unwrap()]));
                 } else if let Some(n) = w.strip_prefix('$') {
@@ -304,37 +337,14 @@ impl Writer<'_> {
         let label = Some(text(n, "label")).filter(|l| !l.is_empty()).map_or_else(|| title(kind), str::to_string);
         let gets = self.feed(text(n, "id"), "value", None);
         let ty = match kind {
-            "num_indicator" if props["chart"].is_string() => {
-                let s = format!("“{}” is a chart in VIcraft and one number for each curve in the VI. In LabVIEW: bundle them and wire them to a Waveform Chart.", text(props, "chart"));
-                if !self.notes.contains(&s) { self.notes.push(s) }
-                gets.filter(|t| *t == Type::I32).unwrap_or(Type::Dbl)
-            }
             "num_control" | "num_indicator" => if text(props, "rep") == "i32" { Type::I32 } else { Type::Dbl },
             "bool_control" | "bool_indicator" => Type::Bool,
             "str_control" | "str_indicator" => Type::Str,
             "array_control" => Type::parse(text(props, "type"))?,
             "array_indicator" => {
-                if let Some(g) = props["was"].as_str() {
-                    let s = format!("“{g}” is an XY graph in VIcraft and arrays of its X and Y values in the VI. In LabVIEW: bundle each pair and wire it to an XY Graph.");
-                    if !self.notes.contains(&s) { self.notes.push(s) }
-                }
                 gets.unwrap_or(Type::Dbl.arr())
             }
-            "intensity_graph" | "stat_graph" => {
-                let t = gets.filter(|t| t.is_num() && t.item().is_some())?;
-                self.notes.push(format!("“{label}” is a graph in VIcraft and an array of numbers in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph{}.", if kind == "intensity_graph" { " ▸ Intensity Graph" } else { "" }));
-                t
-            }
-            "graph" => {
-                let t = gets.filter(|t| t.is_num() && t.item().is_some())?;
-                self.notes.push(format!("“{label}” is a graph in VIcraft and an array of numbers in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph."));
-                t
-            }
-            "chart" => {
-                let t = gets.filter(|t| t.is_num())?;
-                self.notes.push(format!("“{label}” is a chart in VIcraft and shows only the latest value in the VI. In LabVIEW: right-click ▸ Replace ▸ Graph."));
-                t
-            }
+            "intensity_graph" | "stat_graph" | "graph" | "xy_graph" | "chart" => return self.graph(n, kind, &label, gets?),
             _ => return None,
         };
         let indicator = spec(kind).is_some_and(|s| s.outputs(&serde_json::from_value(n.clone()).unwrap()).is_empty());
@@ -388,6 +398,47 @@ impl Writer<'_> {
         Some((id, ty, indicator))
     }
 
+    /// One of LabVIEW's graphs.
+    fn graph(&mut self, n: &Value, kind: &str, label: &str, ty: Type) -> Option<(i32, Type, bool)> {
+        let props = &n["props"];
+        let numbers = |t: &Type| matches!(t, Type::Dbl | Type::I32);
+        let row = |t: &Type| matches!(t, Type::Arr(t) if numbers(t));
+        let pair = |t: &Type| matches!(t, Type::Cluster(q) if q.len() == 2 && q.iter().all(row));
+        let deep = |t: &Type| matches!(t, Type::Arr(t) if row(t));
+        let wave = |q: &[Type]| q.len() == 3 && q[..2].iter().all(numbers);
+        let part = match kind {
+            "chart" if numbers(&ty) || row(&ty) || matches!(&ty, Type::Cluster(q) if q.iter().all(numbers)) => "chart",
+            "intensity_graph" if deep(&ty) => "intensity",
+            "xy_graph" if pair(&ty) || ty.item().is_some_and(pair) => "graph",
+            "graph" | "stat_graph" if row(&ty) || deep(&ty) || matches!(&ty, Type::Cluster(q) if wave(&q[..]) && (row(&q[2]) || deep(&q[2]))) || matches!(ty.item(), Some(Type::Cluster(q)) if wave(&q[..]) && row(&q[2])) => "graph",
+            _ => { if std::env::var("VI_LOST").is_ok() { eprintln!("graph {kind} {label}: {ty}") } return None }
+        };
+        if kind == "stat_graph" && !matches!(text(props, "view"), "columns" | "rows") {
+            self.notes.push(format!("“{label}” is a statistics plot, which LabVIEW does not have: the VI shows its values in a Waveform Graph."));
+        }
+        let own = self.types.of(&ty, label);
+        let id = self.id();
+        let (x, y) = ((number(&n["panel"], "x") / SCALE).round() + 10.0, (number(&n["panel"], "y") / SCALE).round() + 10.0);
+        let (name, axes) = (letters(label), ["xlabel", "ylabel", "zlabel"].map(|k| letters(text(props, k))));
+        let mut kids = self.part(part, &|what| match what {
+            "label" => name.clone(),
+            "box" => area(0, [x, y, x + 1.0, y + 1.0]).data,
+            "x" => axes[0].clone(),
+            "y" => axes[1].clone(),
+            _ => axes[2].clone(),
+        }, &[own]);
+        if let Some(own) = kids.iter_mut().find(|q| q.tag == 52) {
+            if kind == "xy_graph" { own.kids.retain(|q| q.tag != 90) }
+            // As large as its parts are.
+            let far = own.kids.iter().find(|q| q.tag == 194).into_iter().flat_map(|q| &q.kids).filter_map(|q| q.kids.iter().find(|q| q.tag == 14)).map(|q| place(&q.data.iter().map(|b| format!("{b:02x}")).collect::<String>())).fold([0.0f64; 2], |m, a| [m[0].max(a[2]), m[1].max(a[3])]);
+            if let Some(b) = own.kids.iter_mut().find(|q| q.tag == 14) { *b = area(14, [x, y, x + far[0], y + far[1]]) }
+            if let Some(k) = own.id { self.own_part.insert(text(n, "id").to_string(), k); }
+        }
+        self.places.push(text(n, "id").to_string());
+        self.panel.push(object(ITEM, 18, id, kids));
+        Some((id, ty, true))
+    }
+
     /// A table shows two indices, one above the other.
     fn second_index(&mut self, kids: &mut [Ob]) {
         fn moved(o: &mut Ob, by: f64, down: bool) {
@@ -436,7 +487,7 @@ impl Writer<'_> {
         if let "num_const" | "bool_const" | "str_const" = kind {
             let v = &n["props"]["value"];
             let (ty, part, value, shown) = match kind {
-                "bool_const" => (Type::Bool, "bool", vec![0, (*v == true) as u8], 1),
+                "bool_const" => (Type::Bool, "bool", if *v == true { vec![1] } else { vec![0, 0] }, 1),
                 "str_const" => { let s = letters(v.as_str().unwrap_or("")); (Type::Str, "str", [&(s.len() as u32).to_be_bytes()[..], &s].concat(), s.len()) }
                 _ => {
                     let f = v.as_f64().or_else(|| Some(match v.as_str()? { "Inf" => f64::INFINITY, "-Inf" => f64::NEG_INFINITY, _ => f64::NAN })).unwrap_or(0.0);
@@ -514,7 +565,9 @@ impl Writer<'_> {
                 terms.push(object(ITEM, 21, term, vec![raw(172, if out { "1000" } else { "009000" }), object(48, s[0].parse().ok()?, dco, kids)]));
                 if let Some(p) = port {
                     let m = middle(place(s[3]));
-                    self.end(id, p.trim_start_matches('='), None, term, [x + dx + m[0], y + dy + m[1]], ty);
+                    let p = p.trim_start_matches('=');
+                    let both = ports.iter().filter(|q| q.1 == p).count() == 2;
+                    self.end(id, &if out && both { format!(">{p}") } else { p.to_string() }, None, term, [x + dx + m[0], y + dy + m[1]], ty);
                 }
             }
             let mut kids = vec![];
@@ -524,6 +577,7 @@ impl Writer<'_> {
         }
         match kind {
             "formula_node" => return self.formula(n, [ox, oy], order, me),
+            "vi_baud" | "serial_waiting" => return self.visa_property(n, [ox, oy], order, me),
             "local_read" | "local_write" => return self.local(n, [ox, oy], order, me),
             _ => {}
         }
@@ -589,6 +643,40 @@ impl Writer<'_> {
             _ => {}
         }
         Some(object(ITEM, class, me, kids))
+    }
+
+    /// A Property Node of a VISA session: sets its speed, or tells how much has come.
+    fn visa_property(&mut self, n: &Value, [ox, oy]: [f64; 2], order: i64, me: i32) -> Option<Ob> {
+        let id = text(n, "id");
+        let (row, name, code, shown, out) = if text(n, "kind") == "vi_baud" { ("baud rate", "Serial Settings:Baud Rate", "3fff0021", "Baud Rate", false) } else { ("bytes", "Serial Settings:Number of Bytes at Serial Port", "3fff00ac", "Bytes at Port", true) };
+        let (x, y) = ((number(n, "x") / SCALE - ox).round(), (number(n, "y") / SCALE - oy).round());
+        let w = 24.0 + 6.0 * shown.len() as f64;
+        let rows: [(&str, bool, Type, &str, Area); 4] = [
+            ("port", false, Type::Serial, "010000", [0.0, 0.0, 13.0, 9.0]), ("port", true, Type::Serial, "040001", [w - 13.0, 0.0, w, 9.0]),
+            ("error in", false, Type::Err, "020000", [0.0, 9.0, 13.0, 18.0]), ("error out", true, Type::Err, "080001", [w - 13.0, 9.0, w, 18.0])];
+        let (mut terms, mut numbers) = (vec![], vec![]);
+        for (port, given, ty, flags, a) in rows {
+            let (term, dco) = (self.id(), self.id());
+            numbers.push(dco);
+            let kind = self.typed(&ty);
+            let mut kids = if given { vec![] } else { vec![raw(172, "008000")] };
+            kids.push(object(48, 142, dco, vec![raw(172, flags), kind, area(266, a)]));
+            terms.push(object(ITEM, 21, term, kids));
+            let m = middle(a);
+            self.end(id, &if given { format!(">{port}") } else { port.to_string() }, None, term, [x + m[0], y + m[1]], ty);
+        }
+        let (term, dco, item) = (self.id(), self.id(), self.id());
+        let k = self.types.put(U32, &[0], shown);
+        let types = [self.types.next(k), self.types.next(k), self.types.next(k)];
+        let a = [0.0, 18.0, w, 35.0];
+        let mut kids = vec![];
+        if out { kids.push(raw(172, "01")) }
+        kids.extend([int(283, types[0]), area(266, a), list(205, vec![]), list(206, vec![object(ITEM, 272, item, vec![raw(172, "1000"), int(175, types[1]), int(316, types[2]), leaf(530, name.as_bytes()), raw(531, code)])])]);
+        let row_term = if out { vec![] } else { vec![raw(172, "008000")] };
+        terms.push(object(ITEM, 21, term, row_term.into_iter().chain([object(48, 141, dco, kids)]).collect()));
+        self.end(id, &if out { format!(">{row}") } else { row.to_string() }, None, term, [x + if out { w - 3.0 } else { 3.0 }, y + 26.0], Type::I32);
+        let refs = |q: &[i32]| q.iter().map(|&q| refer(ITEM, q)).collect::<Vec<_>>();
+        Some(object(ITEM, 140, me, vec![raw(172, "200280"), list(268, terms), area(14, [x, y, x + w, y + 35.0]), int(231, order), raw(27, "130003"), list(51, refs(&[dco])), list(197, refs(&numbers)), leaf(165, *b"Instr"), int(170, 0x01b4)]))
     }
 
     /// A Formula Node: its text, and a terminal with a name for each variable.
@@ -1095,8 +1183,276 @@ fn path(from: &End, mut to: Vec<End>) -> (Vec<u8>, Vec<End>) {
 
 // ---- before that: what LabVIEW wants to have as blocks ----
 
-/// Functions whose number is not known, put together from some that are, and XY
-/// graphs as the arrays they show.
+/// LabVIEW's XY graph has no error bars: a curve of X, Y and errors goes without them.
+fn without_errors(nodes: &mut [Value], wires: &mut Vec<Value>, given: &HashMap<String, Type>) {
+    let graphs: Vec<String> = nodes.iter().filter(|n| text(n, "kind") == "xy_graph").map(|n| text(n, "id").to_string()).collect();
+    for n in nodes.iter_mut().filter(|n| text(n, "kind") == "bundle" && n["props"]["n"] == 3) {
+        let id = text(n, "id");
+        let rows = matches!(given.get(&format!("{id}:cluster")), Some(Type::Cluster(q)) if q.len() == 3 && q.iter().all(|t| *t == Type::Dbl.arr()));
+        let mut out = wires.iter().filter(|w| w["from"]["node"] == id).peekable();
+        if !rows || out.peek().is_none() || !out.all(|w| graphs.iter().any(|g| w["to"]["node"] == g.as_str())) { continue }
+        wires.retain(|w| !(w["to"]["node"] == id && w["to"]["port"] == "element 2"));
+        n["props"]["n"] = json!(2);
+        n["errors"] = json!(true);
+    }
+}
+
+/// Makes room at the right of a place: what lies there moves on, and the
+/// structures around it grow.
+fn widen(nodes: &mut [Value], parent: &Value, x: f64, by: f64) {
+    let mut moved: Vec<String> = vec![];
+    for n in nodes.iter_mut().filter(|n| n["parent"] == *parent && number(n, "x") > x) {
+        n["x"] = json!(number(n, "x") + by);
+        moved.push(text(n, "id").to_string());
+    }
+    while let Some(id) = moved.pop() {
+        for n in nodes.iter_mut().filter(|n| n["parent"] == id.as_str()) {
+            n["x"] = json!(number(n, "x") + by);
+            moved.push(text(n, "id").to_string());
+        }
+    }
+    let Some(p) = parent.as_str() else { return };
+    let Some(n) = nodes.iter_mut().find(|n| n["id"] == p) else { return };
+    n["w"] = json!(number(n, "w") + by);
+    let (up, x) = (n["parent"].clone(), number(n, "x"));
+    widen(nodes, &up, x, by);
+}
+
+/// Blocks for the Arduino and the serial port as calls of VISA. The board gets
+/// plain lines, which its firmware understands beside VIcraft's own frames.
+fn devices(nodes: &mut Vec<Value>, wires: &mut Vec<Value>) {
+    let ids: Vec<String> = nodes.iter().filter(|n| matches!(text(n, "kind"), k if k.starts_with("arduino_") || k.starts_with("serial_"))).map(|n| text(n, "id").to_string()).collect();
+    for id in ids {
+        let Some(k) = nodes.iter().position(|n| text(n, "id") == id) else { continue };
+        let n = nodes[k].clone();
+        let kind = text(&n, "kind").to_string();
+        let mut made: Vec<Value> = vec![];
+        let mut links: Vec<Value> = vec![];
+        let feed = |port: &str| wires.iter().find(|w| w["to"]["node"] == id.as_str() && w["to"]["port"] == port).map(|w| w["from"].clone());
+        let normal = spec(&kind).and_then(|s| Some(s.inputs(&serde_json::from_value(n.clone()).ok()?))).unwrap_or_default();
+        let typed = |port: &str| n["inputs"].get(port).cloned().filter(|v| !v.is_null()).or(normal.iter().find(|p| p.name == port).and_then(|p| p.default.clone())).unwrap_or(json!(0));
+        let mut add = |kind: &str, dy: f64, props: Value, inputs: Value, gives: Value| -> String {
+            let new = format!("{id}_d{}", made.len());
+            made.push(json!({ "id": new, "kind": kind, "label": "", "parent": n["parent"], "frame": n["frame"], "x": 0.0, "y": number(&n, "y") + dy, "props": props, "inputs": inputs, "gives": gives }));
+            new
+        };
+        let at = |node: &str, port: &str| json!({ "node": node, "port": port });
+        let mut link = |from: Value, node: &str, port: &str| links.push(json!({ "id": format!("{id}_l{}", links.len()), "parent": n["parent"], "frame": n["frame"], "from": from, "to": { "node": node, "port": port } }));
+        // What each output of the old block has become.
+        let mut out: Vec<(&str, Value)> = vec![];
+        let session = || json!({ "port": "serial", "error out": "err" });
+        if matches!(kind.as_str(), "arduino_open" | "serial_open") {
+            let board = kind == "arduino_open";
+            let own = Some(typed("port name")).filter(|v| v.as_str().is_some_and(|v| !v.is_empty())).unwrap_or(n["props"]["port"].clone());
+            let open = add("vi_visa", 0.0, json!({}), json!({}), session());
+            let baud = add("vi_baud", 0.0, json!({}), json!({}), session());
+            if let Some(f) = feed("port name").filter(|_| !board) { link(f, &open, "name") } else {
+                // On the front panel, where it is easily changed.
+                let name = add("str_control", 40.0, json!({ "value": own }), json!({}), json!({ "value": "str" }));
+                link(at(&name, "value"), &open, "name");
+            }
+            if let Some(f) = feed("error in") { link(f, &open, "error in") }
+            link(at(&open, "port"), &baud, "port");
+            link(at(&open, "error out"), &baud, "error in");
+            let set = made_input(&mut link, feed("baud rate").filter(|_| !board), &baud, "baud rate");
+            let mut last = baud.clone();
+            if board {
+                // A board that has just been restarted says hello by itself, any other answers.
+                let ask = add("serial_write", 0.0, json!({}), json!({ "text": "?\n" }), json!({ "port": "serial", "written": "i32", "error out": "err" }));
+                let hear = add("serial_read", 0.0, json!({}), json!({ "byte count": 200 }), json!({ "port": "serial", "text": "str", "read": "i32", "error out": "err" }));
+                for (a, b) in [(&baud, &ask), (&ask, &hear)] {
+                    link(at(a, "port"), b, "port");
+                    link(at(a, "error out"), b, "error in");
+                }
+                last = hear;
+            }
+            out.extend([(if board { "board" } else { "port" }, at(&last, "port")), ("error out", at(&last, "error out"))]);
+            if !set { for m in made.iter_mut().filter(|m| m["id"] == baud.as_str()) { m["inputs"]["baud rate"] = if board { json!(500_000) } else { typed("baud rate") } } }
+            for m in made.iter_mut().filter(|m| m["kind"] == "str_control") {
+                m["label"] = json!(Some(text(&n, "label")).filter(|l| !l.is_empty()).unwrap_or(if board { "Arduino port" } else { "Serial port" }));
+                m["panel"] = json!({ "x": 0.0, "y": -90.0 });
+            }
+        } else if kind == "arduino_close" {
+            let shut = add("serial_close", 0.0, json!({}), json!({}), json!({ "error out": "err" }));
+            for (a, b) in [("board", "port"), ("error in", "error in")] { if let Some(f) = feed(a) { link(f, &shut, b) } }
+            out.push(("error out", at(&shut, "error out")));
+        } else if kind == "serial_read_line" && feed("end").is_none() && typed("end") == "\n" {
+            let read = add("serial_read", 0.0, json!({}), json!({ "byte count": 4096 }), json!({ "port": "serial", "text": "str", "read": "i32", "error out": "err" }));
+            for p in ["port", "error in"] { if let Some(f) = feed(p) { link(f, &read, p) } }
+            let cut = add("str_match", 40.0, json!({}), json!({ "pattern": "[\r\n]" }), json!({ "before": "str" }));
+            link(at(&read, "text"), &cut, "string");
+            out.extend([("port", at(&read, "port")), ("error out", at(&read, "error out")), ("line", at(&cut, "before"))]);
+        } else {
+            // Each word is written out, or comes from a wire: a number, or a level.
+            let (letter, words, answer): (&str, &[(&str, i32)], &str) = match kind.as_str() {
+                "arduino_analog_read" => ("A", &[("pin", 0)], "volts"),
+                "arduino_analog_many" => ("M", &[("pins", 0)], "volts"),
+                "arduino_digital_read" => ("D", &[("pin", 0), ("pull-up", -1)], "level"),
+                "arduino_digital_write" => ("W", &[("pin", 0), ("level", -1)], ""),
+                "arduino_pwm" => ("P", &[("pin", 0), ("duty %", 2)], ""),
+                "arduino_servo" => ("S", &[("pin", 0), ("angle °", 1)], ""),
+                "arduino_tone" => ("T", &[("pin", 0), ("Hz (0: off)", 0)], ""),
+                "arduino_pulse" => ("U 255", &[("pin", 0), ("high pulse", -1)], "µs (0: none)"),
+                "arduino_distance" => ("U", &[("trigger pin", 0), ("echo pin", 0), ("=1", 0)], "cm (NaN: none)"),
+                "arduino_count" => ("C", &[("pin", 0)], "count"),
+                "arduino_i2c_scan" => ("I", &[], "addresses"),
+                "arduino_i2c_read" => ("R", &[("address", 0), ("register", 0), ("bytes", 0)], "data"),
+                "arduino_info" => ("?", &[], "analog pins"),
+                _ => continue,
+            };
+            let mut parts: Vec<Result<String, Value>> = vec![Ok(letter.to_string())];
+            let say = |s: String, parts: &mut Vec<Result<String, Value>>| match parts.last_mut() { Some(Ok(l)) => l.push_str(&s), _ => parts.push(Ok(s)) };
+            for (j, &(port, digits)) in words.iter().enumerate() {
+                say(" ".into(), &mut parts);
+                if let Some(v) = port.strip_prefix('=') { say(v.into(), &mut parts); continue }
+                let Some(mut from) = feed(port) else {
+                    let v = typed(port);
+                    say(match &v { Value::Bool(b) => (*b as u8).to_string(), v if digits > 0 => format!("{:.*}", digits as usize, v.as_f64().unwrap_or(0.0)), v => (v.as_f64().unwrap_or(0.0).round()).to_string() }, &mut parts);
+                    continue;
+                };
+                if digits < 0 {
+                    let number = add("bool_to_num", 30.0 + 50.0 * j as f64, json!({}), json!({}), json!({ "0, 1": "i32" }));
+                    link(from, &number, "x");
+                    from = at(&number, "0, 1");
+                }
+                let word = add("num_to_str", 30.0 + 50.0 * j as f64, json!({}), json!({ "precision": digits.max(0) }), json!({ "string": "str" }));
+                link(from, &word, "number");
+                parts.push(Err(at(&word, "string")));
+            }
+            say("\n".into(), &mut parts);
+            let line = if let [Ok(all)] = &parts[..] { Ok(all.clone()) } else {
+                let mut typed = json!({});
+                for (j, p) in parts.iter().enumerate() { if let Ok(s) = p { typed[format!("string {j}")] = json!(s) } }
+                let all = add("str_concat", 40.0, json!({ "n": parts.len() }), typed, json!({ "string": "str" }));
+                for (j, p) in parts.into_iter().enumerate() { if let Err(f) = p { link(f, &all, &format!("string {j}")) } }
+                Err(at(&all, "string"))
+            };
+            let ask = add("serial_write", 0.0, json!({}), json!({ "text": line.clone().unwrap_or_default() }), json!({ "port": "serial", "written": "i32", "error out": "err" }));
+            if let Err(f) = line { link(f, &ask, "text") }
+            for (a, b) in [("board", "port"), ("error in", "error in")] { if let Some(f) = feed(a) { link(f, &ask, b) } }
+            let hear = add("serial_read", 0.0, json!({}), json!({ "byte count": 200 }), json!({ "port": "serial", "text": "str", "read": "i32", "error out": "err" }));
+            link(at(&ask, "port"), &hear, "port");
+            link(at(&ask, "error out"), &hear, "error in");
+            out.extend([("board", at(&hear, "port")), ("error out", at(&hear, "error out"))]);
+            let heard = at(&hear, "text");
+            let heard = if kind == "arduino_info" {
+                // "VIcraft 2 6 20 0.00488759"
+                let rest = add("str_match", 40.0, json!({}), json!({ "pattern": "VIcraft " }), json!({ "after": "str" }));
+                link(heard, &rest, "string");
+                at(&rest, "after")
+            } else { heard };
+            if matches!(kind.as_str(), "arduino_analog_many" | "arduino_i2c_scan" | "arduino_i2c_read" | "arduino_info") {
+                let table = add("vi_table", 40.0, json!({}), json!({ "format": "%f", "delimiter": " " }), json!({ "rows": "[[dbl]]" }));
+                link(heard, &table, "string");
+                let row = add("array_index", 40.0, json!({}), json!({ "index": 0 }), json!({ "element": "[dbl]" }));
+                link(at(&table, "rows"), &row, "array");
+                let row = at(&row, "element");
+                if kind == "arduino_info" {
+                    // The version of the protocol, then what is asked for.
+                    for (j, port) in ["analog pins", "digital pins", "volts per step"].into_iter().enumerate() {
+                        let one = add("array_index", 40.0 + 50.0 * j as f64, json!({}), json!({ "index": j + 1 }), json!({ "element": "dbl" }));
+                        link(row.clone(), &one, "array");
+                        if j == 2 { out.push((port, at(&one, "element"))); continue }
+                        let whole = add("to_i32", 40.0 + 50.0 * j as f64, json!({}), json!({}), json!({ "i32": "i32" }));
+                        link(at(&one, "element"), &whole, "x");
+                        out.push((port, at(&whole, "i32")));
+                    }
+                } else if kind == "arduino_analog_many" {
+                    out.push((answer, row));
+                } else {
+                    let whole = add("to_i32", 40.0, json!({}), json!({}), json!({ "i32": "[i32]" }));
+                    link(row, &whole, "x");
+                    out.push((answer, at(&whole, "i32")));
+                }
+            } else if !answer.is_empty() {
+                let value = add("str_to_num", 40.0, json!({}), json!({}), json!({ "number": "dbl" }));
+                link(heard, &value, "string");
+                let value = at(&value, "number");
+                match kind.as_str() {
+                    "arduino_digital_read" => {
+                        let level = add("gt", 40.0, json!({}), json!({ "y": 0.5 }), json!({ "result": "bool" }));
+                        link(value, &level, "x");
+                        out.push((answer, at(&level, "result")));
+                    }
+                    "arduino_count" => {
+                        let whole = add("to_i32", 40.0, json!({}), json!({}), json!({ "i32": "i32" }));
+                        link(value, &whole, "x");
+                        out.push((answer, at(&whole, "i32")));
+                    }
+                    "arduino_distance" => {
+                        let far = add("mul", 40.0, json!({}), json!({ "y": crate::board::CM_PER_US }), json!({ "x×y": "dbl" }));
+                        let none = add("gt", 90.0, json!({}), json!({ "y": 0.0 }), json!({ "result": "bool" }));
+                        let cm = add("select", 40.0, json!({}), json!({ "f": "NaN" }), json!({ "s? t:f": "dbl" }));
+                        link(value.clone(), &far, "x");
+                        link(value, &none, "x");
+                        link(at(&none, "result"), &cm, "s");
+                        link(at(&far, "x×y"), &cm, "t");
+                        out.push((answer, at(&cm, "s? t:f")));
+                    }
+                    _ => out.push((answer, value)),
+                }
+            }
+        }
+        // They lie in a row where the one block was.
+        let (x, step) = (number(&n, "x"), 85.0);
+        let many = made.len() as f64;
+        let parent = n["parent"].clone();
+        nodes.remove(k);
+        widen(nodes, &parent, x, step * (many - 1.0));
+        for (j, m) in made.iter_mut().enumerate() { m["x"] = json!(x + step * j as f64) }
+        nodes.extend(made);
+        wires.retain(|w| w["to"]["node"] != id.as_str());
+        for w in wires.iter_mut().filter(|w| w["from"]["node"] == id.as_str()) {
+            if let Some((_, new)) = out.iter().find(|o| w["from"]["port"] == o.0) { w["from"] = new.clone() }
+        }
+        wires.extend(links);
+    }
+}
+/// What to know about them in LabVIEW.
+fn about_devices(p: &Value) -> Vec<String> {
+    let nodes: Vec<&Value> = p["nodes"].as_array().into_iter().flatten().collect();
+    let any = |f: &dyn Fn(&Value) -> bool| nodes.iter().any(|n| f(n));
+    let mut notes = vec![];
+    if any(&|n| text(n, "kind") == "arduino_open") {
+        notes.push("The Arduino blocks are VISA calls in the VI and need NI-VISA. Upload VIcraft's sketch to the board once more (menu Operate, Get the Arduino Sketch): older ones do not understand LabVIEW. Then type the port of the board, such as COM3, into the text control on the front panel.".to_string());
+    }
+    if any(&|n| { let q = &n["props"]; text(n, "kind") == "serial_open" && (q["data"].as_i64().unwrap_or(8) != 8 || !matches!(text(q, "parity"), "" | "none") || q["stop"].as_i64().unwrap_or(1) != 1 || !matches!(text(q, "flow"), "" | "none")) }) {
+        notes.push("The VI sets only the speed of the serial port. Data bits, parity, stop bits and flow control are to be set in LabVIEW, in the Property Node after VISA Open.".into());
+    }
+    if any(&|n| text(n, "kind") == "serial_read" && n["inputs"]["line feed ends it"] != true) {
+        notes.push("In LabVIEW, VISA Read also ends at a line feed, and waits up to 10 s.".into());
+    }
+    notes
+}
+/// Whether an input has a wire, which then goes to the new block.
+fn made_input(link: &mut dyn FnMut(Value, &str, &str), from: Option<Value>, node: &str, port: &str) -> bool {
+    let is = from.is_some();
+    if let Some(f) = from { link(f, node, port) }
+    is
+}
+
+/// A histogram of one array: its bins are counted and drawn as an XY graph.
+fn histograms(nodes: &mut Vec<Value>, wires: &mut Vec<Value>, given: &HashMap<String, Type>) {
+    let mut more = vec![];
+    for n in nodes.iter_mut().filter(|n| text(n, "kind") == "stat_graph" && matches!(text(&n["props"], "view"), "" | "histogram")) {
+        let id = text(n, "id").to_string();
+        let Some(w) = wires.iter_mut().find(|w| w["to"]["node"] == id.as_str() && w["to"]["port"] == "value") else { continue };
+        if given.get(&format!("{}:{}", text(&w["from"], "node"), text(&w["from"], "port"))) != Some(&Type::Dbl.arr()) { continue }
+        let (count, pair) = (format!("{id}_bins"), format!("{id}_pair"));
+        w["to"] = json!({ "node": count, "port": "X" });
+        for (from, port, to, end) in [(&count, "centres", &pair, "element 0"), (&count, "counts", &pair, "element 1"), (&pair, "cluster", &id, "value")] {
+            wires.push(json!({ "id": format!("{to}_{end}"), "parent": n["parent"], "frame": n["frame"], "from": { "node": from, "port": port }, "to": { "node": to, "port": end } }));
+        }
+        let (x, y) = (number(n, "x"), number(n, "y"));
+        more.push(json!({ "id": count, "kind": "sig_hist", "label": "", "parent": n["parent"], "frame": n["frame"], "x": x, "y": y, "props": {}, "inputs": { "bins": n["props"]["bins"].as_i64().unwrap_or(20) }, "gives": { "out 0": "[dbl]", "out 1": "[dbl]" } }));
+        more.push(json!({ "id": pair, "kind": "bundle", "label": "", "parent": n["parent"], "frame": n["frame"], "x": x + 340.0, "y": y, "props": { "n": 2 }, "inputs": {}, "gives": { "cluster": "{[dbl],[dbl]}" } }));
+        n["x"] = json!(x + 420.0);
+        n["kind"] = json!("xy_graph");
+    }
+    nodes.extend(more);
+}
+
+/// Functions whose number is not known, put together from some that are.
 fn simpler(nodes: &mut Vec<Value>, wires: &mut Vec<Value>, given: &HashMap<String, Type>) {
     let mut fresh = 0;
     let mut more: Vec<Value> = vec![];
@@ -1117,6 +1473,16 @@ fn simpler(nodes: &mut Vec<Value>, wires: &mut Vec<Value>, given: &HashMap<Strin
                 n["kind"] = json!(kind);
                 n["inputs"]["y"] = json!(0);
             }
+            // LabVIEW counts the first index along X, VIcraft along Y.
+            "intensity_graph" => if let Some(from) = source(wires, &id, "value") {
+                let mut turn = beside(n, "turned", "table_transpose", json!({}));
+                turn["gives"] = json!({ "transposed": "[[dbl]]" });
+                wires.retain(|w| w["to"]["node"] != id.as_str());
+                wires.push(wire(n, &from, text(&turn, "id"), "table"));
+                wires.push(wire(n, &json!({ "node": turn["id"], "port": "transposed" }), &id, "value"));
+                more.push(turn);
+                n["x"] = json!(number(n, "x") + 120.0);
+            },
             "xor" => n["kind"] = json!("ne"),
             k @ ("nand" | "nor") => {
                 let not = beside(n, "not", "not", json!({}));
@@ -1191,64 +1557,6 @@ fn simpler(nodes: &mut Vec<Value>, wires: &mut Vec<Value>, given: &HashMap<Strin
         }
     }
     conditions(nodes, wires, &mut more, given);
-    // An XY graph's curves, each a bundle of two arrays.
-    let kinds: HashMap<String, String> = nodes.iter().map(|n| (text(n, "id").into(), text(n, "kind").into())).collect();
-    let mut gone = HashSet::new();
-    for n in nodes.iter().filter(|n| text(n, "kind") == "xy_graph") {
-        let id = text(n, "id");
-        let Some(from) = source(wires, id, "value") else { continue };
-        let from = text(&from, "node").to_string();
-        let kind = |id: &str| kinds.get(id).map_or("", |k| k);
-        let curves: Vec<String> = match kind(&from) {
-            "bundle" => vec![from.clone()],
-            "array_build" => (0..64).map_while(|k| source(wires, &from, &format!("element {k}"))).map(|e| text(&e, "node").to_string()).collect(),
-            _ => continue,
-        };
-        let ends: Vec<(Value, Value)> = curves.iter().filter(|c| kind(c) == "bundle").filter_map(|c| Some((source(wires, c, "element 0")?, source(wires, c, "element 1")?))).collect();
-        if ends.is_empty() || ends.len() != curves.len() {
-            continue;
-        }
-        let name = Some(text(n, "label")).filter(|l| !l.is_empty()).unwrap_or("XY graph").to_string();
-        let mut row = 0.0;
-        for (k, (x, y)) in ends.iter().enumerate() {
-            for (axis, from) in [("X", x), ("Y", y)] {
-                let new = format!("{id}_{axis}{k}");
-                let label = if curves.len() > 1 { format!("{name}, {axis} {}", k + 1) } else { format!("{name}, {axis}") };
-                more.push(json!({ "id": new, "kind": "array_indicator", "label": label, "parent": n["parent"], "frame": n["frame"], "x": n["x"], "y": number(n, "y") + 30.0 * row, "props": { "was": name },
-                    "panel": { "x": number(&n["panel"], "x") + 250.0 * (row % 2.0), "y": number(&n["panel"], "y") + 250.0 * (row / 2.0_f64).floor() } }));
-                wires.push(wire(n, from, &new, "value"));
-                row += 1.0;
-            }
-        }
-        wires.retain(|w| w["to"]["node"] != id);
-        gone.insert(id.to_string());
-        // What only fed the graph goes with it.
-        for q in std::iter::once(&from).chain(&curves) {
-            if !wires.iter().any(|w| w["from"]["node"] == q.as_str()) {
-                wires.retain(|w| w["to"]["node"] != q.as_str());
-                gone.insert(q.clone());
-            }
-        }
-    }
-    // A chart of several values, bundled: one number for each.
-    for n in nodes.iter().filter(|n| text(n, "kind") == "chart") {
-        let id = text(n, "id");
-        let Some(from) = source(wires, id, "value").map(|f| text(&f, "node").to_string()).filter(|f| kinds.get(f).is_some_and(|k| k == "bundle")) else { continue };
-        let parts: Vec<Value> = (0..64).map_while(|k| source(wires, &from, &format!("element {k}"))).collect();
-        let name = Some(text(n, "label")).filter(|l| !l.is_empty()).unwrap_or("Chart").to_string();
-        for (k, f) in parts.iter().enumerate() {
-            let new = format!("{id}_{k}");
-            more.push(json!({ "id": new, "kind": "num_indicator", "label": format!("{name}, {}", k + 1), "parent": n["parent"], "frame": n["frame"], "x": n["x"], "y": number(n, "y") + 40.0 * k as f64, "props": { "chart": name }, "panel": { "x": n["panel"]["x"], "y": number(&n["panel"], "y") + 80.0 * k as f64 } }));
-            wires.push(wire(n, f, &new, "value"));
-        }
-        wires.retain(|w| w["to"]["node"] != id);
-        gone.insert(id.to_string());
-        if !wires.iter().any(|w| w["from"]["node"] == from.as_str()) {
-            wires.retain(|w| w["to"]["node"] != from.as_str());
-            gone.insert(from);
-        }
-    }
-    nodes.retain(|n| !gone.contains(text(n, "id")));
     nodes.extend(more);
 }
 
@@ -1311,6 +1619,9 @@ fn spelled_out(p: &Value, given: &HashMap<String, Type>) -> Value {
     let mut nodes = p["nodes"].as_array().cloned().unwrap_or_default();
     let mut wires = p["wires"].as_array().cloned().unwrap_or_default();
     for q in nodes.iter_mut().chain(wires.iter_mut()).filter(|q| q["frame"].is_null()) { q["frame"] = json!(0) }
+    devices(&mut nodes, &mut wires);
+    histograms(&mut nodes, &mut wires, given);
+    without_errors(&mut nodes, &mut wires, given);
     vi_formula::rewrite(&mut nodes, &mut wires, given, &|k| function(k).is_some());
     simpler(&mut nodes, &mut wires, given);
     let mut out = vec![];
@@ -1378,7 +1689,7 @@ fn spelled_out(p: &Value, given: &HashMap<String, Type>) -> Value {
         }
         for (port, v) in n["inputs"].as_object().into_iter().flatten() {
             if !v.is_null() && !set.iter().any(|s| s.0 == *port) {
-                set.push((port.clone(), v.clone(), if port == "N" || port == "?" { "i32" } else { "dbl" }.into()));
+                set.push((port.clone(), v.clone(), if matches!(port.as_str(), "N" | "?" | "baud rate") { "i32" } else { "dbl" }.into()));
             }
         }
         // To wait for ever, LabVIEW wants no wire.
@@ -1528,9 +1839,16 @@ pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), Stri
     // What a block without a counterpart in VIcraft gives is known from before.
     let mut given = types(&p)?;
     for (k, t) in before { given.entry(k).or_insert(t); }
+    for n in p["nodes"].as_array().into_iter().flatten() {
+        // New blocks say what they give: VIcraft does not know them all, nor what comes after those.
+        for (port, t) in n["gives"].as_object().into_iter().flatten() {
+            if let Some(t) = t.as_str().and_then(Type::parse) { given.entry(format!("{}:{port}", text(n, "id"))).or_insert(t); }
+        }
+    }
     files(&mut p, &mut given);
     let empty = vec![];
-    let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], locals: false, places: vec![], own_part: HashMap::new(), told: HashMap::new(), lost: 0 };
+    let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], locals: false, places: vec![], own_part: HashMap::new(), told: HashMap::new(), lost: 0, inside: HashMap::new() };
+    w.notes = about_devices(program);
     w.types.put(0, &[], "");
     // The connector pane: twelve places, none of them used.
     let pane = |used: u8| { let mut d = vec![0u8; 80]; d[1] = 12; d[26] = used; d[29] = 0x78; d };

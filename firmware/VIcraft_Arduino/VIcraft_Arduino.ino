@@ -1,5 +1,21 @@
 // VIcraft firmware for Arduino. Upload it once with the Arduino IDE; VIcraft then
 // drives the board over USB. See engine/src/board.rs for the frames.
+//
+// It also understands plain lines, for LabVIEW, the Serial Monitor (500000 baud,
+// "New Line") or any program of yours. Each gets one line back:
+//   ?                        VIcraft, protocol, analog pins, digital pins, volts per step
+//   A pin                    volts at an analog pin
+//   M n                      volts at the first n analog pins
+//   D pin pullup             0 or 1 at a digital pin (pullup: 0 or 1)
+//   W pin level              sets a digital pin to 0 or 1
+//   P pin percent            PWM
+//   S pin degrees            servo
+//   T pin hertz              tone, 0 for silence
+//   U trigger pin level      length of a pulse in microseconds (trigger 255: none)
+//   C pin                    pulses counted since the first time
+//   I                        I2C addresses where something answers
+//   R address register n     n bytes read from an I2C device
+// What it cannot do is answered by "error". Line "?" is also sent at the start.
 
 #define VICRAFT_PROTOCOL 2
 
@@ -155,6 +171,19 @@ void answerNumber(uint8_t command, uint16_t v) {
   answer(command | 0x80, d, 2);
 }
 
+uint32_t timePulse(uint8_t trigger, uint8_t pin, bool high) {
+  if (trigger < NUM_DIGITAL_PINS) {
+    pinMode(trigger, OUTPUT);
+    digitalWrite(trigger, LOW);
+    delayMicroseconds(4);
+    digitalWrite(trigger, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(trigger, LOW);
+  }
+  pinMode(pin, INPUT);
+  return pulseIn(pin, high ? HIGH : LOW, 40000UL);
+}
+
 void obey() {
   uint8_t command = frame[1], n = frame[2];
   const uint8_t *d = frame + 3;
@@ -198,22 +227,98 @@ void obey() {
     answer(0x8A, out, got > 0 ? 1 + got : 1);
   } else if (command == 11 && n == 3 && !sampling && d[1] < NUM_DIGITAL_PINS) {
     // Pin to trigger first (255: none), pin to time, level to time.
-    if (pin < NUM_DIGITAL_PINS) {
-      pinMode(pin, OUTPUT);
-      digitalWrite(pin, LOW);
-      delayMicroseconds(4);
-      digitalWrite(pin, HIGH);
-      delayMicroseconds(10);
-      digitalWrite(pin, LOW);
-    }
-    pinMode(d[1], INPUT);
-    answerLong(11, pulseIn(d[1], d[2] ? HIGH : LOW, 40000UL));
+    answerLong(11, timePulse(pin, d[1], d[2]));
   } else if (command == 12 && n == 1 && pin < NUM_DIGITAL_PINS) {
     uint32_t count;
     if (countPulses(pin, count)) answerLong(12, count); else refuse();
   } else {
     refuse();
   }
+}
+
+// ---- plain lines ----
+char line[40];
+uint8_t lineLength = 0;
+
+double voltsPerStep() { return VICRAFT_VREF_MV / 1000.0 / 1023.0; }
+
+void sayHello() {
+  Serial.print("VIcraft ");
+  Serial.print(VICRAFT_PROTOCOL);
+  Serial.print(' ');
+  Serial.print(NUM_ANALOG_INPUTS);
+  Serial.print(' ');
+  Serial.print(NUM_DIGITAL_PINS);
+  Serial.print(' ');
+  Serial.print(voltsPerStep(), 8);
+  Serial.print('\n');
+}
+
+void obeyLine() {
+  double v[3] = {0, 0, 0};
+  uint8_t n = 0;
+  for (char *p = line + 1; n < 3;) {
+    char *end;
+    double x = strtod(p, &end);
+    if (end == p) break;
+    v[n++] = x;
+    p = end;
+  }
+  char c = line[0];
+  if (c == '?') { sayHello(); return; }
+  bool good = true;
+  uint8_t pin = v[0] >= 0 && v[0] < 255 ? (uint8_t)v[0] : 255;
+  bool digital = n >= 1 && pin < NUM_DIGITAL_PINS;
+  if (c == 'A' && n >= 1 && pin < NUM_ANALOG_INPUTS) {
+    Serial.print(analogRead(A0 + pin) * voltsPerStep(), 5);
+  } else if (c == 'M' && n >= 1 && pin <= NUM_ANALOG_INPUTS) {
+    for (uint8_t i = 0; i < pin; i++) {
+      if (i) Serial.print(' ');
+      Serial.print(analogRead(A0 + i) * voltsPerStep(), 5);
+    }
+  } else if (c == 'D' && digital) {
+    pinMode(pin, v[1] != 0 ? INPUT_PULLUP : INPUT);
+    Serial.print(digitalRead(pin) == HIGH ? 1 : 0);
+  } else if (c == 'W' && n >= 2 && digital) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, v[1] != 0 ? HIGH : LOW);
+    Serial.print("ok");
+  } else if (c == 'P' && n >= 2 && digital) {
+    pinMode(pin, OUTPUT);
+    double duty = v[1] < 0 ? 0 : v[1] > 100 ? 100 : v[1];
+    analogWrite(pin, (int)(duty * 2.55 + 0.5));
+    Serial.print("ok");
+  } else if (c == 'S' && n >= 2 && digital && servoWrite(pin, (uint8_t)(v[1] < 0 ? 0 : v[1] > 180 ? 180 : v[1] + 0.5))) {
+    Serial.print("ok");
+  } else if (c == 'T' && n >= 2 && digital) {
+    if (v[1] >= 1) tone(pin, (unsigned int)(v[1] > 65535 ? 65535 : v[1] + 0.5)); else noTone(pin);
+    Serial.print("ok");
+  } else if (c == 'U' && n >= 3 && !sampling && v[1] >= 0 && v[1] < NUM_DIGITAL_PINS) {
+    Serial.print(timePulse(pin, (uint8_t)v[1], v[2] != 0));
+  } else if (c == 'C' && digital) {
+    uint32_t count;
+    if (countPulses(pin, count)) Serial.print((unsigned long)count); else good = false;
+  } else if (c == 'I') {
+    bool any = false;
+    for (uint8_t a = 8; a < 120; a++) {
+      if (i2c(a, 0, 0, 0, 0) < 0) continue;
+      if (any) Serial.print(' ');
+      Serial.print(a);
+      any = true;
+    }
+  } else if (c == 'R' && n >= 3 && v[2] >= 0 && v[2] <= MAX_DATA) {
+    uint8_t reg = (uint8_t)v[1], got[MAX_DATA];
+    int8_t many = i2c(pin, &reg, 1, got, (uint8_t)v[2]);
+    good = many >= 0;
+    for (int8_t i = 0; i < many; i++) {
+      if (i) Serial.print(' ');
+      Serial.print(got[i]);
+    }
+  } else {
+    good = false;
+  }
+  if (!good) Serial.print("error");
+  Serial.print('\n');
 }
 
 void startSampling(uint8_t pin, unsigned long us) {
@@ -276,6 +381,7 @@ void setup() {
 #if defined(ESP32) || defined(ARDUINO_ARCH_SAMD) || defined(ARDUINO_ARCH_SAM) || defined(ARDUINO_ARCH_RP2040)
   analogReadResolution(10);
 #endif
+  sayHello();
 }
 
 void loop() {
@@ -290,6 +396,17 @@ void loop() {
     if (!inside) {
       inside = b == 'K';
       have = 0;
+      // A line begins with a letter or "?"; noise is no line.
+      if (inside || b < ' ' || b > '~') {
+        if (b == '\n' && lineLength) {
+          line[lineLength] = 0;
+          while (sent < toSend) Serial.write(block[1 - filling][sent++]);
+          obeyLine();
+        }
+        if (b != '\r') lineLength = 0;
+      } else if (lineLength < sizeof line - 1 && (lineLength || b == '?' || (b >= 'A' && b <= 'Z'))) {
+        line[lineLength++] = b;
+      }
       return;
     }
     frame[have++] = b;

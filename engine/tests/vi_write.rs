@@ -63,6 +63,8 @@ fn programs_do_the_same_after_a_vi() {
         let chance = kinds.iter().any(|k| *k == "random" || k.starts_with("rand_") || k.ends_with("noise"));
         let (a, b) = (shows(&was), shows(&is));
         for (label, v) in &a {
+            // The board says its volts with eight decimals.
+            if let ("arduino-info", Some(v), Some(w)) = (name.as_str(), v.as_f64(), b.get(label).and_then(Value::as_f64)) { assert!((v - w).abs() < 1e-4); continue }
             // XY graphs come back as arrays with other names.
             if let Some(w) = b.get(label) && !chance && !near(v, w) { bad.push(format!("{name}: {label} was {} and is {}", short(v), short(w))) }
         }
@@ -99,10 +101,9 @@ fn event_structures_go_to_a_vi_and_back() {
 
 #[test]
 fn what_cannot_be_written_is_said() {
-    let (p, notes) = back(&example("arduino-tune"));
-    assert!(notes[0].starts_with("Left out") && notes[0].contains("Tone"), "{notes:?}");
-    let beat = p["nodes"].as_array().unwrap().iter().find(|n| n["label"] == "One beat (ms)").unwrap();
-    assert_eq!(beat["props"]["value"], 350);
+    let (p, notes) = back(&example("arduino-spectrum"));
+    assert!(notes.iter().any(|n| n.starts_with("Left out") && n.contains("Start Fast Sampling")), "{notes:?}");
+    assert!(p["nodes"].as_array().unwrap().iter().any(|n| n["kind"] == "graph"));
 }
 
 #[test]
@@ -197,4 +198,68 @@ fn near(a: &Value, b: &Value) -> bool {
         (Value::Number(a), Value::Number(b)) => { let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap()); (a - b).abs() <= 1e-9 * (1.0 + a.abs()) }
         _ => a == b,
     }
+}
+
+fn many(nodes: &[(&str, &str, Value, Value)], wires: &[(&str, &str, &str, &str)]) -> Value {
+    json!({ "name": "Test",
+        "nodes": nodes.iter().enumerate().map(|(k, (id, kind, props, inputs))| json!({ "id": id, "kind": kind, "label": id, "parent": null, "frame": 0, "x": 90 * k, "y": 100 + 40 * (k % 5), "props": props, "inputs": inputs, "panel": if *id == id.to_lowercase() { Value::Null } else { json!({ "x": 10, "y": 60 * k }) } })).collect::<Vec<_>>(),
+        "wires": wires.iter().enumerate().map(|(k, (a, p, b, q))| json!({ "id": format!("w{k}"), "parent": null, "frame": 0, "from": { "node": a, "port": p }, "to": { "node": b, "port": q } })).collect::<Vec<_>>() })
+}
+
+#[test]
+fn graphs_stay_graphs() {
+    let table = json!({ "type": "[[dbl]]", "value": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]] });
+    let row = json!({ "type": "[dbl]", "value": [1.0, 2.0, 2.5, 4.0] });
+    let none = json!({});
+    let p = many(&[("t", "array_const", table, none.clone()), ("r", "array_const", row, none.clone()), ("n", "num_const", json!({ "value": 3.0 }), none.clone()), ("b", "bundle", json!({ "n": 2 }), none.clone()),
+        ("Wave", "graph", json!({ "xlabel": "Time (s)", "ylabel": "Volts" }), none.clone()), ("Map", "intensity_graph", none.clone(), none.clone()), ("Pairs", "xy_graph", none.clone(), none.clone()), ("Roll", "chart", none.clone(), none.clone()),
+        ("Hist", "stat_graph", json!({ "view": "histogram", "bins": 3 }), none.clone()), ("Bars", "stat_graph", json!({ "view": "columns" }), none.clone()), ("Box", "stat_graph", json!({ "view": "box" }), none.clone())],
+        &[("r", "value", "Wave", "value"), ("t", "value", "Map", "value"), ("r", "value", "b", "element 0"), ("r", "value", "b", "element 1"), ("b", "cluster", "Pairs", "value"), ("n", "value", "Roll", "value"),
+            ("r", "value", "Hist", "value"), ("r", "value", "Bars", "value"), ("t", "value", "Box", "value")]);
+    let (is, notes) = back(&p);
+    assert!(notes.iter().any(|n| n.contains("“Box”")) && !notes.iter().any(|n| n.contains("Left out") || n.contains("could not")), "{notes:?}");
+    let nodes = is["nodes"].as_array().unwrap();
+    let find = |l: &str| nodes.iter().find(|n| n["label"] == l).unwrap_or_else(|| panic!("no {l}"));
+    let kinds = ["Wave", "Map", "Pairs", "Roll", "Hist", "Bars", "Box"].map(|l| find(l)["kind"].as_str().unwrap());
+    assert_eq!(kinds, ["graph", "intensity_graph", "xy_graph", "chart", "xy_graph", "graph", "graph"]);
+    assert_eq!((&find("Wave")["props"]["xlabel"], &find("Wave")["props"]["ylabel"]), (&json!("Time (s)"), &json!("Volts")));
+    // Turned for LabVIEW, and turned back.
+    assert!(!nodes.iter().any(|n| n["kind"] == "table_transpose"));
+    let app = App::default();
+    assert_eq!(app.call("check", json!({ "program": is })).unwrap()["problems"], json!([]));
+    app.call("run", json!({ "program": is })).unwrap();
+    let late = Instant::now() + Duration::from_secs(10);
+    let s = loop { let s = app.call("snapshot", json!({})).unwrap(); if s["running"] == false { break s } assert!(Instant::now() < late); std::thread::sleep(Duration::from_millis(5)) };
+    assert_eq!(s["failure"], Value::Null);
+    let map = &s["values"][find("Map")["id"].as_str().unwrap()];
+    assert_eq!((&map["nx"], &map["ny"], &map["z"]), (&json!(3), &json!(2), &json!([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])));
+}
+
+#[test]
+fn arduino_blocks_become_visa() {
+    let none = json!({});
+    let v = |v: Value| json!({ "value": v });
+    let chain = [("open", "arduino_open", json!({ "port": "Simulated" }), none.clone()), ("dw", "arduino_digital_write", none.clone(), json!({ "pin": 13 })), ("dr", "arduino_digital_read", none.clone(), json!({ "pin": 13 })),
+        ("pwm", "arduino_pwm", none.clone(), none.clone()), ("ar", "arduino_analog_read", none.clone(), json!({ "pin": 5 })), ("all", "arduino_analog_many", none.clone(), json!({ "pins": 6 })), ("servo", "arduino_servo", none.clone(), none.clone()),
+        ("tone", "arduino_tone", none.clone(), none.clone()), ("pulse", "arduino_pulse", none.clone(), none.clone()), ("far", "arduino_distance", none.clone(), none.clone()), ("count", "arduino_count", none.clone(), none.clone()),
+        ("scan", "arduino_i2c_scan", none.clone(), none.clone()), ("regs", "arduino_i2c_read", none.clone(), json!({ "register": 9 })), ("info", "arduino_info", none.clone(), none.clone()), ("close", "arduino_close", none.clone(), none.clone())];
+    let shown = [("Level", "bool_indicator", "dr", "level"), ("Volts", "num_indicator", "ar", "volts"), ("All", "array_indicator", "all", "volts"), ("Pulse", "num_indicator", "pulse", "µs (0: none)"), ("Far", "num_indicator", "far", "cm (NaN: none)"),
+        ("Count", "num_indicator", "count", "count"), ("Found", "array_indicator", "scan", "addresses"), ("Regs", "array_indicator", "regs", "data"), ("Pins", "num_indicator", "info", "digital pins"), ("Step", "num_indicator", "info", "volts per step")];
+    let mut nodes = chain.to_vec();
+    nodes.extend([("pin", "num_const", json!({ "value": 9, "rep": "i32" }), none.clone()), ("duty", "num_const", v(json!(60.0)), none.clone()), ("on", "bool_const", v(json!(true)), none.clone())]);
+    nodes.extend(shown.iter().map(|s| (s.0, s.1, none.clone(), none.clone())));
+    let mut wires = vec![("on", "value", "dw", "level"), ("duty", "value", "servo", "angle °"), ("duty", "value", "tone", "Hz (0: off)"), ("pin", "value", "pwm", "pin"), ("duty", "value", "pwm", "duty %")];
+    for w in chain.windows(2) { wires.extend([(w[0].0, "board", w[1].0, "board"), (w[0].0, "error out", w[1].0, "error in")]) }
+    wires.extend(shown.iter().map(|s| (s.2, s.3, s.0, "value")));
+    let was = many(&nodes, &wires);
+    let (is, notes) = back(&was);
+    assert!(notes.len() == 1 && notes[0].contains("sketch"), "{notes:?}");
+    assert!(!is["nodes"].as_array().unwrap().iter().any(|n| n["kind"].as_str().unwrap().starts_with("arduino")));
+    let port = is["nodes"].as_array().unwrap().iter().find(|n| n["kind"] == "str_control").unwrap();
+    assert_eq!(port["props"]["value"], "Simulated");
+    let (a, b) = (shows(&was), shows(&is));
+    let same = |x: &Value, y: &Value| near(x, y) || matches!((x.as_f64(), y.as_f64()), (Some(x), Some(y)) if (x - y).abs() < 1e-5);
+    for l in ["level", "volts", "pulse", "found", "regs", "pins", "step"] { let l = &l[..]; let k = a.keys().find(|k| k.to_lowercase() == l).unwrap(); assert!(same(&a[k], &b[k]), "{l}: {} and {}", a[k], b[k]) }
+    assert_eq!(b["All"].as_array().map(Vec::len).or(b["All"]["n"].as_u64().map(|n| n as usize)), a["All"].as_array().map(Vec::len).or(a["All"]["n"].as_u64().map(|n| n as usize)));
+    assert!((10.0..51.0).contains(&b["Far"].as_f64().unwrap()) && b["Count"].as_f64().unwrap() < 100.0);
 }

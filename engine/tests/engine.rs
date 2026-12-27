@@ -501,6 +501,32 @@ fn driver_talks_to_the_real_firmware() {
     child.kill().unwrap();
     child.wait().unwrap();
     assert!(a.analog_read(0).is_err());
+
+    // Plain lines, which VIs for LabVIEW send: the firmware and the pretend board answer in one form.
+    use std::io::{Read, Write};
+    let lines = "A 3\nM 6\nD 9 0\nW 13 1\nD 13 0\nP 9 60\nT 8 440\nU 7 8 1\nU 255 9 1\nC 3\nI\nR 72 4 3\nR 73 4 3\nA 99\nfoo\n W\n";
+    let mut child = Command::new(&exe).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(format!("noise\n?\n{lines}").as_bytes()).unwrap();
+    let mut said = String::new();
+    child.stdout.take().unwrap().read_to_string(&mut said).unwrap();
+    child.wait().unwrap();
+    let hello = "VIcraft 2 6 20 0.00488759";
+    assert_eq!(said.lines().collect::<Vec<_>>(), [hello, hello, "1.46628", "0.00000 0.48876 0.97752 1.46628 1.95503 0.00000", "0", "ok", "1", "ok", "ok", "1166", "0", "3", "72", "12 15 18", "error", "error", "error"]);
+}
+
+#[test]
+fn a_pretend_board_answers_plain_lines() {
+    use vicraft_engine::board::{Simulated, obey_line};
+    let mut b = Simulated::new();
+    let mut say = |s: &str| obey_line(&mut b, s);
+    assert_eq!(say("?"), "VIcraft 2 6 20 0.00488759");
+    assert_eq!((say("A 4"), say("A 9"), say("foo"), say("W 13")), ("3.29912".into(), "error".into(), "error".into(), "error".into()));
+    assert_eq!((say("W 13 1"), say("D 13 0"), say("D 12")), ("ok".into(), "1".into(), "0".into()));
+    say("P 9 60");
+    assert!((say("A 5").parse::<f64>().unwrap() - 3.0).abs() < 0.01);
+    assert_eq!(say("M 6").split(' ').count(), 6);
+    assert_eq!((say("I"), say("R 72 9 2"), say("R 73 0 2")), ("72".into(), "0 0".into(), "error".into()));
+    assert!((10.0..51.0).contains(&(say("U 7 8 1").parse::<f64>().unwrap() * 0.01715)));
 }
 
 /// A program with sub-VIs; each as (id, name, nodes, wires).

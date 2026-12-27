@@ -1,4 +1,6 @@
-//! Serial ports. "Loopback" is a pretend one that gives back what it is sent.
+//! Serial ports. "Loopback" is a pretend one that gives back what it is sent,
+//! "Simulated" a pretend Arduino that answers the plain lines of its firmware.
+use crate::board::{self, SIMULATED, Simulated};
 use crate::model::Node;
 use crate::ops::bytes;
 use serialport::{ClearBuffer, DataBits, FlowControl, Parity, SerialPort, StopBits};
@@ -54,6 +56,8 @@ pub fn ports() -> Vec<String> {
 pub struct Line {
     port: Option<Box<dyn SerialPort>>,
     got: Vec<u8>,
+    /// The pretend Arduino, and what it has heard of a line.
+    board: Option<(Simulated, Vec<u8>)>,
 }
 
 fn lost(e: impl std::fmt::Display) -> String {
@@ -66,7 +70,10 @@ fn text(b: impl IntoIterator<Item = u8>) -> String {
 impl Line {
     pub fn open(s: &Settings, baud: i32) -> Result<Line, String> {
         if s.port == LOOPBACK {
-            return Ok(Line { port: None, got: vec![] });
+            return Ok(Line { port: None, got: vec![], board: None });
+        }
+        if s.port == SIMULATED {
+            return Ok(Line { port: None, got: vec![], board: Some((Simulated::new(), vec![])) });
         }
         if s.port.is_empty() {
             return Err("Choose a serial port.".into());
@@ -77,11 +84,20 @@ impl Line {
         let baud = u32::try_from(baud).ok().filter(|b| *b > 0).ok_or(format!("{baud} is not a baud rate."))?;
         let port = serialport::new(&s.port, baud).data_bits(s.data).parity(s.parity).stop_bits(s.stop).flow_control(s.flow)
             .timeout(Duration::from_millis(20)).open().map_err(|e| format!("Could not open {}: {e}", s.port))?;
-        Ok(Line { port: Some(port), got: vec![] })
+        Ok(Line { port: Some(port), got: vec![], board: None })
     }
 
     pub fn write(&mut self, s: &str, halt: &AtomicBool) -> Result<usize, String> {
         let b = bytes(s);
+        if let Some((board, heard)) = &mut self.board {
+            heard.extend_from_slice(&b);
+            while let Some(k) = heard.iter().position(|b| *b == b'\n') {
+                let line: Vec<u8> = heard.drain(..=k).collect();
+                self.got.extend(board::obey_line(board, text(line).trim()).bytes());
+                self.got.push(b'\n');
+            }
+            return Ok(b.len());
+        }
         let Some(p) = &mut self.port else {
             self.got.extend_from_slice(&b);
             return Ok(b.len());

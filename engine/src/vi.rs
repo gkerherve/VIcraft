@@ -835,7 +835,15 @@ impl Import<'_, '_> {
             _ if class == 94 => {
                 fn many(t: &Ty) -> bool { matches!(t, Ty::Arr(..)) }
                 props = json!({ "auto": true });
+                // The titles of its axes.
+                let scales = p.list(ddo, 194).into_iter().filter(|&q| p.class(q) == 143);
+                for (name, q) in ["xlabel", "ylabel", "zlabel"].iter().zip(scales) {
+                    let title = p.list(q, 194).into_iter().find(|&q| p.class(q) == 10).and_then(|q| p.object(q, 270)).map_or(String::new(), |q| text(p.data(q, 3)));
+                    if !title.trim().is_empty() { props[name] = json!(title) }
+                }
                 match &kind_of {
+                    Ty::Arr(..) if whole(p.data(ddo, 90)) == 3 => ("intensity_graph".to_string(), 300.0, 240.0),
+                    Ty::Arr(1, t) if whole(p.data(ddo, 90)) == 0x67 && matches!(&**t, Ty::Num(_)) => ("chart".into(), 300.0, 220.0),
                     Ty::Cluster(q) if q.len() == 2 && q.iter().all(|q| many(&q.1)) => ("xy_graph".to_string(), 300.0, 220.0),
                     Ty::Wave => ("graph".into(), 300.0, 220.0),
                     Ty::Arr(1, t) if matches!(&**t, Ty::Cluster(_)) => ("xy_graph".into(), 300.0, 220.0),
@@ -1634,6 +1642,23 @@ impl Import<'_, '_> {
             port(self, id, "port");
             return errors(self, id);
         }
+        // The speed of a port that VISA Open gave: Configure Serial Port, here.
+        let speed = |c: &str, n: &str| c == "1073676321" || n.contains("Baud");
+        if class == "Instr" && !rows.is_empty() && rows.iter().all(|&q| !read(self, q)) && codes.iter().zip(&names).any(|(c, n)| speed(c, n)) {
+            self.put(at, id, "serial_open", place[0], place[1], "", json!({}));
+            self.nodes.last_mut().unwrap()["props"] = json!({ "port": "", "data": 8, "parity": "none", "stop": 1, "flow": "none" });
+            let mut left = vec![];
+            for ((&q, c), n) in rows.iter().zip(&codes).zip(&names) {
+                if speed(c, n) { self.end(q, id, "baud rate"); continue }
+                self.mute.insert(q);
+                if c != "1073676314" && !n.contains("Timeout") { left.push(n.rsplit(':').next().unwrap_or(n).to_string()) }
+            }
+            if !left.is_empty() { self.say(format!("Configure Serial Port takes these from its right-click menu, not from a wire: {}.", left.join(", "))) }
+            for &q in &others {
+                if on(self, q) && self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| t.0 == Ty::Visa) { self.end(q, id, if self.is_input(q) { "port name" } else { "port" }) }
+            }
+            return errors(self, id);
+        }
         if class == "Instr" && !rows.is_empty() && rows.iter().zip(&codes).zip(&names).all(|((&q, c), n)| !read(self, q) && (c == "1073676314" || n.contains("Timeout"))) {
             self.say("the time a VISA block waits is an input of the Read block here; the Property Node that sets it was left out.".into());
             rows.iter().for_each(|&q| { self.mute.insert(q); });
@@ -2181,7 +2206,8 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     i.finish();
     i.defaults();
     i.settle();
-    let (nodes, wires, ports) = (i.nodes, i.wires, i.outside);
+    let (mut nodes, mut wires, ports) = (i.nodes, i.wires, i.outside);
+    turned(&mut nodes, &mut wires);
     Ok((json!({ "name": name, "nodes": nodes, "wires": wires }), ports))
 }
 
@@ -2208,6 +2234,30 @@ fn read(bytes: &[u8], name: &str, path: &Path, find: Find) -> Result<Value, Stri
     }
     notes.extend(shared.notes);
     Ok(json!({ "program": v, "notes": notes }))
+}
+
+/// LabVIEW's intensity graph counts the first index along X, VIcraft's along Y.
+fn turned(nodes: &mut Vec<Value>, wires: &mut Vec<Value>) {
+    let mut more = vec![];
+    for n in nodes.iter().filter(|n| n["kind"] == "intensity_graph") {
+        let Some(k) = wires.iter().position(|w| w["to"]["node"] == n["id"]) else { continue };
+        let from = wires[k]["from"].clone();
+        let is_turned = nodes.iter().any(|q| q["id"] == from["node"] && q["kind"] == "table_transpose");
+        let alone = wires.iter().filter(|w| w["from"]["node"] == from["node"]).count() == 1;
+        let before = wires.iter().find(|w| w["to"]["node"] == from["node"]).map(|w| w["from"].clone());
+        if let (true, true, Some(before)) = (is_turned, alone, before) {
+            wires.retain(|w| w["to"]["node"] != from["node"]);
+            if let Some(w) = wires.iter_mut().find(|w| w["to"]["node"] == n["id"]) { w["from"] = before }
+            more.push(json!({ "gone": from["node"] }));
+        } else {
+            let id = format!("{}_turned", n["id"].as_str().unwrap_or(""));
+            wires[k]["to"] = json!({ "node": id, "port": "table" });
+            wires.push(json!({ "id": format!("{id}w"), "parent": n["parent"], "frame": n["frame"], "from": { "node": id, "port": "transposed" }, "to": { "node": n["id"], "port": "value" } }));
+            more.push(json!({ "id": id, "kind": "table_transpose", "label": "", "parent": n["parent"], "frame": n["frame"], "x": n["x"].as_f64().unwrap_or(0.0) - 70.0, "y": n["y"], "props": {}, "inputs": {} }));
+        }
+    }
+    nodes.retain(|n| !more.iter().any(|m| m["gone"] == n["id"]));
+    nodes.extend(more.into_iter().filter(|m| m["gone"].is_null()));
 }
 
 /// Looks for a sub-VI beside the one that calls it: in its folder and those
