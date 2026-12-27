@@ -323,8 +323,4 @@ if (role === 'panel') addEventListener('klab-ask', async (e) => {
   }
 })
 
-/** How to give VIcraft to an AI, for the user. */
-export async function copyCommand() {
-  const command = await call<string>('mcp_command').catch(() => 'vicraft --mcp')
-  set({ message: `To let an AI work in VIcraft, add it as an MCP server with this command: ${command}   In Claude Code, type this in a terminal: claude mcp add --scope user vicraft -- ${command}` })
-}
+

@@ -5,6 +5,7 @@
 pub mod api;
 pub mod board;
 pub mod camera;
+pub mod hosts;
 pub mod clusters;
 pub mod compile;
 pub mod expand;

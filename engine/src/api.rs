@@ -139,6 +139,8 @@ impl App {
                 let me = std::env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
                 Ok(Value::from(if me.contains(' ') { format!("\"{me}\" --mcp") } else { format!("{me} --mcp") }))
             }
+            "mcp_hosts" => Ok(crate::hosts::list(&crate::hosts::Place::here()?)),
+            "mcp_connect" => crate::hosts::connect(&crate::hosts::Place::here()?, args["key"].as_str().unwrap_or(""), args["on"].as_bool().unwrap_or(false)),
             "mcp_answer" => {
                 self.door.answer(args["id"].as_u64().unwrap_or(0), args["error"].as_str().map_or_else(|| Ok(args["ok"].clone()), |e| Err(e.to_string())));
                 Ok(Value::Null)

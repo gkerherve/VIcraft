@@ -1,4 +1,5 @@
 // The start-up image, and Getting Started with What's New.
+import { Connect } from './Connect'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { pickProgram } from './api'
 import { examples, groupOf, groups } from './examples'
@@ -47,6 +48,7 @@ const match = (text: string, q: string) => q.toLowerCase().split(/\s+/).every((w
 
 export function Start() {
   const [q, setQ] = useState(''), [files, setFiles] = useState(recents), [error, setError] = useState(''), [show, setShow] = useState(wanted)
+  const [connecting, setConnecting] = useState(false)
   const [seen] = useState(seenNews), newsAt = useRef<HTMLElement>(null)
   const go = (m: Parameters<typeof wish>[0]) => { setError(''); void wish(m) }
   const act = (name: string) => go({ do: 'act', name })
@@ -87,7 +89,8 @@ export function Start() {
           {news.map((n) => <article key={n.version} className={n === news[0] ? 'first' : ''}><h3>{n.title}</h3><small>Version {n.version}{seen > 0 && n.version > seen && <i>new</i>}</small><ul>{n.points.map((p) => <li key={p}>{p}</li>)}</ul></article>)}
         </section>
       </div>
-      <footer><label><input type="checkbox" checked={show} onChange={(e) => { want(e.target.checked); setShow(e.target.checked) }} /> Show this window when VIcraft starts</label><button onClick={() => act('mcp')}>Connect an AI…</button></footer>
+      <footer><label><input type="checkbox" checked={show} onChange={(e) => { want(e.target.checked); setShow(e.target.checked) }} /> Show this window when VIcraft starts</label><button onClick={() => setConnecting(true)}>Connect an AI…</button></footer>
+      {connecting && <Connect close={() => setConnecting(false)} />}
     </div>
   )
 }

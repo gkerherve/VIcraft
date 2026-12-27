@@ -7,7 +7,8 @@ import { newProject, pickProject } from './projects'
 import * as E from './edit'
 import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
-import { copyCommand, startMcp, teach } from './mcp'
+import { startMcp, teach } from './mcp'
+import { Connect } from './Connect'
 import { inApp, onMenu, product, role, send, subKey, title } from './link'
 import { tellSubs } from './subLink'
 import { IconButton, IconEditor } from './IconEditor'
@@ -98,7 +99,7 @@ const acts: Record<string, () => void> = {
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   build: () => set({ building: true }), 'project-new': () => void newProject().catch(say), 'project-open': () => void pickProject().catch(say),
   start: () => void showStart(), news: () => void showStart(true),
-  switch: () => showOther(), tile: () => fitWindows(), 'mcp': copyCommand,
+  switch: () => showOther(), tile: () => fitWindows(), mcp: () => set({ connecting: true }),
 }
 async function showStart(news = false) {
   await startWindow('start')
@@ -110,11 +111,6 @@ async function wished(m: Wish) {
       // With news, it comes once even if it is not wanted at every start.
       if (wanted() || seenNews() < news[0].version) await showStart()
       else await openEmpty()
-    } else if (m.do === 'act' && m.name === 'mcp') {
-      // The answer belongs where the question was asked.
-      await copyCommand()
-      await reply({ t: 'error', text: get().message ?? '' })
-      set({ message: null })
     } else if (m.do === 'act' && m.name.startsWith('project-')) await (m.name === 'project-new' ? newProject() : pickProject())
     else if (m.do === 'act') act(m.name)
     else if (m.do === 'file') await openPath(m.path)
@@ -174,7 +170,9 @@ function keys(e: KeyboardEvent) {
 
 /** An application from the program as it is now. */
 function Building() {
-  if (!use((s) => s.building)) return null
+  const connecting = use((s) => s.connecting), building = use((s) => s.building)
+  if (connecting) return <Connect close={() => set({ connecting: false })} />
+  if (!building) return null
   return <BuildForm start={plain(get().doc.name, get().theme)} program={async () => E.write(get().doc)} close={() => set({ building: false })} />
 }
 

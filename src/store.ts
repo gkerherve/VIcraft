@@ -80,6 +80,8 @@ interface State {
   help: boolean
   /** An application is being built from this program. */
   building: boolean
+  /** The window Connect an AI is open. */
+  connecting: boolean
   /** The block whose formula is in the equation builder. */
   equation: string | null
   /** Its id. */
@@ -128,7 +130,7 @@ const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
   equation: null, theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
-  probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  probes: [], connecting: false, running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state

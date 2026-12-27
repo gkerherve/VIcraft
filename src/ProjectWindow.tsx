@@ -1,6 +1,7 @@
 // The project's window: a tree of its programs, data, what they depend on, and
 // the applications to build, as LabVIEW's Project Explorer. Every change is
 // saved at once.
+import { Connect } from './Connect'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Build, BuildForm, plain, reveal } from './BuildForm'
 import { call, choose, inWindow, readFile } from './api'
@@ -25,6 +26,7 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function ProjectWindow() {
   const [file, setFile] = useState(first), [p, setP] = useState<Project | null>(null), [looks, setLooks] = useState<Map<string, Look>>(new Map())
+  const [connecting, setConnecting] = useState(false)
   const [shut, setShut] = useState<Set<string>>(new Set()), [chosen, setChosen] = useState(''), [error, setError] = useState(''), [notes, setNotes] = useState<string[]>([])
   const [asking, setAsking] = useState<{ text: string; value: string; give: (v: string) => void } | null>(null), [building, setBuilding] = useState<number | null>(null)
   const change = (f: (p: Project) => Project) => {
@@ -52,7 +54,7 @@ export function ProjectWindow() {
     void hearSubs((m) => { if (m.t === 'theme') wear(m.id) })
     // What the program's window could not do for this one.
     void hearStart<Reply>((m) => { if (m.t === 'error') setError(m.text) })
-    void onMenu((name) => { if (['new', 'open', 'start', 'news', 'quit', 'mcp', 'project-new', 'project-open'].includes(name)) void wish({ do: 'act', name }) })
+    void onMenu((name) => { if (name === 'mcp') setConnecting(true); else if (['new', 'open', 'start', 'news', 'quit', 'project-new', 'project-open'].includes(name)) void wish({ do: 'act', name }) })
   }, [])
   useEffect(() => {
     // Its own new name beside LabVIEW's: it is open already.
@@ -149,6 +151,7 @@ export function ProjectWindow() {
         </>}
       </div>
       {asking && <Name {...asking} close={() => setAsking(null)} failed={(e) => setError(said(e))} />}
+      {connecting && <Connect close={() => setConnecting(false)} />}
       {now && <BuildForm key={building} start={now} close={() => setBuilding(null)} keep={(b: Build) => change((q) => ({ ...q, builds: q.builds.map((x, j) => (j === building ? { ...x, ...b } : x)) }))} program={async () => (await readFile(far(file, now.program))).text} />}
       <MenuView />
     </div>
