@@ -57,11 +57,12 @@ function touchTerm(t: Term) {
   } else set({ wiring: t })
 }
 
-function create(t: Term, what: 'constant' | 'control' | 'indicator') {
+/** `at`: where it is to stand, if not beside the terminal. */
+function create(t: Term, what: 'constant' | 'control' | 'indicator', at?: { x: number; y: number }) {
   const type = (t.dir === 'out' ? get().types[key(t)] : undefined) ?? t.type
   if (isCluster(type) || type === 'cluster') {
     const kind = what === 'indicator' ? 'cluster_indicator' : what === 'control' ? 'cluster_control' : 'cluster_const'
-    return place(t, kind, isCluster(type) && what !== 'indicator' ? { type, value: blank(type) } : {}, type, what)
+    return place(t, kind, isCluster(type) && what !== 'indicator' ? { type, value: blank(type) } : {}, type, what, at)
   }
   const base = ({ i32: 'num', bool: 'bool', str: 'str' } as Record<string, string>)[type] ?? 'num'
   const list = isList(type) ? type : type.startsWith('[') ? '[dbl]' : undefined
@@ -73,15 +74,15 @@ function create(t: Term, what: 'constant' | 'control' | 'indicator') {
     const v = get().doc.nodes.find((n) => n.id === t.node)?.inputs[t.port] ?? t.default
     if (v != null) props.value = v
   }
-  place(t, kind, props, type, what)
+  place(t, kind, props, type, what, at)
 }
-function place(t: Term, kind: string, props: Record<string, any>, type: string, what: string) {
+function place(t: Term, kind: string, props: Record<string, any>, type: string, what: string, at?: { x: number; y: number }) {
   edit((d) => {
-    const at = { x: 0, y: 0 }
-    const [next, n] = E.add(d, kind, at.x, at.y, { props, label: what === 'constant' || t.name === 'value' || t.name === 'tunnel' ? '' : t.name })
+    const [next, n] = E.add(d, kind, 0, 0, { props, label: what === 'constant' || t.name === 'value' || t.name === 'tunnel' ? '' : t.name })
     const { w, h } = size(n)
     // On the same diagram as the terminal, beside it.
-    Object.assign(n, t.at, { x: t.dir === 'in' ? t.x - w - 30 : t.x + 34, y: Math.round(t.y - h / 2) })
+    Object.assign(n, t.at, at ? { x: snap(t.dir === 'in' ? at.x - w : at.x), y: snap(at.y - h / 2) } : { x: t.dir === 'in' ? t.x - w - 30 : t.x + 34, y: Math.round(t.y - h / 2) })
+    set({ selected: new Set([n.id]) })
     const own = terms(n).find((q) => q.dir !== t.dir)!
     return t.dir === 'in' ? E.connect(next, own, t, type) : E.connect(next, t, own, type)
   })
@@ -206,6 +207,8 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   return (
     <g data-wire={w.id} className={`wire ${chosen ? 'chosen' : ''}`} onContextMenu={(e) => openMenu(e, [
       ...putIn(w, type, toWorld(e.clientX, e.clientY)),
+      // As in LabVIEW: what the wire carries, shown on the front panel. Also for a broken wire.
+      { text: 'Create an indicator', off: !E.wireEnds(get().doc, w), do: ((at) => () => { const from = E.wireEnds(get().doc, w)?.[0]; if (from) create(from, 'indicator', at) })(toWorld(e.clientX, e.clientY)) },
       { text: 'Probe', ticked: probe >= 0, do: () => setProbes(probe >= 0 ? get().probes.filter((p) => p !== key(w.from)) : [...get().probes, key(w.from)]) },
       { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => layWires(E.cleanWire(q, w.id))) },
       { text: 'Delete wire', do: () => edit((q) => E.remove(q, new Set([w.id]))) },
@@ -622,8 +625,16 @@ export function DiagramView() {
       }}
       onContextMenu={(e) => {
         // The first right click lets go of what is held.
-        if (wiring || drawing || placing) return e.preventDefault(), set({ wiring: null, drawing: null, placing: null })
+        if (drawing || placing) return e.preventDefault(), set({ wiring: null, drawing: null, placing: null })
         const at = toWorld(e.clientX, e.clientY)
+        // With a wire in hand: what can end it here.
+        if (wiring) {
+          const held = wiring, end = (what: 'constant' | 'control' | 'indicator') => () => { set({ wiring: null }); create(held, what, at) }
+          return openMenu(e, [
+            ...(held.dir === 'out' ? [{ text: 'Create an indicator here', do: end('indicator') }] : [{ text: 'Create a control here', off: !creatable(held.type), do: end('control') }, { text: 'Create a constant here', off: !creatable(held.type), do: end('constant') }]),
+            null, { text: 'Let go of the wire', do: () => set({ wiring: null }) },
+          ])
+        }
         openMenu(e, [
           ...palette(false, (q) => { if (!isStructure({ kind: q.kind })) return put(q, at); edit((d) => { const [next, n] = E.addStructure(d, q.kind, { x: at.x, y: at.y, w: 320, h: 220 }); set({ selected: new Set([n.id]) }); return next }) }), null,
           { text: 'Create sub-VI from selection', off: !get().selected.size, do: createSub }, { text: 'Select all', do: () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }) },
