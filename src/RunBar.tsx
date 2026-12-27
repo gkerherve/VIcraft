@@ -19,7 +19,7 @@ export function RunBar({ act, step }: { act: (name: string) => void; step?: bool
   )
 }
 
-/** Brings the other window of the program to the front: first in both bars. */
+/** Brings the other window of the program to the front: on the right of both bars. */
 export function OtherButton() {
   const name = role === 'panel' ? 'Block Diagram' : 'Front Panel'
   return <button onClick={() => void showOther()} data-tip={`Show the ${name}|Ctrl+E`} aria-label={name}><Icon name={role === 'panel' ? 'diagram' : 'panel'} /></button>

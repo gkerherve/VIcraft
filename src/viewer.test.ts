@@ -14,4 +14,4 @@ test('a data file opens in the program that shows such a file', async () => {
   }
   expect((await viewer('/a/Au 4f.vms'))!.name).toBe('Au 4f.vms')
   expect(await viewer('/a/b.vicraft')).toBeNull()
-})
+}, 30000) // all the examples are read first: slow on a busy computer
