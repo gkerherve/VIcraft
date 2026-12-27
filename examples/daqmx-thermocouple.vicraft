@@ -1,0 +1,393 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "NI-DAQmx: thermocouple with an alarm",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Channel",
+   "props": {
+    "style": "line",
+    "value": "SimDev1/ai0"
+   },
+   "inputs": {},
+   "id": "ch",
+   "kind": "str_control",
+   "x": 40,
+   "y": 128,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 200,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "minimum": 0,
+    "maximum": 100,
+    "type": 1
+   },
+   "id": "n2",
+   "kind": "daq_tc",
+   "x": 145,
+   "y": 135
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Alarm above (°C)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 24,
+    "min": 20,
+    "max": 30
+   },
+   "inputs": {},
+   "id": "most",
+   "kind": "num_control",
+   "x": 141,
+   "y": 222,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop4",
+   "kind": "while",
+   "x": 285,
+   "y": 40,
+   "w": 344.4,
+   "h": 303,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 101,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "in",
+     "y": 182,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "daq_read",
+   "x": 335,
+   "y": 136
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Now (°C)",
+   "props": {
+    "style": "thermometer",
+    "rep": "dbl",
+    "value": 0,
+    "min": 10,
+    "max": 40
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "num_indicator",
+   "x": 418,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 210,
+    "w": 200,
+    "h": 200
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "gt",
+   "x": 429,
+   "y": 196
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Too warm",
+   "props": {
+    "style": "bulb",
+    "on": "#e02a2a"
+   },
+   "inputs": {},
+   "id": "hot",
+   "kind": "bool_indicator",
+   "x": 521,
+   "y": 200,
+   "panel": {
+    "x": 240,
+    "y": 20,
+    "w": 110,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Temperature",
+   "props": {
+    "history": 600,
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "ylabel": "°C"
+   },
+   "inputs": {},
+   "id": "trace",
+   "kind": "chart",
+   "x": 418,
+   "y": 150,
+   "panel": {
+    "x": 240,
+    "y": 160,
+    "w": 440,
+    "h": 250
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 100
+   },
+   "id": "n10",
+   "kind": "wait",
+   "x": 335,
+   "y": 267
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 471.4,
+   "y": 267,
+   "panel": {
+    "x": 550,
+    "y": 20,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "daq_clear",
+   "x": 673,
+   "y": 136
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "ch",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "channels"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n5",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "most",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t1:a"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   },
+   "bend": [
+    397
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "result"
+   },
+   "to": {
+    "node": "hot",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "trace",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:put"
+   },
+   "bend": [
+    383,
+    129,
+    614.4
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t0:out"
+   },
+   "to": {
+    "node": "n12",
+    "port": "task"
+   }
+  }
+ ]
+}

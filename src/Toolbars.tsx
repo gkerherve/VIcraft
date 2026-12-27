@@ -56,7 +56,7 @@ const left: Group[] = [
 ]
 const right: Group[] = [
   ['Numeric controls', '1.2', colours.dbl], ['Knobs and sliders', '◴', colours.dbl], ['Choices', '☰', colours.i32], ['Gauges and bars', '◔', colours.dbl], ['Time and colour', '◷', colours.dbl], ['Stop buttons', '■', '#cf2e2e'], ['Boolean controls', '◉', colours.bool], ['Lamps and signs', '●', colours.bool], ['String controls', 'abc', colours.str], ['Paths', '%/', colours.str], ['Array controls', '[ ]', colours.dbl], ['Lists and tables', '▤', colours.str], ['Decorations', '▭', '#5a6472'], ['Graph controls', '∿', colours.dbl],
-  ['Arduino', '∞', colours.board], ['Serial', '⇄', colours.serial], ['File I/O', '🗎', '#5a6472'], ['Dialog & Error', '!', colours.err],
+  ['Arduino', '∞', colours.board], ['Serial', '⇄', colours.serial], ['NI-DAQmx', 'NI', colours.task], ['File I/O', '🗎', '#5a6472'], ['Dialog & Error', '!', colours.err],
 ]
 
 /** The palette's headings, as in LabVIEW, with the groups under each. */
@@ -65,7 +65,7 @@ const sections: [string, string[]][] = [
   ['Mathematics', maths],
   ['Signals', signals],
   ['Files', files],
-  ['Instruments', ['Arduino', 'Serial']],
+  ['Instruments', ['Arduino', 'Serial', 'NI-DAQmx']],
   ['Controls and indicators', ['Numeric controls', 'Knobs and sliders', 'Choices', 'Gauges and bars', 'Time and colour', 'Stop buttons', 'Boolean controls', 'Lamps and signs', 'String controls', 'Paths', 'Array controls', 'Lists and tables', 'Graph controls', 'Decorations']],
 ]
 const of = inGroup

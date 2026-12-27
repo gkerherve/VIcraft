@@ -56,7 +56,7 @@ export const booleans: Shape[] = [
 export const texts: Shape[] = [...under('String controls',
   s('text', 'String Control', 'control', 200, 64), s('line', 'Single Line Text', 'control', 200, 58), s('password', 'Password', 'control', 200, 58), s('search', 'Search Field', 'control', 200, 58),
   s('code', 'Code Box', 'control', 260, 130), s('note', 'Sticky Note', 'control', 170, 140),
-  s('combo', 'Combo Box', 'control', 180, 58, { items: 'Red, Green, Blue' }),
+  s('port', 'Serial Port Name', 'control', 220, 58), s('combo', 'Combo Box', 'control', 180, 58, { items: 'Red, Green, Blue' }),
   s('shown', 'String Indicator', 'indicator', 200, 64), s('terminal', 'Terminal Display', 'indicator', 280, 140), s('headline', 'Headline', 'indicator', 240, 70),
   s('lcd', 'LCD Display', 'indicator', 240, 84), s('banner', 'Banner', 'indicator', 280, 66), s('badge', 'Badge', 'indicator', 140, 58), s('bubble', 'Speech Bubble', 'indicator', 220, 90), s('paper', 'Paper Printout', 'indicator', 220, 160)),
   ...under('Paths', s('path', 'File Path Control', 'control', 340, 58), s('folder', 'Folder Path Control', 'control', 340, 58), s('pathshown', 'Path Indicator', 'indicator', 300, 58))]

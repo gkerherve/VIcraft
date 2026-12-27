@@ -2,7 +2,7 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { isCoded, isLocal, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
+import { isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
 import { blank, chosen, inShort, isCluster, parts } from './clusters'
 import { findOther } from './link'
 import { Icon } from './icons'
@@ -177,7 +177,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
       {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.startsWith('{') ? 'cluster' : ''} />}
       {!broken && <path d={d} className="shine" strokeWidth={Math.max(0.8, width * 0.35)} />}
       {probe >= 0 && <g transform={`translate(${at[0]} ${at[1]})`}><circle r="8" className="probe" /><text y="3.5" className="probe-n">{probe + 1}</text></g>}
-      {lit && value !== undefined && type !== 'board' && type !== 'serial' && value !== 'no error' && !film && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
+      {lit && value !== undefined && type !== 'board' && type !== 'serial' && type !== 'task' && value !== 'no error' && !film && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
       {film && !broken && <Film from={key(w.from)} d={d} colour={colour} text={said} />}
     </g>
   )
@@ -219,12 +219,12 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     const c = look(t).colour
     body = <div {...common} onDoubleClick={() => get().tool === 'auto' || get().tool === 'select' ? findOther(n.id) : undefined} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, ['--tone' as string]: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? <svg viewBox="0 0 30 16" width="30" height="16" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" aria-hidden="true"><path d="M3 8Q9 -4 15 8T27 8" /></svg> : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
-  else if (isLocal(n)) body = <div {...common} onDoubleClick={() => { if (n.props.of && ['auto', 'select'].includes(get().tool)) findOther(n.props.of) }} className={`node local ${n.kind === 'local_read' ? 'reads' : ''} ${st.className}`} style={{ ...box, color: look(type).colour }}><i>⌂</i><span>{n.label || 'choose…'}</span></div>
+  else if (isLocal(n)) body = <div {...common} onDoubleClick={() => { if (n.props.of && ['auto', 'select'].includes(get().tool)) findOther(n.props.of) }} className={`node local ${/_(read|get)$/.test(n.kind) ? 'reads' : ''} ${isProp(n) ? 'prop' : ''} ${st.className}`} style={{ ...box, color: look(type).colour }}><i>{isProp(n) ? '⚙' : '⌂'}</i><span>{localName(n)}</span></div>
   else if (isCoded(n)) body = <CodeNode n={n} common={common} className={st.className} wrong={st.wrong} resize={(e) => grab(e, n.id, 'size')} />
   else if (rowed(n)) body = <ByName n={n} common={common} className={st.className} />
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}>{isIcon(n.ports?.icon) ? <IconPicture icon={n.ports.icon} size={size(n).w - 6} /> : <b>{n.ports?.title ?? '?'}</b>}</div>
   else {
-    const device = s.group === 'Arduino' || s.group === 'Serial'
+    const device = s.group === 'Arduino' || s.group === 'Serial' || s.group === 'NI-DAQmx'
     body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (hasFormula(n.kind)) set({ equation: n.id }); else if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={size(n).w - 6} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
   }
   const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''

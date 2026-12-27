@@ -27,6 +27,7 @@ pub struct Failure {
 struct Halt;
 
 enum Device {
+    Task(crate::daq::Task),
     Serial(Line),
     Board(Box<dyn Board>),
 }
@@ -80,6 +81,8 @@ pub struct Run {
     at: Mutex<Option<u32>>,
     failure: Mutex<Option<Failure>>,
     devices: Mutex<Vec<DeviceSlot>>,
+    /// The serial ports by name, the newest last.
+    names: Mutex<Vec<(String, u32)>>,
     pythons: Mutex<HashMap<u32, Arc<Mutex<Option<Python>>>>>,
     /// What the program asks, and the answer.
     question: Mutex<Option<(Json, Option<Json>)>>,
@@ -123,6 +126,7 @@ impl Run {
             over: AtomicBool::new(false),
             failure: Mutex::new(None),
             devices: Mutex::new(vec![]),
+            names: Mutex::new(vec![]),
             pythons: Mutex::default(),
             start: Instant::now(),
             took: Mutex::default(),
@@ -359,10 +363,10 @@ impl Run {
 
     fn watched_step(&self, b: &Block, st: &Step, s: &mut [Value], until: &mut Option<Instant>) -> Result<(), Halt> {
         // A conversion on a wire is no step of its own.
-        if !matches!(st.op, Op::ToI32 | Op::ToDbl) {
+        if !matches!(st.op, Op::ToI32 | Op::ToDbl | Op::PortName) {
             self.look(st.node)?;
         }
-        let film = self.watch.load(Relaxed) == 2 && !matches!(st.op, Op::ToI32 | Op::ToDbl);
+        let film = self.watch.load(Relaxed) == 2 && !matches!(st.op, Op::ToI32 | Op::ToDbl | Op::PortName);
         if film {
             let mut lit = lock(&self.lit);
             if lit.len() < KEPT {
@@ -613,6 +617,10 @@ impl Run {
             }
             Op::ToDbl => v(0).to_dbl(),
             Op::ToI32 => v(0).to_i32(),
+            Op::PortName => match v(0) {
+                Value::Dev(k) => Value::text(lock(&self.names).iter().find(|q| q.1 == *k).map_or("", |q| &q.0).to_string()),
+                name => name.clone(),
+            },
             Op::Time => Value::Num(self.start.elapsed().as_secs_f64()),
             Op::Tick => Value::Int(self.start.elapsed().as_millis() as i32),
             Op::ReadNum(k) => Value::Num(self.panel.num(k)),
@@ -715,7 +723,7 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
+        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
             s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
@@ -785,6 +793,28 @@ impl Run {
         got
     }
 
+    /// Opens a serial port. One that is open already is set up anew, and
+    /// stays the same connection.
+    fn serial(&self, set: &crate::serial::Settings, baud: i32) -> Result<u32, String> {
+        let known = lock(&self.names).iter().find(|q| q.0 == set.port && q.0 != crate::serial::LOOPBACK).map(|q| q.1);
+        let slot = match known {
+            Some(k) => { let s = lock(&self.devices)[k as usize].clone(); *lock(&s) = None; Some((k, s)) }
+            None => None,
+        };
+        let new = Line::open(set, baud);
+        if let Some((k, slot)) = slot {
+            match new {
+                Ok(l) => { *lock(&slot) = Some(Device::Serial(l)); return Ok(k) }
+                Err(e) => { lock(&self.names).retain(|q| q.1 != k); return Err(e) }
+            }
+        }
+        let mut all = lock(&self.devices);
+        all.push(Arc::new(Mutex::new(Some(Device::Serial(new?)))));
+        let k = all.len() as u32 - 1;
+        lock(&self.names).push((set.port.clone(), k));
+        Ok(k)
+    }
+
     fn device(&self, d: Dev, x: &[Value]) -> Result<Vec<Value>, String> {
         match d {
             Dev::FileWrite => return file::write(x[0].str(), x[1].str(), x[2].flag()).map(|_| vec![]),
@@ -800,7 +830,12 @@ impl Run {
         }
         let port = |k: u32| &self.program.ports[k as usize];
         let new = match d {
-            Dev::SerialOpen(p) => Some(Device::Serial(Line::open(port(p), x[0].int())?)),
+            Dev::SerialOpen(p) => {
+                let mut set = port(p).clone();
+                if !x[1].str().is_empty() { set.port = crate::serial::plain(x[1].str()) }
+                return self.serial(&set, x[0].int()).map(|k| vec![Value::Dev(k)]);
+            }
+            Dev::Daq(d) if d.opens() => Some(Device::Task(crate::daq::Task::open(d, x)?)),
             Dev::BoardOpen(p) => Some(Device::Board(board::open(&port(p).port, &self.halt)?)),
             _ => None,
         };
@@ -809,18 +844,40 @@ impl Run {
             all.push(Arc::new(Mutex::new(Some(new))));
             return Ok(vec![Value::Dev(all.len() as u32 - 1)]);
         }
-        let Value::Dev(k) = x[0] else { return Err("Nothing is connected here: the port was not opened.".into()) };
+        let k = match &x[0] {
+            Value::Dev(k) => *k,
+            // By its name: the one that is open, or it is opened now, as VISA does it.
+            Value::Str(_) => {
+                let name = crate::serial::plain(x[0].str());
+                let known = lock(&self.names).iter().rev().find(|q| q.0 == name).map(|q| q.1);
+                match known {
+                    Some(k) => k,
+                    None if d == Dev::Close => return Ok(vec![]),
+                    None => self.serial(&crate::serial::Settings::named(&name), 9600)?,
+                }
+            }
+            _ => return Err(if matches!(d, Dev::Daq(_)) { "There is no task here: it was not made." } else { "Nothing is connected here: the port was not opened." }.into()),
+        };
         let slot = lock(&self.devices)[k as usize].clone();
         let mut slot = lock(&slot);
-        if d == Dev::Close {
+        if d == Dev::Daq(crate::daq::Daq::Clear) {
             *slot = None;
             return Ok(vec![]);
         }
+        if d == Dev::Close {
+            *slot = None;
+            lock(&self.names).retain(|q| q.1 != k);
+            return Ok(vec![]);
+        }
         match slot.as_mut().ok_or("This connection was already closed.")? {
+            Device::Task(t) => match d {
+                Dev::Daq(d) => t.call(d, x, &self.halt),
+                _ => Err("This is a DAQmx task.".into()),
+            },
             Device::Serial(l) => Ok(match d {
                 Dev::SerialWrite => vec![Value::Int(l.write(x[1].str(), &self.halt)? as i32)],
                 Dev::SerialRead => {
-                    let t = l.read(x[1].int(), x[2].int(), &self.halt)?;
+                    let t = l.read(x[1].int(), x[2].int(), x[3].flag(), &self.halt)?;
                     let n = t.chars().count() as i32;
                     vec![Value::text(t), Value::Int(n)]
                 }

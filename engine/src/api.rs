@@ -184,10 +184,17 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         values.insert(n.0.clone(), json!(r.panel.flag(k as u32)));
     }
     let width = |id: &str| args["widths"][id].as_u64().unwrap_or(400) as usize;
+    let mut looks: Map<String, Value> = Map::new();
     for (k, n) in s.vals.iter().enumerate() {
+        if matches!(n.2, panel::Draw::Unseen) { continue }
         let v = r.panel.val(k as u32);
+        if matches!(n.2, panel::Draw::Look) {
+            let (of, name) = n.0.split_once(crate::looks::MARK).unwrap_or((&n.0, ""));
+            looks.entry(of).or_insert_with(|| json!({}))[name] = v.to_json();
+            continue;
+        }
         values.insert(n.0.clone(), match n.2 {
-            panel::Draw::Plain => v.to_json(),
+            panel::Draw::Plain | panel::Draw::Look | panel::Draw::Unseen => v.to_json(),
             panel::Draw::Curves => panel::curves(&v, width(&n.0)),
             panel::Draw::Grid => panel::grid(&v),
             // Here the panel says how many bins.
@@ -203,6 +210,9 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
     let (time, cpu) = r.work();
     let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
+    if !looks.is_empty() {
+        all["looks"] = looks.into();
+    }
     if let Some(q) = r.question() {
         all["ask"] = q;
     }

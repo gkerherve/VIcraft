@@ -16,6 +16,9 @@ pub enum Draw {
     Grid,
     /// An array or several, by what they add up to.
     Groups,
+    /// A property of something else on the panel; one that is only read.
+    Look,
+    Unseen,
 }
 
 #[derive(Debug, Default)]
@@ -187,6 +190,13 @@ pub fn curves(v: &Value, width: usize) -> serde_json::Value {
         all.extend(err.map(|e| pick(&e)));
         all
     };
+    // Waveforms: a start, a spacing and an array each. Like LabVIEW's graph,
+    // it begins at nought, not at so many seconds since 1970.
+    let start = |t: f64| if t > 1e8 { 0.0 } else { t };
+    if let Value::List(l) = v && let Some(Value::Group(g)) = l.first() && g.len() == 3 && !g[0].is_array() {
+        let all: Vec<_> = l.iter().filter_map(|v| if let Value::Group(g) = v { Some(Trace::new(0, &g[2].floats(), width)) } else { None }).collect();
+        return json!({ "x0": start(g[0].num()), "dx": g[1].num(), "plots": all });
+    }
     if let Value::List(l) = v && matches!(l.first(), Some(Value::Group(_))) {
         return json!({ "xy": l.iter().filter_map(|v| if let Value::Group(g) = v { Some(pair(g)) } else { None }).collect::<Vec<_>>() });
     }
@@ -195,7 +205,7 @@ pub fn curves(v: &Value, width: usize) -> serde_json::Value {
         if g.len() == 2 || g.first().is_some_and(|v| v.is_array()) {
             return json!({ "xy": [pair(g)] });
         }
-        (x0, dx, y) = (g[0].num(), g[1].num(), g[2].clone());
+        (x0, dx, y) = (start(g[0].num()), g[1].num(), g[2].clone());
     }
     let plots = if let Value::List(l) = &y { l.to_vec() } else { vec![y] };
     json!({ "x0": x0, "dx": dx, "plots": plots.iter().map(|p| Trace::new(0, &p.floats(), width)).collect::<Vec<_>>() })

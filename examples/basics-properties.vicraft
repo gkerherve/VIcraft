@@ -1,0 +1,560 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Basics: change the panel while it runs",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 829.4,
+   "h": 624,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Temperature (°C)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 40,
+    "min": 0,
+    "max": 100
+   },
+   "inputs": {},
+   "id": "t",
+   "kind": "num_control",
+   "x": 90,
+   "y": 108,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "More settings",
+   "props": {
+    "style": "switch",
+    "action": "switch",
+    "value": true
+   },
+   "inputs": {},
+   "id": "adv",
+   "kind": "bool_control",
+   "x": 90,
+   "y": 228,
+   "panel": {
+    "x": 240,
+    "y": 20,
+    "w": 130,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Locked",
+   "props": {
+    "style": "switch",
+    "action": "switch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "lock",
+   "kind": "bool_control",
+   "x": 90,
+   "y": 483,
+   "panel": {
+    "x": 390,
+    "y": 20,
+    "w": 130,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Now",
+   "props": {
+    "style": "gauge",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 100
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "num_indicator",
+   "x": 315,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 120,
+    "w": 200,
+    "h": 220
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Gain",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "gain",
+   "kind": "num_control",
+   "x": 90,
+   "y": 588,
+   "panel": {
+    "x": 240,
+    "y": 120,
+    "w": 130,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Mode",
+   "props": {
+    "style": "ring",
+    "value": 0,
+    "rep": "i32",
+    "items": "Slow, Fast"
+   },
+   "inputs": {},
+   "id": "mode",
+   "kind": "num_control",
+   "x": 172,
+   "y": 588,
+   "panel": {
+    "x": 390,
+    "y": 120,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "gt",
+   "x": 326,
+   "y": 133
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 80,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 102,
+   "y": 169
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "of": "g",
+    "prop": "blink"
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "prop_set",
+   "x": 488,
+   "y": 139
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "TOO HOT"
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "str_const",
+   "x": 311,
+   "y": 318
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "Now"
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "str_const",
+   "x": 320,
+   "y": 360
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "select",
+   "x": 547,
+   "y": 321
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "of": "g",
+    "prop": "label"
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "prop_set",
+   "x": 685,
+   "y": 333
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "of": "gain",
+    "prop": "visible"
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "prop_set",
+   "x": 270,
+   "y": 209
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "of": "mode",
+    "prop": "visible"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "prop_set",
+   "x": 270,
+   "y": 251
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "select",
+   "x": 326,
+   "y": 473
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 2,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n18",
+   "kind": "num_const",
+   "x": 102,
+   "y": 424
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n19",
+   "kind": "num_const",
+   "x": 102,
+   "y": 529
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "of": "t",
+    "prop": "disabled"
+   },
+   "inputs": {},
+   "id": "n20",
+   "kind": "prop_set",
+   "x": 488,
+   "y": 485
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 40
+   },
+   "id": "n21",
+   "kind": "wait",
+   "x": 254,
+   "y": 588
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 711.4,
+   "y": 588,
+   "panel": {
+    "x": 390,
+    "y": 230,
+    "w": 130,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t",
+    "port": "value"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "t",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "result"
+   },
+   "to": {
+    "node": "n10",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "t"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "result"
+   },
+   "to": {
+    "node": "n13",
+    "port": "s"
+   },
+   "bend": [
+    482
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "f"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "n14",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "adv",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "adv",
+    "port": "value"
+   },
+   "to": {
+    "node": "n16",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "t"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "lock",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "s"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "f"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "n20",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

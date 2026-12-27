@@ -12,7 +12,7 @@ pub enum Fun {
     Sin, Cos, Tan, Exp, Ln, Log10, Pow, Atan2, Mean, Std,
     And, Or, Xor, Nand, Nor, Not, Any, All, BoolToNum,
     Eq, Ne, Gt, Lt, Ge, Le, Eq0, Gt0, Lt0, Select, MaxMin, InRange,
-    ArraySize, ArrayIndex, ArrayBuild, ArrayInit, ArrayAppend, ArrayConcat, ArraySubset, ArrayReplace, ArraySum, ArrayMaxMin, ArraySort, ArrayReverse,
+    ArraySize, ArrayIndex, ArrayBuild, ArrayInit, ArrayAppend, ArrayConcat, ArraySubset, ArrayReplace, ArrayDelete, ArraySum, ArrayMaxMin, ArraySort, ArrayReverse,
     Bundle, Unbundle,
     StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, StrMatch, StrFormat, ArrayFind, NumToStr, StrToNum, StrToBytes, BytesToStr, DateTime, DateText,
     ErrorStatus, MergeErrors,
@@ -55,7 +55,7 @@ pub fn named(kind: &str) -> Option<Fun> {
         "eq" => Eq, "ne" => Ne, "gt" => Gt, "lt" => Lt, "ge" => Ge, "le" => Le, "eq0" => Eq0, "gt0" => Gt0, "lt0" => Lt0,
         "select" => Select, "maxmin" => MaxMin, "in_range" => InRange,
         "array_size" => ArraySize, "array_index" => ArrayIndex, "array_build" => ArrayBuild, "array_init" => ArrayInit,
-        "array_append" => ArrayAppend, "array_concat" => ArrayConcat, "array_subset" => ArraySubset, "array_replace" => ArrayReplace,
+        "array_append" => ArrayAppend, "array_concat" => ArrayConcat, "array_subset" => ArraySubset, "array_replace" => ArrayReplace, "array_delete" => ArrayDelete,
         "array_sum" => ArraySum, "array_maxmin" => ArrayMaxMin, "array_sort" => ArraySort, "array_reverse" => ArrayReverse,
         "bundle" => Bundle, "unbundle" => Unbundle,
         "str_len" => StrLen, "str_concat" => StrConcat, "str_subset" => StrSubset, "str_find" => StrFind, "str_split" => StrSplit,
@@ -246,6 +246,17 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             }
             _ => x[0].clone(),
         },
+        ArrayDelete => {
+            let n = x[0].len();
+            let a = usize::try_from(x[1].int()).map_or(n, |k| k.min(n));
+            let b = a + (x[2].int().max(0) as usize).min(n - a);
+            let of = |w: Vec<usize>, blank: &Value| match x[0] {
+                Value::Nums(v) => Value::nums(w.into_iter().map(|k| v[k]).collect()),
+                v => pack(w.into_iter().map(|k| v.item(k).unwrap()).collect(), blank),
+            };
+            out[1] = of((a..b).collect(), &blank[1]);
+            of((0..a).chain(b..n).collect(), &blank[0])
+        }
         ArraySum => Value::Num(x[0].floats().iter().sum()),
         ArrayMaxMin => {
             let v = x[0].floats();

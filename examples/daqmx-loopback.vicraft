@@ -1,0 +1,458 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "NI-DAQmx: put out a voltage and read it back",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "SimDev1/ao2"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "str_const",
+   "x": 40,
+   "y": 105
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "minimum": 0,
+    "maximum": 5
+   },
+   "id": "n2",
+   "kind": "daq_ao",
+   "x": 187,
+   "y": 111
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "SimDev1/ai2"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "str_const",
+   "x": 40,
+   "y": 165
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "minimum": 0,
+    "maximum": 5
+   },
+   "id": "n4",
+   "kind": "daq_ai",
+   "x": 187,
+   "y": 171
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop5",
+   "kind": "while",
+   "x": 279,
+   "y": 40,
+   "w": 452.6,
+   "h": 249,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 76,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 92,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "Put out (V)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 2,
+    "min": 0,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "v",
+   "kind": "num_control",
+   "x": 329,
+   "y": 113,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 200,
+    "h": 180
+   }
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "daq_write",
+   "x": 432,
+   "y": 111
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "timeout s": 10
+   },
+   "id": "n8",
+   "kind": "daq_read",
+   "x": 515,
+   "y": 111
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "Read back (V)",
+   "props": {
+    "style": "meter",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "got",
+   "kind": "num_indicator",
+   "x": 598,
+   "y": 87,
+   "panel": {
+    "x": 240,
+    "y": 20,
+    "w": 200,
+    "h": 180
+   }
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "Read back",
+   "props": {
+    "history": 400,
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "ylabel": "V"
+   },
+   "inputs": {},
+   "id": "trace",
+   "kind": "chart",
+   "x": 598,
+   "y": 150,
+   "panel": {
+    "x": 20,
+    "y": 220,
+    "w": 560,
+    "h": 200
+   }
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 20
+   },
+   "id": "n11",
+   "kind": "wait",
+   "x": 329,
+   "y": 213
+  },
+  {
+   "parent": "loop5",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 573.6,
+   "y": 213,
+   "panel": {
+    "x": 450,
+    "y": 20,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "daq_clear",
+   "x": 784,
+   "y": 89
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "daq_clear",
+   "x": 784,
+   "y": 149
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "channels"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "channels"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "task"
+   },
+   "bend": [
+    294,
+    91,
+    424
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "v",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n8",
+    "port": "task"
+   },
+   "bend": [
+    294,
+    155,
+    507
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "error out"
+   },
+   "to": {
+    "node": "n8",
+    "port": "error in"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "value"
+   },
+   "to": {
+    "node": "got",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "value"
+   },
+   "to": {
+    "node": "trace",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t0:put"
+   },
+   "bend": [
+    480,
+    64,
+    710.6
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop5",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop5",
+    "port": "t1:put"
+   },
+   "bend": [
+    563,
+    122,
+    716.6
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t0:out"
+   },
+   "to": {
+    "node": "n13",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop5",
+    "port": "t1:out"
+   },
+   "to": {
+    "node": "n14",
+    "port": "task"
+   }
+  }
+ ]
+}

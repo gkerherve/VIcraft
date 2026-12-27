@@ -5,7 +5,7 @@ import { blank, isCluster } from './clusters'
 import { add, descendants, newId, tidy } from './edit'
 import { isList } from './lists'
 import inside from './insides.json' with { type: 'json' }
-import { isLocal, type Doc, type Node, type Part, type Port, type Wire, home, isStructure, inputs, same, size, spec, wireType } from './model'
+import { isLocal, isProp, type Doc, type Node, type Part, type Port, type Wire, home, isStructure, inputs, same, size, spec, wireType } from './model'
 
 const isIn = (n: Node) => n.kind.endsWith('_control') || n.kind === 'wire_in'
 const isOut = (n: Node) => n.kind.endsWith('_indicator') || n.kind === 'wire_out'
@@ -86,7 +86,7 @@ export function create(doc: Doc, chosen: Set<string>, types: Record<string, stri
   if (top.some((n) => !same(home(n), at))) throw new Error('The selected blocks must all be in the same structure.')
   const all = descendants(doc, new Set(top.map((n) => n.id)))
   const local = doc.nodes.find((n) => all.has(n.id) && isLocal(n))
-  if (local) throw new Error(`The local variable “${local.label}” cannot go into a sub-VI: the control it stands for stays outside. Wire its value to a block instead.`)
+  if (local) throw new Error(`The ${isProp(local) ? 'Property Node' : 'local variable'} “${local.label}” cannot go into a sub-VI: the control it stands for stays outside. Wire its value to a block instead.`)
   const stuck = doc.nodes.find((n) => all.has(n.id) && spec(n.kind).panel)
   if (stuck) throw new Error(`“${stuck.label}” is inside the selected structure. It would leave the Front Panel, so move it out of the structure first, or select only the blocks around it.`)
 

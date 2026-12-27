@@ -1,0 +1,334 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "NI-DAQmx: record and find the frequency",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Channel",
+   "props": {
+    "style": "line",
+    "value": "SimDev1/ai0"
+   },
+   "inputs": {},
+   "id": "ch",
+   "kind": "str_control",
+   "x": 40,
+   "y": 91,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 200,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Samples",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 1000,
+    "min": 10,
+    "max": 100000
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_control",
+   "x": 141,
+   "y": 176,
+   "panel": {
+    "x": 240,
+    "y": 20,
+    "w": 170,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "minimum": -10,
+    "maximum": 10
+   },
+   "id": "n3",
+   "kind": "daq_ai",
+   "x": 150,
+   "y": 99
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 1000
+   },
+   "id": "n4",
+   "kind": "daq_timing",
+   "x": 251,
+   "y": 98
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples per channel": -1,
+    "timeout s": 60
+   },
+   "id": "n5",
+   "kind": "daq_read_samples",
+   "x": 344,
+   "y": 99
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "daq_clear",
+   "x": 445,
+   "y": 40
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "What was recorded",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "Sample",
+    "ylabel": "V"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 436,
+   "y": 117,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 560,
+    "h": 240
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "rate Hz": 1000
+   },
+   "id": "n8",
+   "kind": "sig_fft",
+   "x": 445,
+   "y": 163
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "array_maxmin",
+   "x": 587,
+   "y": 178
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "array_index",
+   "x": 670,
+   "y": 158
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Frequency (Hz)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "num_indicator",
+   "x": 753,
+   "y": 165,
+   "panel": {
+    "x": 430,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "ch",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "channels"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "task"
+   },
+   "to": {
+    "node": "n4",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "samples per channel"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "task"
+   },
+   "to": {
+    "node": "n5",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "task"
+   },
+   "to": {
+    "node": "n6",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "samples"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "samples"
+   },
+   "to": {
+    "node": "n8",
+    "port": "X"
+   },
+   "bend": [
+    410
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "amplitude"
+   },
+   "to": {
+    "node": "n9",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "frequency"
+   },
+   "to": {
+    "node": "n10",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "max index"
+   },
+   "to": {
+    "node": "n10",
+    "port": "index"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "element"
+   },
+   "to": {
+    "node": "f",
+    "port": "value"
+   }
+  }
+ ]
+}

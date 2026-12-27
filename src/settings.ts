@@ -7,14 +7,15 @@ import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './fa
 import { worded } from './art'
 import { formats } from './format'
 import { hasFormula } from './equation'
-import { isCoded, isLocal, type Node, type Wire, inputs, spec, typeName } from './model'
+import { properties, propertiesOf } from './looks'
+import { isCoded, isLocal, isProp, type Node, type Wire, inputs, spec, typeName } from './model'
 import { type MenuItem, clusterAt, edit, findPorts, get, set } from './store'
 import { isGraph, plotSettings } from './plotSettings'
 import { rename } from './subvi'
 
 const show = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
 const read = (s: string) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
-const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial']
+const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial', 'task']
 const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p === 'Loopback' ? 'Loopback (for testing)' : p.replace(/^\/dev\/(cu\.)?/, ''))
 
 /** All of the front panel in one look. */
@@ -37,11 +38,12 @@ export function settings(n: Node): (MenuItem | null)[] {
   if (s.panel && n.kind !== 'decor' || s.group === 'Sub-VIs' && n.kind !== 'subvi') out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
   if (isLocal(n)) {
     out.push({ text: 'Stands for', note: n.label || 'nothing yet', sub: () => get().doc.nodes.filter((q) => spec(q.kind).panel && q.kind !== 'decor').map((q) => ({ text: q.label, ticked: now().props.of === q.id, do: () => give({ of: q.id }) })) },
-      { text: n.kind === 'local_read' ? 'Change to write' : 'Change to read', do: () => edit((d) => { const free = E.remove(d, new Set(d.wires.filter((w) => w.from.node === n.id || w.to.node === n.id).map((w) => w.id))); return E.change(free, n.id, { kind: n.kind === 'local_read' ? 'local_write' : 'local_read' }) }) })
+      ...(isProp(n) ? [{ text: 'Property', note: properties.find((q) => q[0] === n.props.prop)?.[2], sub: () => { const of = get().doc.nodes.find((q) => q.id === now().props.of); return (of ? propertiesOf(of) : properties).map(([prop, , text]) => ({ text, ticked: now().props.prop === prop, do: () => give({ prop }) })) } }] : []),
+      { text: /_(read|get)$/.test(n.kind) ? 'Change to write' : 'Change to read', do: () => edit((d) => { const free = E.remove(d, new Set(d.wires.filter((w) => w.from.node === n.id || w.to.node === n.id).map((w) => w.id))); return E.change(free, n.id, { kind: ({ local_read: 'local_write', local_write: 'local_read', prop_get: 'prop_set', prop_set: 'prop_get' } as Record<string, string>)[n.kind] }) }) })
   }
   if (hasFormula(n.kind)) out.push({ text: 'Equation builder…', do: () => set({ equation: n.id }) })
   if (isCoded(n)) {
-    const types = [...carried.filter((t) => !['err', 'board', 'serial'].includes(t)), 'dbl', 'i32', 'bool', 'str'].sort((a, b) => a.length - b.length)
+    const types = [...carried.filter((t) => !['err', 'board', 'serial', 'task'].includes(t)), 'dbl', 'i32', 'bool', 'str'].sort((a, b) => a.length - b.length)
     out.push({ text: 'Add input', do: () => edit((d) => E.addName(d, n.id, 'ins')) }, { text: 'Add output', do: () => edit((d) => E.addName(d, n.id, 'outs')) })
     for (const [side, word] of [['ins', 'Input'], ['outs', 'Output']] as const) (n.props[side] as string[]).forEach((name, k) => out.push({ text: `${word} “${name}”`, note: side === 'outs' && n.props.types ? typeName(n.props.types[k] ?? 'dbl') : undefined, sub: () => [
       ...(side === 'outs' && n.props.types ? [...types.map((t): MenuItem => ({ text: typeName(t), ticked: (now().props.types[k] ?? 'dbl') === t, do: () => give({ types: now().props.outs.map((_: string, j: number) => (j === k ? t : now().props.types[j] ?? 'dbl')) }) })), null] : []),
@@ -168,4 +170,5 @@ export function eventName(label: string, name: (id: string) => string | undefine
 }
 
 /** For a control or an indicator: a local variable that stands for it. */
-export const localMenu = (n: Node): MenuItem[] => (n.kind === 'decor' ? [] : [{ text: 'Create a local variable', sub: () => ([['local_read', 'That reads it'], ['local_write', 'That writes it']] as const).map(([kind, text]) => ({ text, off: kind === 'local_read' && /^chart$|graph$/.test(n.kind), do: () => edit((d) => { const [next, q] = E.addLocal(d, n.id, kind); set({ selected: new Set([q.id]) }); return next }) })) }])
+export const localMenu = (n: Node): MenuItem[] => (n.kind === 'decor' ? [] : [{ text: 'Create a local variable', sub: () => ([['local_read', 'That reads it'], ['local_write', 'That writes it']] as const).map(([kind, text]) => ({ text, off: kind === 'local_read' && /^chart$|graph$/.test(n.kind), do: () => edit((d) => { const [next, q] = E.addLocal(d, n.id, kind); set({ selected: new Set([q.id]) }); return next }) })) },
+  { text: 'Create a property node', sub: () => propertiesOf(n).map(([prop, , text]) => ({ text, sub: () => ([['prop_set', 'That changes it'], ['prop_get', 'That reads it']] as const).map(([kind, text]) => ({ text, do: () => edit((d) => { const [next, q] = E.addLocal(d, n.id, kind, { prop }); set({ selected: new Set([q.id]) }); return next }) })) })) }])

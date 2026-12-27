@@ -302,3 +302,35 @@ with p.loop("for", p.ask("n", "Readings", (20, 20, 170, 74), whole("stepper", 1,
     held = l.keep(port); true = p.fn("sin", l.i / 8.0) * 2.0 + 5.0; line = p.join(p.text("VOLT "), p.o("num_to_str", true, 3), p.text(" V" + nl)); sent = p.o("serial_write", held, line)[0]; port2, got, err = p.o("serial_read_line", sent, p.text(nl)); end = l.then(held, port2)
     v = p.o("str_to_num", p.o("array_index", p.o("str_split", got, p.text(" ")), 1), 0.0); p.live(v, "c", "Read from the line", (20, 104, 560, 260), 500, ylabel="V"); p.words(got, "got", "Last line", (210, 20, 230, 74), "lcd"); vs = l.out(v, True); p.o("wait", 20)
 p.o("serial_close", end); p.show(p.fn("mean", vs), "mean", "Mean (V)", (450, 20, 130, 74), big(2)); p.save()
+
+# --- NI-DAQmx, on the pretend device
+p = B("NI-DAQmx: voltages on two channels, live", "daqmx-live"); ch = p.typed("ch", "Channels", (20, 20, 230, 64), "SimDev1/ai0:1"); rate = p.ask("rate", "Samples a second", (270, 20, 200, 64), num("stepper", 10, 100000, 1000)); t = p.o("daq_ai", ch, -10, 10)[0]
+t = p.o("daq_start", p.o("daq_timing", t, rate, 1000, 1)[0])[0]
+with p.loop("while") as l:
+    held = l.keep(t); t1, waves, _ = p.o("daq_read_waves", held, 200); p.o("graph", waves, id="g", label="Voltages", props=xy(names="ai0, ai1", xlabel="Time (s)", ylabel="V"), panel=(20, 104, 660, 320)); p.stop(l, (550, 20, 130, 64)); end = l.then(held, t1)
+p.o("daq_clear", end); p.save()
+
+p = B("NI-DAQmx: record and find the frequency", "daqmx-record"); ch = p.typed("ch", "Channel", (20, 20, 200, 64), "SimDev1/ai0"); n = p.ask("n", "Samples", (240, 20, 170, 64), whole("stepper", 10, 100000, 1000)); rate = 1000.0
+t = p.o("daq_timing", p.o("daq_ai", ch, -10, 10)[0], 1000, n)[0]; t, v, _ = p.o("daq_read_samples", t, -1, 60.0); p.o("daq_clear", t)
+p.plot(v, "g", "What was recorded", (20, 104, 560, 240), "graph", xlabel="Sample", ylabel="V"); freq, amp = p.o("sig_fft", v, 1000); p.show(p.o("array_index", freq, p.o("array_maxmin", amp)[1]), "f", "Frequency (Hz)", (430, 20, 150, 74), big(1)); p.save()
+
+p = B("NI-DAQmx: thermocouple with an alarm", "daqmx-thermocouple"); t = p.o("daq_tc", p.typed("ch", "Channel", (20, 20, 200, 64), "SimDev1/ai0"), 0, 100, 1)[0]; most = p.ask("most", "Alarm above (°C)", (20, 104, 200, 86), num("slider", 20, 30, 24))
+with p.loop("while") as l:
+    held = l.keep(t); t1, c, _ = p.o("daq_read", held); p.show(c, "c", "Now (°C)", (20, 210, 200, 200), num("thermometer", 10, 40)); p.lamp(c > l.into(most), "hot", "Too warm", (240, 20, 110, 130), "bulb", on="#e02a2a"); p.live(c, "trace", "Temperature", (240, 160, 440, 250), 600, ylabel="°C"); p.stop(l, (550, 20, 130, 64), 100); end = l.then(held, t1)
+p.o("daq_clear", end); p.save()
+
+p = B("NI-DAQmx: put out a voltage and read it back", "daqmx-loopback"); a, b = p.o("daq_ao", p.text("SimDev1/ao2"), 0, 5)[0], p.o("daq_ai", p.text("SimDev1/ai2"), 0, 5)[0]
+with p.loop("while") as l:
+    x, y = l.keep(a), l.keep(b); v = p.ask("v", "Put out (V)", (20, 20, 200, 180), num("knob", 0, 5, 2)); x1, e = p.o("daq_write", x, v); y1, got, _ = p.o("daq_read", y, 10.0, e); p.show(got, "got", "Read back (V)", (240, 20, 200, 180), num("meter", 0, 5)); p.live(got, "trace", "Read back", (20, 220, 560, 200), 400, ylabel="V"); p.stop(l, (450, 20, 130, 64), 20); ex, ey = l.then(x, x1), l.then(y, y1)
+p.o("daq_clear", ex); p.o("daq_clear", ey); p.save()
+
+# --- Property Nodes
+p = B("Basics: change the panel while it runs", "basics-properties")
+def prop(p, of, what, v): p.o("prop_set", v, props=dict({"of": of, "prop": what}))
+with p.loop("while") as l:
+    t = p.ask("t", "Temperature (°C)", (20, 20, 200, 86), num("slider", 0, 100, 40)); shown = p.flip("adv", "More settings", (240, 20, 130, 74), value=True); lock = p.flip("lock", "Locked", (390, 20, 130, 74))
+    p.show(t, "g", "Now", (20, 120, 200, 220), num("gauge", 0, 100)); p.ask("gain", "Gain", (240, 120, 130, 74), num("stepper", 0, 10, 1)); p.ask("mode", "Mode", (390, 120, 170, 74), dict(style="ring", value=0, rep="i32", items="Slow, Fast"))
+    hot = t > 80.0; prop(p, "g", "blink", hot); prop(p, "g", "label", p.pick(p.text("TOO HOT"), hot, p.text("Now")))
+    for of in ("gain", "mode"): prop(p, of, "visible", shown)
+    prop(p, "t", "disabled", p.pick(2, lock, 0)); p.stop(l, (390, 230, 130, 64), 40)
+p.save()

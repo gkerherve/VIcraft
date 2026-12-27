@@ -61,3 +61,26 @@ fn mistakes_are_named() {
     assert!(bad(json!([["s", "str_control", {"value": ""}], ["n", "num_const", {"value": 1}], ["w", "local_write", of("s")]]), &["n.value > w.value"]).contains("string"));
     assert!(bad(json!([["g", "graph"], ["r", "local_read", of("g")]]), &[]).contains("written"));
 }
+
+#[test]
+fn property_nodes() {
+    let prop = |of: &str, prop: &str| json!({"of": of, "prop": prop});
+    let p = program(json!([["n", "num_control", {"value": 7, "rep": "dbl", "min": 0, "max": 50}], ["f", "bool_const", {"value": false}], ["v", "prop_set", prop("n", "visible")],
+        ["i", "num_const", {"value": 80, "rep": "i32"}], ["m", "prop_set", prop("n", "max")], ["g", "prop_get", prop("n", "min")], ["a", "num_indicator", {"rep": "dbl"}],
+        ["l", "prop_get", prop("n", "label")], ["s", "str_indicator"]]), &["f.value > v.value", "i.value > m.value", "g.value > a.value", "l.value > s.value"]);
+    let app = App::default();
+    assert_eq!(app.call("check", json!({"program": p})).unwrap()["problems"], json!([]));
+    app.call("run", json!({"program": p})).unwrap();
+    let s = loop {
+        let s = app.call("snapshot", json!({})).unwrap();
+        if s["running"] == false { break s }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    };
+    // What is only read is not sent, and nothing of it is a value of the panel.
+    assert_eq!(s["looks"], json!({"n": {"visible": false, "max": 80.0}}));
+    assert_eq!((&s["values"]["a"], &s["values"]["s"], s["values"].as_object().unwrap().len()), (&json!(0.0), &json!("n"), 3));
+    let bad = |p: Json| run(&program(json!([["b", "bool_const", {"value": true}], ["n", "num_control", {"value": 7, "rep": "dbl"}], ["v", "prop_set", p]]), &["b.value > v.value"]), |_| ()).unwrap_err();
+    assert!(bad(prop("gone", "visible")).contains("belongs to"));
+    assert!(bad(prop("n", "nonsense")).contains("choose a property"));
+    assert!(bad(prop("n", "label")).contains("string"));
+}

@@ -9,6 +9,7 @@ import { pickPath } from './api'
 import { fromLine, isList, many, one, toLine } from './lists'
 import { findOther, inApp, playing } from './link'
 import { format, parse } from './format'
+import { dressed, type Looks } from './looks'
 import { looksMenu, settings, localMenu } from './settings'
 import { itemsOf, listed } from './faces'
 import { flags, pulled, scales } from './art'
@@ -16,7 +17,7 @@ import { type Carry, type Entry, palette } from './Toolbars'
 import { Picture } from './pictures'
 import { ticks } from './draw'
 import { Plot } from './Plot'
-import { edit, get, set, setValue, toggleGrid, use, useLive, clusterAt } from './store'
+import { edit, findPorts, get, set, setValue, toggleGrid, use, useLive, clusterAt } from './store'
 import { blank, isCluster, parts } from './clusters'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -118,6 +119,12 @@ function Bar({ n, value }: { n: Node; value: number }) {
 }
 
 /** One of several words; the value is its number, from 0. */
+/** The name of a serial port, with those of this computer to choose from. */
+function PortName({ n, value }: { n: Node; value: string }) {
+  const ports = use((s) => s.ports.serial)
+  return <><input className="text one" list={`list${n.id}`} value={value} aria-label={n.label} onFocus={findPorts} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
+    <datalist id={`list${n.id}`}>{ports.map((t) => <option key={t} value={t} />)}</datalist></>
+}
 function Choices({ n, value }: { n: Node; value: number }) {
   const items = itemsOf(n.props), at = Math.round(value), control = n.kind === 'num_control'
   if (n.props.style === 'radio') return <div className="radio" role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}><i />{t}</button>)}</div>
@@ -179,7 +186,7 @@ function Decoration({ n, open, setOpen }: { n: Node; open: boolean; setOpen: (on
 }
 
 function Bool({ n, value }: { n: Node; value: boolean }) {
-  const { style, action, text } = n.props
+  const { style, action, texts } = n.props, text = texts?.[+!!value] || n.props.text
   const name = `${n.label}: ${value ? 'on' : 'off'}`, on = value ? 'on' : ''
   if (style === 'led' || style === 'square') return n.kind === 'bool_indicator' ? <div className={`led ${style} ${on}`} role="status" aria-label={name} /> : <button className={`led ${style} ${on}`} aria-pressed={!!value} aria-label={n.label} onClick={() => setValue(n.id, action === 'latch' || !value, action === 'latch')} />
   const latch = action === 'latch', off = n.kind === 'bool_indicator'
@@ -319,6 +326,7 @@ function Face({ n }: { n: Node }) {
       return <Bool n={n} value={!!v} />
     case 'str_control':
       if (n.props.style === 'path' || n.props.style === 'folder') return <div className="path"><input className="text" value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />{inApp && <button onClick={async () => { const p = await pickPath(n.props.style === 'folder'); if (p) setValue(n.id, p) }}>Browse…</button>}</div>
+      if (n.props.style === 'port') return <PortName n={n} value={v ?? ''} />
       if (n.props.style === 'combo') return <><input className="text one" list={`list${n.id}`} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} /><datalist id={`list${n.id}`}>{itemsOf(n.props).map((t) => <option key={t} value={t} />)}</datalist></>
       if (n.props.style === 'line' || n.props.style === 'password' || n.props.style === 'search') return <input className={`text one ${n.props.style}`} type={n.props.style === 'password' ? 'password' : 'text'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
       return <textarea className={`text ${n.props.style ?? ''}`} spellCheck={n.props.style !== 'code'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
@@ -336,7 +344,9 @@ function Face({ n }: { n: Node }) {
   }
 }
 
-function Widget({ n }: { n: Node }) {
+function Widget({ n: drawn }: { n: Node }) {
+  // As Property Nodes have made it look.
+  const now = useLive((l) => (l.looks?.[drawn.id] ? JSON.stringify(l.looks[drawn.id]) : '')), [n, l] = useMemo(() => { const l: Looks = now ? JSON.parse(now) : {}; return [dressed(drawn, now ? l : undefined), l] }, [drawn, now])
   // What has no look of its own has the theme's.
   const worn = use((s) => s.theme), skin = n.props.skin || (n.kind !== 'decor' ? themeOf(worn).skin : '')
   /** The text of a decoration is being changed. */
@@ -376,7 +386,7 @@ function Widget({ n }: { n: Node }) {
     findOther(n.id)
   }
   return (
-    <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''}`} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
+    <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''} ${l.visible === false ? 'gone' : ''} ${l.disabled ? `barred ${l.disabled === 2 ? 'greyed' : ''}` : ''} ${l.blink ? 'blinks' : ''}`} title={l.tip || undefined} inert={running && (!!l.disabled || l.visible === false)} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
       onContextMenu={(e) => { if (playing) return e.preventDefault(); if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }, ...localMenu(n)]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       {n.kind !== 'decor' && <label>{n.label}</label>}
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running && !playing) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>

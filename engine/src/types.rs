@@ -39,7 +39,8 @@ fn meet(a: &Type, b: &Type) -> Option<Type> {
     }
 }
 fn fits(have: &Type, want: &Type) -> bool {
-    have == want || have.is_num() && want.is_num() && depth(have) == depth(want)
+    // A serial port also goes by its name.
+    matches!((have, want), (Type::Str, Type::Serial) | (Type::Serial, Type::Str)) || have == want || have.is_num() && want.is_num() && depth(have) == depth(want)
 }
 
 fn rep(n: &Node) -> Type {
@@ -174,6 +175,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     (Some(w), _) => fixed(w.clone())(h),
                     _ => Ok(None),
                 },
+                "prop" => match crate::looks::type_of(n) { Some(w) => fixed(w)(h), None => Ok(None) },
                 "N" => if h.is_num() { Ok(None) } else { Err("a number".into()) },
                 "L" => if *h.leaf() == Type::Bool { Ok(None) } else { Err("a Boolean".into()) },
                 "E" => {
@@ -215,6 +217,8 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 },
                 "curve" => match h {
                     h if h.is_num() && (1..=2).contains(&depth(h)) => Ok(None),
+                    // Waveforms, one curve each.
+                    Type::Arr(c) if matches!(&**c, Type::Cluster(c) if c.len() == 3 && c.iter().all(Type::is_num) && depth(&c[0]) == 0 && depth(&c[1]) == 0 && depth(&c[2]) == 1) => Ok(None),
                     Type::Cluster(c) if c.len() == 3 && c.iter().all(Type::is_num) && depth(&c[0]) == 0 && depth(&c[1]) == 0 && (1..=2).contains(&depth(&c[2])) => Ok(None),
                     _ => Err("an array of numbers, or a cluster of x0, dx and that array".into()),
                 },
@@ -234,7 +238,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
 
 /// Whether it can be written down and read again: no connection to a device.
 fn written(t: &Type) -> bool {
-    match t { Type::Err | Type::Serial | Type::Board => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
+    match t { Type::Err | Type::Serial | Type::Board | Type::Task => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
 }
 /// The text of a Formula Node, read for what is wired to it.
 pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, String> {
@@ -274,6 +278,7 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
             "script" => script.get(p.name[4..].parse::<usize>().unwrap()).cloned(),
             "rep" => Some(rep(n)),
             "local" => target(g, n).and_then(|q| held(g, t, q)),
+            "prop" => crate::looks::type_of(n),
             "given" => Type::parse(n.text("type")),
             "T" => elem.clone(),
             "[T]" => elem.clone().map(Type::arr),

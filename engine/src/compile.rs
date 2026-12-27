@@ -35,7 +35,8 @@ impl Graph<'_> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Op {
     Fun(Fun),
-    ToDbl, ToI32,
+    ToDbl, ToI32, /// What an open serial port is called.
+    PortName,
     Wait, Metronome, Tick, Time,
     /// Generate User Event.
     Send,
@@ -54,6 +55,7 @@ pub enum Dev {
     BoardOpen(u32), AnalogRead, AnalogMany, DigitalRead, DigitalWrite, Pwm, Servo, Tone, StreamStart, StreamRead, StreamStop,
     Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite, Command, Info,
     FileWrite, FileRead, FileRow, FileTable, FileVamas,
+    Daq(crate::daq::Daq),
     /// One of `files::ALL`, and one of `ASKS`.
     File(u16), Ask(u16),
     /// One of `Compiled::pythons`; System Exec.
@@ -485,11 +487,12 @@ impl Builder<'_> {
         let f = self.g.feed.get(&key)?;
         let slot = *b.of.get(&f.source)?;
         let (Some(have), Some(want)) = (self.types.source.get(&f.source), self.types.sink.get(&key)) else { return Some(slot) };
-        if have == want || !have.is_num() {
+        let name = (have, want) == (&Type::Serial, &Type::Str);
+        if have == want || !have.is_num() && !name {
             return Some(slot);
         }
         self.report.coerced.push(format!("{}:{port}", self.g.nodes[node].id));
-        let op = if *want.leaf() == Type::I32 { Op::ToI32 } else { Op::ToDbl };
+        let op = if name { Op::PortName } else if *want.leaf() == Type::I32 { Op::ToI32 } else { Op::ToDbl };
         let out = b.slot(want.blank(), u32::MAX, Some(b.steps.len()));
         b.steps.push(Step { op, ins: [slot].into(), out: [out].into(), blank: [].into(), node: node as u32, caught: false, heavy: false });
         Some(out)
@@ -632,7 +635,25 @@ impl Builder<'_> {
         }
     }
 
+    /// Reads or writes how something on the front panel looks.
+    fn look(&mut self, n: &Node) -> Op {
+        let what = match types::target(self.g, n) {
+            None if n.id.contains('/') => "Property Nodes work in the main program, not yet in a sub-VI.",
+            None => "Right-click this Property Node and choose which control or indicator it belongs to.",
+            Some(_) if crate::looks::type_of(n).is_none() => "Right-click this Property Node and choose a property.",
+            Some(k) => {
+                let s = self.done.panel.val(&crate::looks::key(n), crate::looks::start(&self.g.nodes[k], n.text("prop")), crate::looks::draw(self.g, n));
+                return if n.kind == "prop_get" { Op::ReadVal(s) } else { Op::ShowVal(s) };
+            }
+        };
+        self.bad.push(at(n, what));
+        Op::Tick
+    }
+
     fn op(&mut self, n: &Node, k: usize) -> Op {
+        if n.kind.starts_with("prop_") {
+            return self.look(n);
+        }
         if n.kind.starts_with("local_") {
             return self.local(n);
         }
@@ -691,6 +712,7 @@ impl Builder<'_> {
                 Op::ReadVal(p.val(&n.id, v, Draw::Plain))
             }
             "serial_open" => Op::Dev(Dev::SerialOpen(port(&mut self.done))),
+            k if let Some(d) = crate::daq::Daq::of(k) => Op::Dev(Dev::Daq(d)),
             "serial_write" => Op::Dev(Dev::SerialWrite),
             "serial_read" => Op::Dev(Dev::SerialRead),
             "serial_read_line" => Op::Dev(Dev::SerialReadLine),

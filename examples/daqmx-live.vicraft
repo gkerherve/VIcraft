@@ -1,0 +1,334 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "NI-DAQmx: voltages on two channels, live",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Channels",
+   "props": {
+    "style": "line",
+    "value": "SimDev1/ai0:1"
+   },
+   "inputs": {},
+   "id": "ch",
+   "kind": "str_control",
+   "x": 40,
+   "y": 72,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 230,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Samples a second",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 1000,
+    "min": 10,
+    "max": 100000
+   },
+   "inputs": {},
+   "id": "rate",
+   "kind": "num_control",
+   "x": 141,
+   "y": 157,
+   "panel": {
+    "x": 270,
+    "y": 20,
+    "w": 200,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "minimum": -10,
+    "maximum": 10
+   },
+   "id": "n3",
+   "kind": "daq_ai",
+   "x": 150,
+   "y": 80
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples per channel": 1000,
+    "sample mode": 1
+   },
+   "id": "n4",
+   "kind": "daq_timing",
+   "x": 285,
+   "y": 79
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "daq_start",
+   "x": 378,
+   "y": 80
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop6",
+   "kind": "while",
+   "x": 461,
+   "y": 40,
+   "w": 241,
+   "h": 193,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 45,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "samples per channel": 200
+   },
+   "id": "n7",
+   "kind": "daq_read_waves",
+   "x": 511,
+   "y": 80
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Voltages",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "ai0, ai1",
+    "xlabel": "Time (s)",
+    "ylabel": "V"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "graph",
+   "x": 594,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 660,
+    "h": 320
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n9",
+   "kind": "wait",
+   "x": 511,
+   "y": 157
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 575,
+   "y": 157,
+   "panel": {
+    "x": 550,
+    "y": 20,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "daq_clear",
+   "x": 745,
+   "y": 80
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "ch",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "channels"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "task"
+   },
+   "to": {
+    "node": "n4",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "rate",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "rate Hz"
+   },
+   "bend": [
+    253
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "task"
+   },
+   "to": {
+    "node": "n5",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "task"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "waveforms"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "task"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:put"
+   },
+   "bend": [
+    559,
+    64,
+    687
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "t0:out"
+   },
+   "to": {
+    "node": "n11",
+    "port": "task"
+   }
+  }
+ ]
+}

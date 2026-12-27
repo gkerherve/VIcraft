@@ -17,7 +17,22 @@ pub struct Settings {
     flow: FlowControl,
 }
 
+/// VISA calls COM3 "ASRL3::INSTR".
+pub fn plain(name: &str) -> String {
+    let name = name.trim();
+    let n = name.strip_suffix("::INSTR").unwrap_or(name);
+    match n.strip_prefix("ASRL") {
+        Some(k) if !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()) => format!("COM{k}"),
+        Some(k) if k.starts_with('/') => k.into(),
+        _ => name.into(),
+    }
+}
+
 impl Settings {
+    /// As VISA opens one that nobody set up.
+    pub fn named(port: &str) -> Settings {
+        Settings { port: port.into(), data: DataBits::Eight, parity: Parity::None, stop: StopBits::One, flow: FlowControl::None }
+    }
     pub fn of(n: &Node) -> Settings {
         Settings {
             port: n.text("port").into(),
@@ -55,6 +70,9 @@ impl Line {
         }
         if s.port.is_empty() {
             return Err("Choose a serial port.".into());
+        }
+        if s.port.contains("::") {
+            return Err(format!("“{}” is not a serial port. VIcraft reaches instruments by their serial port only (COM3 or /dev/cu…).", s.port));
         }
         let baud = u32::try_from(baud).ok().filter(|b| *b > 0).ok_or(format!("{baud} is not a baud rate."))?;
         let port = serialport::new(&s.port, baud).data_bits(s.data).parity(s.parity).stop_bits(s.stop).flow_control(s.flow)
@@ -108,9 +126,13 @@ impl Line {
         }
     }
 
-    pub fn read(&mut self, count: i32, ms: i32, halt: &AtomicBool) -> Result<String, String> {
+    /// `line`: a line feed ends it before all bytes are there, as with VISA.
+    pub fn read(&mut self, count: i32, ms: i32, line: bool, halt: &AtomicBool) -> Result<String, String> {
         let n = count.max(0) as usize;
-        self.until(ms, halt, &format!("{n} bytes"), |g| (g.len() >= n).then_some(n)).map(text)
+        self.until(ms, halt, &format!("{n} bytes"), |g| {
+            let end = if line { g.iter().take(n).position(|b| *b == b'\n').map(|k| k + 1) } else { None };
+            end.or((g.len() >= n).then_some(n))
+        }).map(text)
     }
 
     /// Up to and without `end` (and without a carriage return before it).

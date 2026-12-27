@@ -55,7 +55,7 @@ export function Help() {
   const part = at.sub ? doc.subs?.[at.sub] : undefined
   const n = find(at.node) ?? (at.kind ? ({ id: '', kind: at.kind, x: 0, y: 0, label: '', parent: null, frame: 0, inputs: {}, props: { ...spec(at.kind).props }, ports: part && portsOf(part) } as Node) : undefined)
   let title = 'Help', body = <p>Point at a block, a wire or a tool.</p>
-  const value = (k: string) => (live && k in live && !['board', 'serial', 'err'].includes(types[k]) ? <output> = {brief(live[k])}</output> : null)
+  const value = (k: string) => (live && k in live && !['board', 'serial', 'task', 'err'].includes(types[k]) ? <output> = {brief(live[k])}</output> : null)
   if (wire) {
     const k = `${wire.from.node}:${wire.from.port}`, wrong = problems.find((p) => p.wire === wire.id)?.message
     title = 'Wire'

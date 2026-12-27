@@ -233,6 +233,9 @@ enum Ty {
     File,
     /// A VISA resource: a serial port.
     Visa,
+    /// A task of NI-DAQmx, and a waveform: start, spacing and samples.
+    Task,
+    Wave,
     Arr(usize, Box<Ty>),
     Cluster(Vec<(String, Ty)>),
     Ref,
@@ -311,7 +314,8 @@ impl Types {
                 Ty::Cluster((0..short(b, &mut p)?).map(|_| at(short(b, &mut p)?)).collect::<Option<_>>()?)
             }
             0x54 if u16_at(b, 0) == Some(6) => Ty::Time,
-            0x70 => match u16_at(b, 0) { Some(2) => Ty::File, Some(14) => Ty::Visa, _ => Ty::Ref },
+            0x54 if u16_at(b, 0) == Some(3) => Ty::Wave,
+            0x70 => match u16_at(b, 0) { Some(2) => Ty::File, Some(14) => Ty::Visa, Some(0x15) if b.get(3..).is_some_and(|q| q.starts_with(b"Task") || q.starts_with(b"DAQmx")) => Ty::Task, _ => Ty::Ref },
             0xf1 => {
                 let mut p = 8;
                 for _ in 0..u32_at(b, 4)? {
@@ -334,8 +338,10 @@ fn wire_type(t: &Ty) -> Option<String> {
         Ty::Num(1..=3 | 5 | 6) | Ty::Enum(..) => "i32".into(),
         Ty::Num(_) | Ty::Time => "dbl".into(),
         Ty::Bool(_) => "bool".into(),
-        Ty::Str | Ty::Path | Ty::File => "str".into(),
-        Ty::Visa => "serial".into(),
+        // A serial port goes by its name until it is opened.
+        Ty::Str | Ty::Path | Ty::File | Ty::Visa => "str".into(),
+        Ty::Task => "task".into(),
+        Ty::Wave => "{t0:dbl,dt:dbl,Y:[dbl]}".into(),
         Ty::Arr(n, t) => format!("{}{}{}", "[".repeat(*n), wire_type(t)?, "]".repeat(*n)),
         Ty::Cluster(_) if is_error(t) => "err".into(),
         Ty::Cluster(q) => format!("{{{}}}", q.iter().map(|q| wire_type(&q.1)).collect::<Option<Vec<_>>>()?.join(",")),
@@ -353,7 +359,7 @@ fn named(t: &Ty) -> Option<String> {
 /// What VIcraft's cluster and array controls can hold.
 fn shown(t: &Ty) -> bool {
     match t {
-        Ty::Num(_) | Ty::Enum(..) | Ty::Bool(_) | Ty::Str | Ty::Path => true,
+        Ty::Num(_) | Ty::Enum(..) | Ty::Bool(_) | Ty::Str | Ty::Path | Ty::Visa => true,
         Ty::Arr(1 | 2, t) => shown(t) && !matches!(**t, Ty::Arr(..)),
         Ty::Cluster(q) => !is_error(t) && !q.is_empty() && q.iter().all(|q| shown(&q.1)),
         _ => false,
@@ -362,7 +368,7 @@ fn shown(t: &Ty) -> bool {
 fn nothing(t: &Ty) -> Value {
     match t {
         Ty::Bool(_) => json!(false),
-        Ty::Str | Ty::Path => json!(""),
+        Ty::Str | Ty::Path | Ty::Visa => json!(""),
         Ty::Arr(..) => json!([]),
         Ty::Cluster(q) => json!(q.iter().map(|q| nothing(&q.1)).collect::<Vec<_>>()),
         _ => json!(0),
@@ -405,6 +411,11 @@ fn constant(t: &Ty, b: &[u8]) -> Option<(Value, usize)> {
         Ty::Str => {
             let n = u32_at(b, 0).unwrap_or(0);
             (json!(text(b.get(4..4 + n).unwrap_or(&[]))), 4 + n)
+        }
+        // One without a name is only four or six zeros.
+        Ty::Visa => {
+            let n = u32_at(b, 0).unwrap_or(0);
+            (json!(b.get(4..4 + n).map_or(String::new(), text)), (4 + n).min(b.len()))
         }
         Ty::Path => {
             if b.len() < 12 {
@@ -593,9 +604,10 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
         1902 => ("table_transpose", &[(1, "table"), (0, "transposed")]),
         1903 => ("array_sum", &[(1, "array"), (0, "sum")]),
         1907 => ("array_maxmin", &[(0, "array"), (1, "max"), (2, "max index"), (3, "min"), (4, "min index")]),
+        2308 => ("", &[(11, "name"), (8, "error in"), (3, ">name"), (0, ">error in")]),
         1922 => ("serial_close", &[(11, "port"), (8, "error in"), (0, "error out")]),
         1925 => ("serial_read", &[(11, "port"), (10, "byte count"), (8, "error in"), (3, "port"), (2, "text"), (1, "read"), (0, "error out")]),
-        1926 => ("serial_write", &[(11, "port"), (10, "text"), (8, "error in"), (3, "port"), (1, "written"), (0, "error out")]),
+        1926 => ("serial_write", &[(11, "port"), (10, "text"), (8, "error in"), (3, "port"), (2, "written"), (0, "error out")]),
         2302 => ("serial_flush", &[(11, "port"), (8, "error in"), (3, "port"), (0, "error out")]),
         8100 => ("date_text", &[(3, "time format string"), (2, "time stamp"), (0, "date/time string")]),
         _ => return None,
@@ -692,6 +704,8 @@ struct Import<'a, 's> {
     shown: HashSet<usize>,
     /// The control or indicator on the diagram for each such object, by its number.
     on_panel: HashMap<i64, String>,
+    /// Shift registers to come: the loop, and the register.
+    feedback: Vec<(String, Value)>,
     lost: usize,
     /// Blocks that only hand on what they get, such as Close File.
     pass: HashSet<String>,
@@ -767,6 +781,20 @@ impl Import<'_, '_> {
         }
     }
 
+    /// Which block each thing on the panel becomes. Event Structures and
+    /// Property Nodes name it by itself, by what it holds or by its type definition.
+    fn panel_names(&mut self) {
+        let (t, Some(p)) = (self.t, self.panel) else { return };
+        for term in (0..t.all.len()).filter(|&k| t.class(k) == 22) {
+            let Some(&dco) = t.field(term, DCO).and_then(|q| t.all[q].id).and_then(|q| p.by_id.get(&q)) else { continue };
+            let mut q = dco;
+            for _ in 0..6 {
+                if let Some(k) = p.all[q].id { self.on_panel.insert(k as i64, format!("n{term}")); }
+                match p.object(q, DDO).or_else(|| (p.class(q) == 100).then(|| p.list(q, PARTS).into_iter().find(|&q| (78..=105).contains(&p.class(q)))).flatten()) { Some(next) if next != q => q = next, _ => break }
+            }
+        }
+    }
+
     fn control(&mut self, at: Place, term: usize) {
         let t = self.t;
         let id = format!("n{term}");
@@ -789,10 +817,6 @@ impl Import<'_, '_> {
             let Some(q) = p.object(ddo, DDO).or_else(|| p.list(ddo, PARTS).into_iter().find(|&q| (78..=105).contains(&p.class(q)))) else { break };
             ddo = q;
         }
-        // Event Structures and Property Nodes name it by any of these.
-        for q in [Some(dco), p.object(dco, DDO), Some(ddo)].into_iter().flatten() {
-            if let Some(k) = p.all[q].id { self.on_panel.insert(k as i64, id.clone()); }
-        }
         let class = p.class(ddo);
         let label = p.list(ddo, PARTS).into_iter().filter(|&q| p.class(q) == 10).find_map(|q| p.words(q)).or_else(|| ty.as_ref().map(|t| t.1.clone())).unwrap_or_default();
         let kind_of = ty.map(|t| t.0).unwrap_or_else(|| match class {
@@ -813,6 +837,7 @@ impl Import<'_, '_> {
                 props = json!({ "auto": true });
                 match &kind_of {
                     Ty::Cluster(q) if q.len() == 2 && q.iter().all(|q| many(&q.1)) => ("xy_graph".to_string(), 300.0, 220.0),
+                    Ty::Wave => ("graph".into(), 300.0, 220.0),
                     Ty::Arr(1, t) if matches!(&**t, Ty::Cluster(_)) => ("xy_graph".into(), 300.0, 220.0),
                     Ty::Arr(..) => ("graph".into(), 300.0, 220.0),
                     _ => ("chart".into(), 300.0, 220.0),
@@ -854,8 +879,8 @@ impl Import<'_, '_> {
                 }
                 (format!("bool_{side}"), 110.0, 70.0)
             }
-            Ty::Str | Ty::Path => {
-                props = json!({ "value": "", "style": if indicator { "shown" } else if kind_of == Ty::Path { "path" } else { "text" } });
+            Ty::Str | Ty::Path | Ty::Visa => {
+                props = json!({ "value": "", "style": if indicator { "shown" } else if kind_of == Ty::Visa { "port" } else if kind_of == Ty::Path { "path" } else { "text" } });
                 (format!("str_{side}"), 200.0, 64.0)
             }
             Ty::Arr(..) if indicator => ("array_indicator".into(), 130.0, 180.0),
@@ -916,14 +941,10 @@ impl Import<'_, '_> {
         let (kind, props) = match (&ty, constant(&ty, &raw)) {
             (Ty::Num(_) | Ty::Enum(..), Some((v, _))) => ("num_const", json!({ "rep": wire_type(&ty), "value": v })),
             (Ty::Bool(_), Some((v, _))) => ("bool_const", json!({ "value": v })),
-            (Ty::Str | Ty::Path, Some((v, _))) => ("str_const", json!({ "value": v })),
+            (Ty::Str | Ty::Path | Ty::Visa, Some((v, _))) => ("str_const", json!({ "value": v })),
             (Ty::Arr(1, q), v) if matches!(**q, Ty::Num(_) | Ty::Enum(..) | Ty::Bool(_) | Ty::Str | Ty::Path) => ("array_const", json!({ "type": wire_type(&ty), "value": v.map_or(json!([]), |v| v.0) })),
             (Ty::Arr(2, q), v) if matches!(**q, Ty::Num(_) | Ty::Bool(_) | Ty::Str) => ("array_const", json!({ "type": wire_type(&ty), "value": v.map_or(json!([]), |v| v.0) })),
             (Ty::Cluster(_), v) if shown(&ty) => ("cluster_const", json!({ "type": named(&ty), "value": v.map_or_else(|| nothing(&ty), |v| v.0) })),
-            (Ty::Visa, _) => {
-                self.mute.insert(term);
-                return;
-            }
             _ if is_error(&ty) => ("wire_in", json!({ "type": "err" })),
             _ => return self.missing(at, &id, "Constant", [x, y], &[term]),
         };
@@ -1040,6 +1061,8 @@ impl Import<'_, '_> {
                     self.join(at, (&ask, "path"), (&id, "path"));
                 }
                 match number {
+                    // VISA Read ends at a line feed, and waits ten seconds.
+                    1925 => self.nodes[k]["inputs"] = json!({ "line feed ends it": true, "timeout ms": 10000 }),
                     1539 | 1540 => {
                         let of = on(self, 1).map_or(Some(json!("\t")), |q| self.constant_into(q));
                         let first = if number == 1539 { 1 } else { 0 };
@@ -1170,6 +1193,67 @@ impl Import<'_, '_> {
                     self.end(out, &one, "element");
                 }
             }
+            // The two halves of a Feedback Node: a shift register of the loop they are in.
+            330 | 368 => {
+                let shift = if class == 330 { Some(o) } else { t.object(o, 596) }.map(|q| format!("f{q}"));
+                let home = at.parent.filter(|p| self.nodes.iter().any(|n| n["id"] == *p && matches!(n["kind"].as_str(), Some("while" | "for"))));
+                let (first, more) = terms.split_first().map(|(q, r)| (*q, r)).unwrap_or((o, &[]));
+                match (shift, home) {
+                    (Some(shift), Some(home)) if !more.iter().any(|q| self.wired.contains(q)) => {
+                        if class == 330 {
+                            let n = self.nodes.iter_mut().find(|n| n["id"] == home).unwrap();
+                            let y = (b[1] * SCALE).min(n["h"].as_f64().unwrap_or(60.0) - 20.0).max(20.0);
+                            self.feedback.push((home.to_string(), json!({ "id": shift, "kind": "shift", "y": y.round(), "index": false })));
+                            self.end(first, home, format!("{shift}:get"));
+                        } else {
+                            self.end(first, home, format!("{shift}:put"));
+                        }
+                    }
+                    _ => self.missing(at, &id, "Feedback Node", place, &terms),
+                }
+            }
+            // Replace Array Subset: each row an index and what goes there.
+            185 | 189 if self.dco(terms[0]).is_some() && {
+                let whole = |s: &Self, tag| t.object(o, tag).and_then(|d| s.dco_term(d, &terms)).is_some_and(|q| flat(s, q));
+                whole(self, if class == 185 { 307 } else { 309 })
+            } => {
+                let term = |s: &Self, tag: i32| t.object(o, tag).and_then(|d| s.dco_term(d, &terms));
+                let on = |s: &Self, q: Option<usize>| q.filter(|q| s.wired.contains(q));
+                let rows: Vec<usize> = t.list(o, 51).into_iter().filter_map(|d| self.dco_term(d, &terms)).collect();
+                if class == 185 {
+                    let (from, to) = (term(self, 307), term(self, 49));
+                    let pairs: Vec<(usize, usize)> = rows.chunks(2).filter(|c| c.len() == 2).map(|c| if self.dco(c[0]).is_some_and(|d| t.flags(d) & 0x40_0000 != 0) { (c[1], c[0]) } else { (c[0], c[1]) }).filter(|p| self.wired.contains(&p.0)).collect();
+                    if pairs.is_empty() || pairs.iter().any(|p| !self.wired.contains(&p.1) || array(self, p.0)) {
+                        return self.missing(at, &id, "Replace Array Subset", place, &terms);
+                    }
+                    let mut before = String::new();
+                    for (k, (new, index)) in pairs.iter().enumerate() {
+                        let one = if k == 0 { id.clone() } else { format!("{id}r{k}") };
+                        self.put(at, &one, "array_replace", x + 40.0 * k as f64, y, "", json!({}));
+                        if k > 0 { self.join(at, (&before, "array"), (&one, "array")) } else if let Some(q) = from { self.end(q, &one, "array") }
+                        self.end(*new, &one, "new element");
+                        self.end(*index, &one, "index");
+                        before = one;
+                    }
+                    if let Some(q) = to { self.end(q, &before, "array") }
+                } else {
+                    let (from, to, gone, length) = (term(self, 309), term(self, 49), on(self, term(self, 57)), on(self, term(self, 130)));
+                    let Some(&index) = rows.first().filter(|q| rows.len() == 1 && self.wired.contains(q)) else { return self.missing(at, &id, "Delete From Array", place, &terms) };
+                    self.put(at, &id, "array_delete", x, y, "", json!({}));
+                    for (q, p) in [(from, "array"), (to, "array"), (Some(index), "index"), (length, "length")] {
+                        if let Some(q) = q { self.end(q, &id, p) }
+                    }
+                    if let Some(q) = gone.filter(|&q| array(self, q)) {
+                        self.end(q, &id, "deleted");
+                    } else if let Some(q) = gone {
+                        let part = format!("{id}g");
+                        self.put(at, &part, "array_index", x + 40.0, y + 34.0, "", json!({}));
+                        for (q, p) in [(from, "array"), (Some(index), "index"), (Some(q), "element")] {
+                            if let Some(q) = q { self.end(q, &part, p) }
+                        }
+                    }
+                }
+            }
             276 if left.len() == 2 && right.len() == 1 => self.simple(at, &id, "array_init", place, &[(left[0], "element"), (left[1], "size"), (right[0], "array")]),
             72 if left.len() == 3 && right.len() == 1 && flat(self, left[0]) => self.simple(at, &id, "array_subset", place, &[(left[0], "array"), (left[1], "index"), (left[2], "length"), (right[0], "subarray")]),
             74 => self.formula(at, o, &id, place, &terms),
@@ -1180,6 +1264,7 @@ impl Import<'_, '_> {
                 self.put(at, &id, if self.is_input(q) { "local_write" } else { "local_read" }, x, y, "", json!({ "of": "", "called": of }));
                 self.end(q, &id, "value");
             }
+            140 => self.property(at, o, &id, place, &terms),
             108 => self.compound(at, o, &id, place, &terms),
             214 => self.event_data(at, o, &id, place, &terms),
             147 if terms.len() > 5 => {
@@ -1220,6 +1305,7 @@ impl Import<'_, '_> {
                     _ => self.missing(at, &id, "Index Array", place, &terms),
                 }
             }
+            49 | 197 if name.starts_with("DAQmx ") && self.daqmx(at, o, &id, &name, place, &terms) => {}
             49 | 197 => self.call(at, &id, &name, place, &terms),
             _ => {
                 let title = match class {
@@ -1244,6 +1330,10 @@ impl Import<'_, '_> {
         self.wires.push(json!({ "id": format!("{}_{}_{}", from.0, to.0, self.wires.len()), "parent": at.parent, "frame": at.frame, "from": { "node": from.0, "port": from.1 }, "to": { "node": to.0, "port": to.1 } }));
     }
     /// The constant wired to a terminal, if it is one.
+    /// The terminal of a block that belongs to this part of it.
+    fn dco_term(&self, dco: usize, terms: &[usize]) -> Option<usize> {
+        terms.iter().copied().find(|&q| self.dco(q) == Some(dco))
+    }
     fn constant_into(&self, term: usize) -> Option<Value> {
         let t = self.t;
         let s = (0..t.all.len()).find(|&k| t.class(k) == 23 && t.list(k, TERMS).contains(&term))?;
@@ -1318,6 +1408,9 @@ impl Import<'_, '_> {
     /// Joins what goes in to what comes out where a block only hands it on, and
     /// finds what each local variable stands for.
     fn finish(&mut self) {
+        for (home, q) in std::mem::take(&mut self.feedback) {
+            if let Some(all) = self.nodes.iter_mut().find(|n| n["id"] == home.as_str()).and_then(|n| n["tunnels"].as_array_mut()) { all.push(q) }
+        }
         let into = |wires: &[Value], node: &str, port: &str| wires.iter().find(|w| w["to"]["node"] == node && w["to"]["port"].as_str().is_some_and(|p| p.trim_start_matches('=') == port)).map(|w| w["from"].clone());
         for k in 0..self.wires.len() {
             let mut from = self.wires[k]["from"].clone();
@@ -1360,6 +1453,11 @@ impl Import<'_, '_> {
         let (mut lost, mut switches) = (vec![], HashSet::new());
         for n in self.nodes.iter_mut().filter(|n| n["kind"].as_str().is_some_and(|k| k.starts_with("local_"))) {
             let name = n["props"]["called"].as_str().unwrap_or("").to_string();
+            // A Property Node knew it by its number.
+            if let Some(of) = n["props"]["of"].as_str().filter(|s| !s.is_empty()) {
+                switches.insert(of.to_string());
+                continue;
+            }
             n["props"].as_object_mut().unwrap().remove("called");
             match known.iter().find(|k| k.0 == plain(&name)) {
                 Some(k) => {
@@ -1447,7 +1545,6 @@ impl Import<'_, '_> {
         }
         if let Some((kind, ports)) = library(name) {
             let found: Vec<(usize, Option<&str>)> = terms.iter().filter(|q| self.wired.contains(q)).map(|&q| (q, ports.iter().find(|p| called(self, q).to_lowercase().starts_with(&p.0.to_lowercase())).map(|p| p.1))).collect();
-            let port_name = |s: &Self, q: usize| s.is_input(q) && called(s, q).to_lowercase().starts_with("visa");
             // One in, one out: there the names, which some files leave out, are not needed.
             let mut found = found;
             if kind == "str_trim" && found.len() == 2 && self.is_input(found[0].0) != self.is_input(found[1].0) && found.iter().all(|&(q, _)| self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| t.0 == Ty::Str)) {
@@ -1455,16 +1552,13 @@ impl Import<'_, '_> {
                     f.1 = Some(if self.is_input(f.0) { "string" } else { "trimmed" });
                 }
             }
-            if found.iter().all(|&(q, p)| p.is_some() || kind == "serial_open" && self.is_input(q)) {
+            if kind == "serial_open" {
+                return self.serial(at, id, place, &found);
+            }
+            if found.iter().all(|&(_, p)| p.is_some()) {
                 self.put(at, id, kind, place[0], place[1], "", json!({}));
                 for (q, p) in found {
-                    match p {
-                        Some(p) if !(port_name(self, q)) => self.end(q, id, p),
-                        _ => {}
-                    }
-                }
-                if kind == "serial_open" {
-                    self.say("choose the serial port on Configure Serial Port: right-click it. Data bits, parity and flow control are left out.".into());
+                    self.end(q, id, p.unwrap());
                 }
                 return;
             }
@@ -1497,6 +1591,232 @@ impl Import<'_, '_> {
             }
         }
         self.missing(at, id, if name.is_empty() { "Sub-VI" } else { name }, place, terms);
+    }
+
+    /// A Property Node: one block of VIcraft's for each of its rows.
+    fn property(&mut self, at: Place, o: usize, id: &str, place: [f64; 2], terms: &[usize]) {
+        let t = self.t;
+        let class = String::from_utf8_lossy(t.data(o, 165)).into_owned();
+        let class = class.trim_end_matches(" (strict)").to_string();
+        let rows: Vec<usize> = terms.iter().copied().filter(|&q| self.dco(q).is_some_and(|d| t.class(d) == 141)).collect();
+        let others: Vec<usize> = terms.iter().copied().filter(|q| !rows.contains(q)).collect();
+        let on = |s: &Self, q: usize| s.wired.contains(&q);
+        // Which it belongs to: linked, or by a wire from a reference.
+        let of = t.field(o, 52).and_then(|q| t.all[q].id).and_then(|k| self.on_panel.get(&(k as i64)).cloned());
+        let by_wire = others.first().is_some_and(|&q| on(self, q));
+        let path = |s: &Self, q: usize| -> (String, String) {
+            let parts = s.dco(q).map(|d| t.list(d, 206)).unwrap_or_default();
+            let names: Vec<String> = parts.iter().map(|&p| String::from_utf8_lossy(t.data(p, 530)).into_owned()).collect();
+            // Before LabVIEW 2010 or so only the terminal's name says it.
+            let own = s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.1.clone()).unwrap_or_default();
+            (if names.iter().all(String::is_empty) { own } else { names.join(".") }, parts.iter().map(|&p| whole(t.data(p, 531)).to_string()).collect::<Vec<_>>().join("."))
+        };
+        let read = |s: &Self, q: usize| !s.is_input(q);
+        let errors = |s: &mut Self, id: &str| for &q in &others {
+            if on(s, q) && s.dco(q).and_then(|d| s.type_of(d)).is_some_and(|t| is_error(&t.0)) { s.end(q, id, if s.is_input(q) { "error in" } else { "error out" }) }
+        };
+        if class == "DAQmx Timing" && rows.len() == 1 && path(self, rows[0]).1 == "4932" && read(self, rows[0]) {
+            self.put(at, id, "daq_rate", place[0], place[1], "", json!({}));
+            self.end(rows[0], id, "rate Hz");
+            for &q in &others {
+                if on(self, q) && self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| t.0 == Ty::Task) { self.end(q, id, "task") }
+            }
+            return errors(self, id);
+        }
+        // VISA: how long it waits is said at the Read block, how much came has a block.
+        let (names, codes): (Vec<_>, Vec<_>) = rows.iter().map(|&q| path(self, q)).unzip();
+        let port = |s: &mut Self, id: &str, to: &str| for &q in &others {
+            if on(s, q) && s.dco(q).and_then(|d| s.type_of(d)).is_some_and(|t| t.0 == Ty::Visa) { s.end(q, id, if s.is_input(q) { "port" } else { to }) }
+        };
+        if class == "Instr" && rows.len() == 1 && (codes[0] == "1073676460" || names[0].contains("Bytes at Port")) && read(self, rows[0]) {
+            self.put(at, id, "serial_waiting", place[0], place[1], "", json!({}));
+            self.end(rows[0], id, "bytes");
+            port(self, id, "port");
+            return errors(self, id);
+        }
+        if class == "Instr" && !rows.is_empty() && rows.iter().zip(&codes).zip(&names).all(|((&q, c), n)| !read(self, q) && (c == "1073676314" || n.contains("Timeout"))) {
+            self.say("the time a VISA block waits is an input of the Read block here; the Property Node that sets it was left out.".into());
+            rows.iter().for_each(|&q| { self.mute.insert(q); });
+            self.pass.extend([format!("{id}v"), format!("{id}e")]);
+            port(self, &format!("{id}v"), ">port");
+            for &q in &others {
+                if on(self, q) && self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| is_error(&t.0)) { self.end(q, &format!("{id}e"), if self.is_input(q) { "error in" } else { ">error in" }) }
+            }
+            return;
+        }
+        let known = |s: &Self, q: usize| -> Option<&'static str> {
+            let (name, code) = path(s, q);
+            let name = if code.contains(|c: char| c.is_ascii_digit() && c != '0') || name.contains('.') || name.is_empty() { name } else { format!("={name}") };
+            Some(match (code.as_str(), name.as_str()) {
+                ("104013842" | "104093696" | "104099840" | "104032256" | "104016896", _) => "value",
+                ("104013860" | "104032270" | "104093708", _) => "signal",
+                ("104013824", _) => "visible",
+                ("104013885", _) => "disabled",
+                ("104013844", _) => "tip",
+                (_, "=Value") => "value",
+                (_, "=Visible") => "visible",
+                (_, "=Disabled" | "=DisabledEnum") => "disabled",
+                (_, "=Strings [4]") => "texts",
+                (_, "=Item Names" | "=Strings[]") => "items",
+                (_, "Blinking" | "=Blinking") => "blink",
+                (_, "Label.Text" | "Caption.Text") => "label",
+                ("104019972", _) => "texts",
+                ("104099843" | "104056839" | "104035337", _) => "items",
+                ("104078347.104001541", _) => "xmin",
+                ("104078347.104001542", _) => "xmax",
+                ("104078348.104001541" | "104075264.104001541" | "104072195.104001541", _) => "min",
+                ("104078348.104001542" | "104075264.104001542" | "104072195.104001542", _) => "max",
+                ("104078347.104007686.103995392", _) => "xlabel",
+                ("104078348.104007686.103995392", _) => "ylabel",
+                _ => return None,
+            })
+        };
+        let all: Vec<_> = rows.iter().map(|&q| known(self, q)).collect();
+        let linked = of.is_some() || t.field(o, 52).is_none();
+        let Some(of) = of.filter(|_| !by_wire && !all.is_empty() && all.iter().all(Option::is_some)) else {
+            let names: Vec<String> = rows.iter().map(|&q| path(self, q).0).filter(|n| !n.is_empty()).collect();
+            return self.missing(at, id, &if names.is_empty() { "Property Node".to_string() } else { format!("Property Node: {class} {}{}", names.join(", "), if linked { "" } else { " (?)" }) }, place, terms);
+        };
+        for (k, (&q, what)) in rows.iter().zip(all).enumerate() {
+            let (me, what) = (format!("{id}p{k}"), what.unwrap());
+            let [x, y] = [place[0], place[1] + 28.0 * k as f64];
+            if what == "value" || what == "signal" {
+                if what == "signal" { self.say("a value put in with “Value (Signaling)” makes no event here.".into()) }
+                self.put(at, &me, if read(self, q) { "local_read" } else { "local_write" }, x, y, "", json!({ "of": of }));
+            } else {
+                self.put(at, &me, if read(self, q) { "prop_get" } else { "prop_set" }, x, y, "", json!({ "of": of, "prop": what }));
+            }
+            self.end(q, &me, "value");
+        }
+        // An error goes past them.
+        self.pass.insert(format!("{id}e"));
+        for &q in &others {
+            if on(self, q) && self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| is_error(&t.0)) { self.end(q, &format!("{id}e"), if self.is_input(q) { "error in" } else { ">error in" }) }
+        }
+    }
+
+    /// The blocks of NI-DAQmx. All of one name have their terminals in the same
+    /// places, and the node says which of the many it is.
+    fn daqmx(&mut self, at: Place, o: usize, id: &str, name: &str, place: [f64; 2], terms: &[usize]) -> bool {
+        let t = self.t;
+        let which = whole(t.data(o, 201));
+        let what = name.trim_start_matches("DAQmx ").trim_end_matches(".vi");
+        let ty = |s: &Self, k: usize| terms.get(k).and_then(|&q| s.dco(q)).and_then(|d| s.type_of(d)).map_or(Ty::Other, |t| t.0.clone());
+        let on = |s: &Self, k: usize| terms.get(k).copied().filter(|q| s.wired.contains(q));
+        // LabVIEW's own numbers: a constant becomes a choice.
+        let (edges, modes, kinds) = ([10280, 10171], [10178, 10123], [10072, 10073, 10077, 10082, 10085, 10086, 10047, 10055]);
+        let mut inputs = json!({});
+        let mut say = vec![];
+        let (kind, ports): (&str, Vec<(usize, &str)>) = match what {
+            "Create Virtual Channel" => {
+                if on(self, 0).is_some() { return false }
+                if on(self, 3).is_some() { say.push("how an input is wired (differential or not) is left to the device") }
+                let ends = vec![(1, "maximum"), (2, "minimum"), (5, "channels")];
+                match which {
+                    -1 | 0 | 0xff => { inputs = json!({ "minimum": -5, "maximum": 5 }); ("daq_ai", ends) }
+                    2 => {
+                        if on(self, 9).and_then(|q| self.constant_into(q)).is_some_and(|v| v != 10143 && v != 0) { say.push("a thermocouple is read in °C, whatever the unit was") }
+                        inputs = json!({ "type": 0 });
+                        ("daq_tc", [ends, vec![(13, "type")]].concat())
+                    }
+                    30 => ("daq_ao", ends),
+                    33 => ("daq_di", vec![(5, "lines")]),
+                    34 => ("daq_do", vec![(5, "lines")]),
+                    _ => return false,
+                }
+            }
+            "Timing" if matches!(which, -1 | 0 | 0xff) => {
+                if on(self, 7).is_some() { say.push("the sample clock is the device’s own, not another source") }
+                ("daq_timing", vec![(5, "rate Hz"), (2, "samples per channel"), (1, "sample mode")])
+            }
+            "Trigger" if which == 1 => ("daq_trigger", vec![(5, "source"), (7, "edge")]),
+            "Read" => {
+                let kind = match ty(self, 6) {
+                    Ty::Num(9 | 10) => "daq_read",
+                    Ty::Num(_) => "daq_read_count",
+                    Ty::Bool(_) => "daq_read_bool",
+                    Ty::Wave => "daq_read_wave",
+                    Ty::Arr(1, t) if *t == Ty::Wave => "daq_read_waves",
+                    Ty::Arr(1, t) if matches!(*t, Ty::Bool(_)) => "daq_read_bools",
+                    Ty::Arr(1, t) if *t == Ty::Num(10) => if matches!(ty(self, 7), Ty::Num(_)) { "daq_read_samples" } else { "daq_read_all" },
+                    Ty::Arr(2, t) if *t == Ty::Num(10) => "daq_read_table",
+                    _ => return false,
+                };
+                let out = match kind { "daq_read" => "value", "daq_read_count" => "count", "daq_read_bool" => "line", "daq_read_bools" => "lines", "daq_read_all" => "values", "daq_read_wave" => "waveform", "daq_read_waves" => "waveforms", _ => "samples" };
+                (kind, vec![(6, out), (7, "samples per channel"), (9, "timeout s")])
+            }
+            "Write" => {
+                let (kind, port) = match ty(self, 7) {
+                    Ty::Num(_) => ("daq_write", "value"),
+                    Ty::Bool(_) => ("daq_write_bool", "line"),
+                    Ty::Arr(1, t) if matches!(*t, Ty::Bool(_)) => ("daq_write_bools", "lines"),
+                    Ty::Arr(1, t) if matches!(*t, Ty::Num(_)) => ("daq_write_samples", "samples"),
+                    _ => return false,
+                };
+                if on(self, 10).is_some() { return false }
+                (kind, vec![(7, port), (9, "timeout s")])
+            }
+            "Start Task" => ("daq_start", vec![]),
+            "Stop Task" => ("daq_stop", vec![]),
+            "Clear Task" => ("daq_clear", vec![]),
+            "Wait Until Done" => ("daq_wait", vec![]),
+            _ => return false,
+        };
+        // An output that VIcraft's block has not got.
+        if kind == "daq_clear" && terms.iter().any(|&q| self.wired.contains(&q) && !self.is_input(q) && self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| t.0 == Ty::Task)) { return false }
+        self.put(at, id, kind, place[0], place[1], "", json!({}));
+        let me = self.nodes.len() - 1;
+        for (k, &q) in terms.iter().enumerate().filter(|q| self.wired.contains(q.1)).collect::<Vec<_>>() {
+            let t = self.dco(q).and_then(|d| self.type_of(d)).map_or(Ty::Other, |t| t.0.clone());
+            if t == Ty::Task {
+                self.end(q, id, "task");
+            } else if is_error(&t) {
+                self.end(q, id, if self.is_input(q) { "error in" } else { "error out" });
+            } else if let Some(p) = ports.iter().find(|p| p.0 == k).map(|p| p.1).or((kind == "daq_wait" && t == Ty::Num(10)).then_some("timeout s")) {
+                let all: &[i64] = match p { "edge" => &edges, "sample mode" => &modes, "type" => &kinds, _ => &[] };
+                match all.iter().position(|&n| self.constant_into(q).is_some_and(|v| v == n)) {
+                    Some(k) => { inputs[p] = json!(k); self.mute.insert(q); }
+                    None => self.end(q, id, p),
+                }
+            } else if self.is_input(q) {
+                self.mute.insert(q);
+            }
+        }
+        self.nodes[me]["inputs"] = inputs;
+        for s in say { self.say(format!("{s}.")) }
+        true
+    }
+
+    /// VISA Configure Serial Port. How the port is set up must be known before
+    /// the program runs, but for its name and speed.
+    fn serial(&mut self, at: Place, id: &str, place: [f64; 2], found: &[(usize, Option<&str>)]) {
+        let mut props = json!({ "port": "", "data": 8, "parity": "none", "stop": 1, "flow": "none" });
+        let mut left = vec![];
+        self.put(at, id, "serial_open", place[0], place[1], "", json!({}));
+        let me = self.nodes.len() - 1;
+        for &(q, p) in found {
+            let (ty, name) = self.dco(q).and_then(|d| self.type_of(d)).map(|t| (t.0.clone(), t.1.to_lowercase())).unwrap_or((Ty::Other, String::new()));
+            if ty == Ty::Visa {
+                self.end(q, id, if self.is_input(q) { "port name" } else { "port" });
+            } else if let Some(p) = p {
+                self.end(q, id, p);
+            } else if self.is_input(q) {
+                let v = self.constant_into(q).and_then(|v| v.as_f64());
+                match (v.map(|v| v as i64), name.split([' ', '(']).next().unwrap_or("")) {
+                    (Some(v @ 5..=8), "data") => props["data"] = json!(v),
+                    (Some(v @ 0..=2), "parity") => props["parity"] = json!(["none", "odd", "even"][v as usize]),
+                    (Some(v), "stop") => props["stop"] = json!(if v == 20 { 2 } else { 1 }),
+                    (Some(v @ (0 | 1 | 2)), "flow") => props["flow"] = json!(["none", "software", "hardware"][v as usize]),
+                    (_, "timeout" | "enable" | "termination") => {}
+                    _ => left.push(name),
+                }
+                self.mute.insert(q);
+            }
+        }
+        self.nodes[me]["props"] = props;
+        if !left.is_empty() {
+            self.say(format!("Configure Serial Port takes these from its right-click menu, not from a wire: {}.", left.join(", ")));
+        }
     }
 
     /// While and For Loop, Case and Stacked Sequence.
@@ -1844,13 +2164,16 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
         return Err(if get("BDHP").is_some() || get("BDHc").is_some() { "it was saved by a version of LabVIEW whose diagrams VIcraft cannot read yet. Save it again from LabVIEW 8.6 to 2023." } else if get("BDHb").is_some() { "its block diagram could not be read." } else { "it was saved without its block diagram, so there is nothing to open." }.into());
     };
     let panel = read("FPHb");
-    let types = get("VCTP").and_then(unpack).and_then(|d| Types::read(&d, get("DTHP").unwrap_or(&[])));
+    let types = get("VCTP").and_then(unpack).and_then(|d| Types::read(&d, get("DTHP").unwrap_or(&[])))
+        // LabVIEW 8 keeps the diagram's types in a list of their own, counted from 1.
+        .or_else(|| get("DTHP").filter(|_| get("VCTP").is_none()).and_then(|d| Types::read(d, &[])).map(|t| Types { shift: 1, ..t }));
     if types.is_none() {
         shared.note(format!("{name}: it was saved by an old LabVIEW, so some types are guessed. Look at the numbers and names."));
     }
     let root = (0..diagram.all.len()).find(|&k| diagram.all[k].tag == ROOT && diagram.class(k) == 27).ok_or("it has no block diagram.")?;
     let wired = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).flat_map(|k| diagram.list(k, TERMS)).collect();
-    let mut i = Import { t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
+    let mut i = Import { t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), feedback: vec![], lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
+    i.panel_names();
     i.diagram(Place { parent: None, frame: 0, x: 40.0, y: 40.0 }, root);
     if i.lost > 0 {
         i.say(format!("{} wire{} could not be taken over.", i.lost, if i.lost == 1 { "" } else { "s" }));

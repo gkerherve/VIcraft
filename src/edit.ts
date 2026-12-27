@@ -222,8 +222,8 @@ export function named(d: Doc): Doc {
   return d.nodes.some((n) => isLocal(n) && n.label !== now(n)) ? { ...d, nodes: d.nodes.map((n) => (isLocal(n) && n.label !== now(n) ? { ...n, label: now(n) } : n)) } : d
 }
 /** A local variable below the terminal of what it stands for. */
-export function addLocal(d: Doc, id: string, kind: 'local_read' | 'local_write'): [Doc, Node] {
-  const of = d.nodes.find((n) => n.id === id)!, [next, n] = add(d, kind, of.x, of.y + 50, { label: of.label, props: { of: id } })
+export function addLocal(d: Doc, id: string, kind: 'local_read' | 'local_write' | 'prop_get' | 'prop_set', more: Props = {}): [Doc, Node] {
+  const of = d.nodes.find((n) => n.id === id)!, [next, n] = add(d, kind, of.x, of.y + 50, { label: of.label, props: { of: id, ...more } })
   return [next, n]
 }
 export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<Node> = {}): [Doc, Node] {

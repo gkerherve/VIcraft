@@ -165,6 +165,7 @@ impl Types {
             }
             Type::Board => self.put(0x32, &[0xff; 4], name),
             Type::Serial => self.put(0, &[], ""),
+            Type::Task => self.put(0x70, b"\0\x15\x04Task\0\0\x01\0\x01\x05NIDAQ", name),
         }
     }
     fn next(&mut self, k: usize) -> i64 {

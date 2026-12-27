@@ -34,6 +34,8 @@ export interface Live {
   loops: Record<string, number>
   wires?: Record<string, any>
   lit?: string[]
+  /** What Property Nodes have changed: control, property. */
+  looks?: Record<string, Record<string, any>>
   /** Values that have just set out along their wires ("node:port"). */
   flow?: [string, any][]
 }
@@ -160,10 +162,11 @@ export async function connectWindows(act: (name: string) => void) {
       case 'hello': return tell(state)
       case 'state': {
         const { t: _, ack, doc, selected, ...rest } = m
-        const was = state.running
+        const was = state.running, old = state.doc
         // Older than what has been done here since: wait for the next.
         take({ ...rest, ...(doc && ack >= sent ? { doc } : {}), ...(selected ? { selected: new Set(selected) } : {}) })
         if (doc && ack >= sent && !doc.nodes.some((n) => n.id in live.values || n.id in live.charts)) setLive(nothing)
+        if (live.looks && !state.running && drawnAs(state.doc) !== drawnAs(old)) asDrawn()
         if (state.running && !was) poll()
         return
       }
@@ -281,6 +284,9 @@ function setLive(l: Live) {
   live = l
   liveListeners.forEach((f) => f())
 }
+/** After a change by hand, the panel is as it was drawn again. */
+function asDrawn() { if (live.looks && !state.running) setLive({ ...live, looks: undefined }) }
+const drawnAs = (d: Doc) => JSON.stringify(d.nodes.map((n) => [n.id, n.label, n.panel, { ...n.props, value: 0 }]))
 /** How many points across each chart has room for. */
 export const widths: Record<string, number> = {}
 
@@ -291,6 +297,7 @@ export function edit(f: (d: Doc) => Doc, join = '') {
   if (doc === state.doc) return
   // New nodes and wires: the other wires make way.
   if (doc.wires.length !== state.doc.wires.length || doc.nodes.length !== state.doc.nodes.length || doc.wires.some((w, k) => w.id !== state.doc.wires[k].id)) doc = layWires(doc)
+  asDrawn()
   if (role === 'panel') {
     take({ doc })
     return void send({ t: 'doc', n: ++sent, doc, join })

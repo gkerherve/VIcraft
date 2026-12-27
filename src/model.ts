@@ -1,4 +1,5 @@
 // The program as the editor holds it, and where everything is on the diagram.
+import { propTitle } from './looks'
 import { given } from './events'
 import { isShape } from './pictures'
 import list from '../engine/catalogue.json'
@@ -51,7 +52,9 @@ export const isLoop = (n: { kind: string }) => n.kind === 'while' || n.kind === 
 export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind === 'sequence' || n.kind === 'event'
 export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
 /** Stands for a control or an indicator, with no wire to it. */
-export const isLocal = (n: { kind: string }) => n.kind.startsWith('local_')
+export const isLocal = (n: { kind: string }) => /^(local|prop)_/.test(n.kind)
+export const isProp = (n: { kind: string }) => n.kind.startsWith('prop_')
+export const localName = (n: { kind: string; label: string; props: Props }) => (n.label || 'choose…') + (isProp(n) ? ` ▸ ${propTitle(n.props.prop)}` : '')
 /** Has a text of its own, and inputs and outputs that the user names: `props.ins`, `props.outs`. */
 export const isCoded = (n: { kind: string }) => n.kind === 'formula_node' || n.kind === 'python_node'
 /** Their rows, from the top. */
@@ -91,7 +94,7 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   if (n.kind === 'cluster_const') return { w: Math.min(240, Math.max(48, inShort(n.props.type, n.props.value).length * 7.4 + 44)), h: 22 }
   if (isCoded(n)) return { w: Math.max(180, n.w ?? 300), h: Math.max(60, n.h ?? 130, Math.max(inputs(n).length, outputs(n).length) * codeRow + 14) }
-  if (isLocal(n)) return { w: Math.round(Math.min(200, (n.label || 'choose…').length * 6.8 + 32)), h: 22 }
+  if (isLocal(n)) return { w: Math.round(Math.min(260, localName(n).length * 6.8 + 32)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (rowed(n)) return { w: Math.round(Math.min(200, Math.max(56, ...chosen(n).map((t) => (t || '?').length * 6.8 + 18)))), h: Math.max(1, rows) * rowHigh }
   if (isShape(n.kind)) return { w: 36, h: Math.max(34, rows * 14 + 4) }
@@ -148,10 +151,10 @@ export const tunnelLow = (q: Tunnel) => (q.when ? 14 : 18 * (q.more ?? 0))
 export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14 - tunnelLow(q), q.y))
 
 export const colours: Record<string, string> = {
-  dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790',
+  dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12',
 }
 export const words: Record<string, string> = {
-  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino',
+  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino', task: 'DAQmx task',
   N: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
 }
 /** A type as the engine writes it ("[dbl]") in words. */
