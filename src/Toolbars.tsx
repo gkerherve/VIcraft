@@ -87,6 +87,11 @@ const grouped = (has: (name: string) => Entry[], pick: (e: Entry) => void): Menu
   const list = has(name)
   return list.length ? [{ text: name, sign, tint, sub: () => [{ text: '', icons: list, pick }] }] : []
 })
+/** All that can stand on the Front Panel, to replace something there. */
+export function facesMenu(pick: (e: Entry) => void): (MenuItem | null)[] {
+  const all = entries.filter((e) => e.panel && e.kind !== 'decor')
+  return [{ text: 'Find', find: all, pick }, ...grouped((name) => all.filter((e) => e.group === name), pick)]
+}
 /** For a wire of this type: what can be put into it, and what can be wired to it. */
 export function insertMenu(type: string, pick: (e: Entry) => void): (MenuItem | null)[] {
   const { into, onto } = suiting([...entries, ...ownSubs(get().doc, get().within)], type, get().doc)

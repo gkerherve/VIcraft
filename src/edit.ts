@@ -258,7 +258,7 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   if (s.panel && !n.panel) n.panel = panelSpot(doc, n)
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
-function freshLabel(d: Doc, n: Node) {
+export function freshLabel(d: Doc, n: Node) {
   const own = ({ stamp: 'Time', stamped: 'Time', hands: 'Clock', colour: 'Colour', swatch: 'Colour', enum: 'Choice', pathshown: 'Path', table: 'Table', lights: 'LEDs', columns: 'Bars', lines: 'List' } as Record<string, string>)[n.props.style]
   const base = own ?? ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: String(n.props.style).startsWith('stop') ? 'Stop' : 'Boolean', str_control: ['path', 'folder'].includes(n.props.style) ? (n.props.style === 'path' ? 'File' : 'Folder') : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', decor: 'Decoration', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', cluster_control: 'Cluster', cluster_indicator: 'Cluster', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
@@ -276,7 +276,7 @@ export function panelSize(n: Node): { w: number; h: number } {
   return { w: 120, h: 64 }
 }
 /** The first free place on the front panel. */
-function panelSpot(d: Doc, n: Node) {
+export function panelSpot(d: Doc, n: Node) {
   const { w, h } = panelSize(n)
   const taken = d.nodes.flatMap((q) => (q.panel ? [q.panel] : []))
   for (let y = 20; ; y += 20)

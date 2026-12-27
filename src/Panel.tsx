@@ -10,7 +10,7 @@ import { fromLine, isList, many, one, toLine } from './lists'
 import { findOther, inApp, playing } from './link'
 import { format, parse } from './format'
 import { dressed, type Looks } from './looks'
-import { looksMenu, settings, localMenu } from './settings'
+import { looksMenu, settings, localMenu, turnMenu } from './settings'
 import { itemsOf, listed } from './faces'
 import { flags, pulled, scales } from './art'
 import { type Carry, type Entry, palette } from './Toolbars'
@@ -387,7 +387,7 @@ function Widget({ n: drawn }: { n: Node }) {
   }
   return (
     <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''} ${l.visible === false ? 'gone' : ''} ${l.disabled ? `barred ${l.disabled === 2 ? 'greyed' : ''}` : ''} ${l.blink ? 'blinks' : ''}`} title={l.tip || undefined} inert={running && (!!l.disabled || l.visible === false)} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
-      onContextMenu={(e) => { if (playing) return e.preventDefault(); if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }, ...localMenu(n)]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
+      onContextMenu={(e) => { if (playing) return e.preventDefault(); if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...turnMenu(n), ...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }, ...localMenu(n)]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       {n.kind !== 'decor' && <label>{n.label}</label>}
       <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running && !playing) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}

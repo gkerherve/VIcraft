@@ -79,12 +79,13 @@ const passes = (line: [number, number][], p: { x: number; y: number }) => line.s
   const f = line[k], out = (v: number, a: number, b: number) => Math.max(Math.min(a, b) - v, 0, v - Math.max(a, b))
   return Math.hypot(out(p.x, f[0], t[0]), out(p.y, f[1], t[1])) < 6
 })
-/** Puts a block into a wire, or onto it, near a point. What is after it moves along if there is no room. */
-export function insert(doc: Doc, wire: string, e: Entry, p: { x: number; y: number }, type: string): [Doc, string] | null {
-  const one = doc.wires.find((q) => q.id === wire), how = way(e, type, doc)
+/** Puts a block into a wire, or onto it, near a point. What is after it moves along if there is no room.
+ *  `set` says how it is wired, and that it is for this one branch only. */
+export function insert(doc: Doc, wire: string, e: Entry, p: { x: number; y: number }, type: string, set?: Way): [Doc, string] | null {
+  const one = doc.wires.find((q) => q.id === wire), how = set ?? way(e, type, doc)
   // Where branches still run as one, the block goes before all of them.
   const near = (q: Wire) => { const t = E.wireEnds(doc, q); return t && passes(route(t[0], t[1], q.bend), p) }
-  const all = one ? doc.wires.filter((q) => q === one || (q.from.node === one.from.node && q.from.port === one.from.port && same(home(q), home(one)) && near(q))) : []
+  const all = one ? doc.wires.filter((q) => q === one || (q.from.node === one.from.node && q.from.port === one.from.port && !set && same(home(q), home(one)) && near(q))) : []
   const x1 = (q: Wire) => E.wireEnds(doc, q)?.[1].x ?? Infinity
   const w = all.reduce<Wire | undefined>((a, q) => (!a || x1(q) < x1(a) ? q : a), undefined), ends = w && E.wireEnds(doc, w)
   if (!w || !ends || !how) return null

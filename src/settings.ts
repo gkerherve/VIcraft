@@ -3,6 +3,8 @@ import { cut, eventKind, events, split, userEvents } from './events'
 import * as E from './edit'
 import { type Part, blank, byName, chosen, clusterOf, fresh, isCluster, kinds, parts } from './clusters'
 import { convert, fromLine, isList, listTypes, toLine } from './lists'
+import { facesMenu } from './Toolbars'
+import { type Scalar, asWhat, replace, retype, scalarOf, turn } from './turn'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
 import { worded } from './art'
 import { formats } from './format'
@@ -168,6 +170,18 @@ export function eventName(label: string, name: (id: string) => string | undefine
     const [what, id] = cut(w), title = eventKind(what)?.title ?? 'Value Change'
     return what === 'timeout' ? 'Timeout' : what === 'user' ? `User event “${id}”` : `${id === '*' ? 'Front Panel' : `“${name(id) ?? 'gone'}”`}: ${title}`
   }).join(', ') || 'choose an event…'
+}
+
+const scalars: [Scalar, string][] = [['dbl', 'Number (DBL)'], ['i32', 'Whole number (I32)'], ['bool', 'Boolean'], ['str', 'String']]
+/** Control, indicator or constant, its type, or something else in its place. Not while it runs. */
+export function turnMenu(n: Node): (MenuItem | null)[] {
+  const as = asWhat(n), now = scalarOf(n), off = get().running, types = () => get().types
+  if (n.kind === 'decor' || (!spec(n.kind).panel && !as)) return []
+  return [
+    ...(as ? (['control', 'indicator', 'const'] as const).filter((q) => q !== as).map((q): MenuItem => ({ text: `Change to ${q === 'const' ? 'constant' : q}`, off, do: () => edit((d) => turn(d, n.id, q, types())) })) : []),
+    ...(now ? [{ text: 'Change type', note: scalars.find((q) => q[0] === now)![1], off, sub: () => scalars.map(([t, text]) => ({ text, ticked: t === now, do: () => edit((d) => retype(d, n.id, t, types())) })) }] : []),
+    ...(spec(n.kind).panel ? [{ text: 'Replace with', off, sub: () => facesMenu((e) => edit((d) => replace(d, n.id, e, types()))) }] : []), null,
+  ]
 }
 
 /** For a control or an indicator: a local variable that stands for it. */

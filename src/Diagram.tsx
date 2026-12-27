@@ -10,7 +10,7 @@ import { Picture, hasPicture, isShape } from './pictures'
 import { layWires } from './tidy'
 import { type Carry, type Entry, put } from './Toolbars'
 import { ToolBox, hitOf, nearestTo, useTool } from './Tools'
-import { eventMenu, eventName, settings, localMenu } from './settings'
+import { eventMenu, eventName, settings, localMenu, turnMenu } from './settings'
 import { insertMenu, palette } from './Toolbars'
 import { insert, takes } from './insert'
 import { cleanUp } from './tidy'
@@ -248,7 +248,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
     const own = settings(n)
-    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }, ...localMenu(n)] : isLocal(n) && n.props.of ? [{ text: 'Find on the Front Panel', do: () => findOther(n.props.of) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'What is this?', do: () => toggleHelp(true) }, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), ...turnMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }, ...localMenu(n)] : isLocal(n) && n.props.of ? [{ text: 'Find on the Front Panel', do: () => findOther(n.props.of) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'What is this?', do: () => toggleHelp(true) }, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
