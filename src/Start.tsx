@@ -31,13 +31,16 @@ function Art() {
 const Mark = () => <img src="/icon.svg" alt="" draggable={false} />
 
 export function Splash() {
+  // Once: after its time, or with a click.
+  const begun = useRef(false), begin = () => { if (!begun.current) { begun.current = true; void wish({ do: 'begin' }) } }
   useEffect(() => {
-    // Shown once it is drawn, so that no white window flashes.
-    requestAnimationFrame(() => requestAnimationFrame(() => void startWindow('splash')))
-    const t = setTimeout(() => void wish({ do: 'begin' }), 1900)
-    return () => clearTimeout(t)
+    // Its window has the picture's colour, so nothing white flashes. Not in an
+    // animation frame: a Mac has none for a window that does not show yet.
+    let t = 0, gone = false
+    void startWindow('splash').catch(() => {}).then(() => { if (!gone) t = window.setTimeout(begin, 2200) })
+    return () => { gone = true; clearTimeout(t) }
   }, [])
-  return <div className="splash" role="img" aria-label={`${product} is starting`}><Art /><div className="words"><Mark /><h1>VIcraft</h1><p>Programs drawn with wires</p></div><footer><i /><span>Version {version}</span></footer></div>
+  return <div className="splash" onClick={begin} role="img" aria-label={`${product} is starting`}><Art /><div className="words"><Mark /><h1>VIcraft</h1><p>Programs drawn with wires</p></div><footer><i /><span>Version {version}</span></footer></div>
 }
 
 const match = (text: string, q: string) => q.toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w))
