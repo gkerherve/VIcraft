@@ -69,6 +69,10 @@ pub fn held(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Option<Type> {
         _ => g.type_at(t, k, "value").cloned().or_else(|| (0..g.nodes.len()).filter(|q| g.nodes[*q].kind == "local_write" && g.nodes[*q].text("of") == n.id).find_map(|q| g.type_at(t, q, "value").cloned())),
     })
 }
+/// What a place in memory holds: a control or an indicator of a sub-VI with local variables.
+fn cell(g: &Graph, t: &HashMap<Source, Type>, n: &Node) -> Option<Type> {
+    Type::parse(n.text("type")).or_else(|| (0..g.nodes.len()).filter(|&q| g.nodes[q].kind == "local_write" && g.nodes[q].text("cell") == n.text("cell")).find_map(|q| g.type_at(t, q, "value").cloned()))
+}
 /// Which node a local variable stands for.
 pub fn target(g: &Graph, n: &Node) -> Option<usize> {
     let of = n.text("of");
@@ -169,6 +173,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 _ => p.ty.clone(),
             };
             sink(&p.name, 0, &|h| match ty.as_str() {
+                "local" if !n.text("cell").is_empty() => match cell(g, &t, n) { Some(w) => fixed(w)(h), None => Ok(None) },
                 "local" => match (&own, there.map(|q| g.nodes[q].kind.as_str())) {
                     (_, Some("array_indicator")) if h.item().is_none() => Err("an array".into()),
                     (_, Some("cluster_indicator")) if !matches!(h, Type::Cluster(_)) => Err("a cluster".into()),
@@ -249,6 +254,7 @@ pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, 
 
 /// What T and N stand for in a node, from what reaches its inputs.
 fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Option<Type>, Option<Type>) {
+    let n_kind = &g.nodes[k].kind;
     let (mut elem, mut n): (Option<Type>, Option<Type>) = (None, None);
     for p in ins {
         let Some(have) = g.type_at(t, k, &p.name) else { continue };
@@ -256,6 +262,8 @@ fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Opt
             "T" | "[T]" => {
                 let e = if p.ty == "T" { Some(have.clone()) } else { have.item().cloned() };
                 elem = match (elem, e) {
+                    // An array keeps its type when one of its elements is replaced.
+                    (Some(a), Some(_)) if n_kind == "array_replace" => Some(a),
                     (Some(a), Some(b)) => Some(meet(&a, &b).unwrap_or(a)),
                     (a, b) => a.or(b),
                 };
@@ -277,6 +285,7 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
         let ty = match p.ty.as_str() {
             "script" => script.get(p.name[4..].parse::<usize>().unwrap()).cloned(),
             "rep" => Some(rep(n)),
+            "local" if !n.text("cell").is_empty() => cell(g, t, n),
             "local" => target(g, n).and_then(|q| held(g, t, q)),
             "prop" => crate::looks::type_of(n),
             "given" => Type::parse(n.text("type")),

@@ -212,6 +212,8 @@ pub const PURE: &[(&str, Rule)] = &[
     ("sheet_cells", Do(|x| Ok(vec![list(cells(x[0].str(), x[1].int()).into_iter().map(texts).collect())]))),
     ("sheet_write", Do(|x| Ok(vec![Value::text(numbers(&mat(x[0]), mark(x[1].int()), x[2].int()))]))),
     ("sheet_text", Do(|x| Ok(vec![Value::text(lines(x[0], mark(x[1].int())))]))),
+    ("num_to_bits", Do(|x| Ok(vec![list((0..x[1].int().clamp(1, 32)).map(|k| Value::Bool(x[0].int() >> k & 1 == 1)).collect())]))),
+    ("bits_to_num", Do(|x| Ok(vec![Value::Int((0..x[0].len().min(32)).filter(|&k| x[0].item(k).is_some_and(|v| v.flag())).fold(0, |n, k| n | 1 << k))]))),
 ];
 
 fn list(v: Vec<Value>) -> Value { Value::List(Arc::new(v)) }

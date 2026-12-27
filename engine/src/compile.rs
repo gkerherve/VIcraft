@@ -47,6 +47,12 @@ pub enum Op {
     Dev(Dev),
     Loop(u32),
     Case(u32),
+    /// The two halves of a Feedback Node: what it was given before, and what it is given now.
+    Recall(u32), Keep(u32),
+    /// Elapsed Time, which remembers when it started. Stop.
+    Elapsed(u32), End,
+    /// A place in memory, for local variables in a sub-VI.
+    Look(u32), Put(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -188,6 +194,8 @@ pub struct Compiled {
     pub blocks: Vec<Block>,
     pub loops: Vec<Loop>,
     pub cases: Vec<Case>,
+    /// Of each block that remembers something, how many values: a Feedback Node as many as its delay.
+    pub delays: Vec<usize>,
     /// What each event structure waits for.
     pub events: Vec<Vec<Watched>>,
     pub ids: Vec<String>,
@@ -374,6 +382,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
         g: &g, home: &home, types: &types, bad, report,
         done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), stops: (0..nodes.len() as u32).filter(|&k| nodes[k as usize].stop).collect(), ..Default::default() },
         number: HashMap::new(),
+        cells: HashMap::new(),
         outside: HashMap::new(),
     };
     c.block((TOP, 0));
@@ -468,6 +477,7 @@ struct Builder<'a> {
     done: Compiled,
     /// The loop or case of each structure node.
     number: HashMap<usize, usize>,
+    cells: HashMap<String, u32>,
     /// Sequences: the slots of their outer ports.
     outside: HashMap<Source, u32>,
 }
@@ -533,6 +543,10 @@ impl Builder<'_> {
         }
         for &k in &members {
             if let Some(&at) = place.get(&k) {
+                if nodes[k].kind == "feedback" {
+                    self.feedback(&mut b, k, at);
+                    continue;
+                }
                 let step = if nodes[k].is_structure() { self.structure(&mut b, k) } else { self.function(&mut b, k) };
                 b.steps[at] = step;
             }
@@ -543,6 +557,26 @@ impl Builder<'_> {
         }
         self.order(me, b);
         me
+    }
+
+    /// A Feedback Node first gives what it holds, then takes the new value: two
+    /// steps, so that a wire may lead from the one to the other.
+    fn feedback(&mut self, b: &mut Draft, k: usize, at_step: usize) {
+        let n = &self.g.nodes[k];
+        let q = self.done.delays.len() as u32;
+        self.done.delays.push(n.num("delay", 1.0).clamp(1.0, 1e6) as usize);
+        let value = (k, "value".to_string());
+        let start = self.wired(b, k, "initial value", 0).unwrap_or_else(|| {
+            let v = match (n.inputs.get("initial value"), self.types.source.get(&value)) { (Some(v), Some(t)) => Value::from_json(t, v), _ => self.blank(k, "value") };
+            b.slot(v, u32::MAX, None)
+        });
+        let out = b.of[&value];
+        b.steps[at_step] = Step { op: Op::Recall(q), ins: [start].into(), out: [out].into(), blank: [].into(), node: k as u32, caught: false, heavy: false };
+        match self.wired(b, k, "new value", 0) {
+            Some(new) => b.steps.push(Step { op: Op::Keep(q), ins: [new, out].into(), out: [].into(), blank: [].into(), node: k as u32, caught: false, heavy: false }),
+            None if self.g.feed.contains_key(&(k, "new value".into(), 0)) => {}
+            None => self.bad.push(at(n, "The input “new value” is not wired.")),
+        }
     }
 
     fn function(&mut self, b: &mut Draft, k: usize) -> Step {
@@ -561,6 +595,10 @@ impl Builder<'_> {
                 (None, None) if expand::is_output(&n.kind) => {
                     self.show(n, k);
                     return Step { op: Op::ToDbl, ins: [b.slot(Value::Empty, u32::MAX, None)].into(), out: [b.slot(Value::Empty, u32::MAX, None)].into(), blank: [].into(), node: k as u32, caught: false, heavy: false };
+                }
+                // A value was given in place of a wire.
+                (None, None) if n.inputs.get(&port.name).is_some_and(|v| !v.is_null()) && Type::parse(&port.ty).is_some() => {
+                    b.slot(Value::from_json(&Type::parse(&port.ty).unwrap(), &n.inputs[&port.name]), u32::MAX, None)
                 }
                 (None, None) => {
                     self.bad.push(at(n, format!("The input “{}” is not wired.", called(n, &port.name))));
@@ -614,6 +652,12 @@ impl Builder<'_> {
 
     /// Reads or writes the place on the front panel that another block has.
     fn local(&mut self, n: &Node) -> Op {
+        if !n.text("cell").is_empty() {
+            let next = self.done.delays.len() as u32;
+            let q = *self.cells.entry(n.text("cell").into()).or_insert(next);
+            if q == next { self.done.delays.push(1) }
+            return if n.kind == "local_read" { Op::Look(q) } else { Op::Put(q) };
+        }
         let Some(k) = types::target(self.g, n) else {
             self.bad.push(at(n, if n.id.contains('/') { "Local variables work in the main program, not yet in a sub-VI." } else if n.text("of").is_empty() { "Right-click this local variable and choose which control or indicator it stands for." } else { "What this local variable stands for is not on the front panel any more. Right-click it to choose another." }));
             return Op::Tick;
@@ -638,6 +682,8 @@ impl Builder<'_> {
     /// Reads or writes how something on the front panel looks.
     fn look(&mut self, n: &Node) -> Op {
         let what = match types::target(self.g, n) {
+            // Nobody sees a sub-VI's panel.
+            None if n.id.contains('/') && n.kind == "prop_set" => { self.done.delays.push(1); return Op::Put(self.done.delays.len() as u32 - 1) }
             None if n.id.contains('/') => "Property Nodes work in the main program, not yet in a sub-VI.",
             None => "Right-click this Property Node and choose which control or indicator it belongs to.",
             Some(_) if crate::looks::type_of(n).is_none() => "Right-click this Property Node and choose a property.",
@@ -699,6 +745,8 @@ impl Builder<'_> {
             }
             "metronome" => Op::Metronome,
             "tick" => Op::Tick,
+            "elapsed" => { self.done.delays.push(1); Op::Elapsed(self.done.delays.len() as u32 - 1) }
+            "stop_all" => Op::End,
             "time" => Op::Time,
             "num_control" if n.text("rep") == "i32" => Op::ReadInt(p.num(&n.id, n.num("value", 0.0))),
             "num_control" => Op::ReadNum(p.num(&n.id, n.num("value", 0.0))),

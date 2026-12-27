@@ -65,6 +65,8 @@ pub struct Run {
     slots: Vec<Mutex<Vec<Value>>>,
     /// What shift registers that nobody initialises held last.
     kept: Vec<Mutex<Vec<Value>>>,
+    /// What Feedback Nodes and the like remember, the oldest first.
+    held: Vec<Mutex<VecDeque<Value>>>,
     /// What has happened and is still to be dealt with, by event structure.
     events: Vec<(Mutex<VecDeque<Event>>, Condvar)>,
     halt: AtomicBool,
@@ -115,6 +117,7 @@ impl Run {
             panel: Panel::new(&program.panel),
             slots: program.blocks.iter().map(|b| Mutex::new(b.slots.clone())).collect(),
             kept: program.loops.iter().map(|l| Mutex::new(l.shifts.iter().map(|s| s.blank.clone()).collect())).collect(),
+            held: program.delays.iter().map(|_| Mutex::default()).collect(),
             events: program.events.iter().map(|_| Default::default()).collect(),
             stops: Mutex::new(program.stops.iter().copied().collect()),
             single: AtomicBool::new(false),
@@ -665,6 +668,34 @@ impl Run {
                 let x: Vec<&Value> = st.ins.iter().map(|&i| &s[i as usize]).collect();
                 let got = self.program.scripts[k as usize].run(&x, &self.halt).map_err(|e| self.fail(Some(st.node), e))?;
                 for (o, v) in st.out.iter().zip(got) { s[*o as usize] = v }
+                return Ok(());
+            }
+            Op::Recall(k) => {
+                let mut held = lock(&self.held[k as usize]);
+                if held.len() == self.program.delays[k as usize] { held.pop_front().unwrap() } else { v(0).clone() }
+            }
+            Op::Elapsed(k) => {
+                let now = self.start.elapsed().as_secs_f64();
+                let mut held = lock(&self.held[k as usize]);
+                let from = held.pop_front().filter(|_| !v(1).flag()).map_or(now, |v| v.num());
+                let (gone, over) = (now - from, now - from >= v(0).num());
+                held.push_back(Value::Num(if over && v(2).flag() { now } else { from }));
+                s[st.out[0] as usize] = Value::Num(gone);
+                s[st.out[1] as usize] = Value::Bool(over);
+                return Ok(());
+            }
+            Op::End => {
+                if !v(0).flag() { return Ok(()) }
+                self.abort();
+                return Err(Halt);
+            }
+            Op::Look(k) => lock(&self.held[k as usize]).back().cloned().unwrap_or_else(|| st.blank[0].clone()),
+            Op::Put(k) => {
+                *lock(&self.held[k as usize]) = VecDeque::from([v(0).clone()]);
+                return Ok(());
+            }
+            Op::Keep(k) => {
+                lock(&self.held[k as usize]).push_back(v(0).clone());
                 return Ok(());
             }
             Op::Loop(k) => return self.turns(k, s),

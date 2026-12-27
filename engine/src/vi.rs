@@ -97,6 +97,8 @@ struct Obj {
     tag: i32,
     class: Option<i32>,
     id: Option<i32>,
+    /// Which of a list, where some are left out.
+    place: Option<i32>,
     data: Vec<u8>,
     kids: Vec<usize>,
 }
@@ -150,6 +152,7 @@ impl Tree {
                     match k {
                         -2 => o.class = Some(v),
                         -3 => o.id = Some(v),
+                        -6 => o.place = Some(v),
                         _ => {}
                     }
                 }
@@ -280,7 +283,7 @@ impl Types {
             return String::new();
         }
         let n = r.len();
-        (4..n).rev().find(|&q| r[q] as usize == n - q - 1 || r[q] as usize + 1 == n - q - 1 && r[n - 1] == 0).map_or(String::new(), |q| text(&r[q + 1..q + 1 + r[q] as usize]).trim_matches('\0').to_string())
+        (4..n).rev().filter(|&q| r[q] > 0).find(|&q| r[q] as usize == n - q - 1 || r[q] as usize + 1 == n - q - 1 && r[n - 1] == 0).map_or(String::new(), |q| text(&r[q + 1..q + 1 + r[q] as usize]).trim_matches('\0').to_string())
     }
     fn one(raw: &[&[u8]], r: &[u8], deep: usize) -> Option<Ty> {
         if deep > 12 {
@@ -541,6 +544,11 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
         1181 | 1182 => ("str_format", &[(2, "input 0"), (0, "string")]),
         1340 => ("dlg_message", &[(2, "message"), (1, "button")]),
         1341 => ("dlg_choice", &[(3, "message"), (2, "true button"), (1, "false button"), (0, "true?")]),
+        1350 | 1352 => ("stop_all", &[(0, "stop?")]),
+        1168 => ("array_to_cluster", &[(1, "array"), (0, "cluster")]),
+        1814 => ("num_to_bits", &[(1, "number"), (0, "Boolean array")]),
+        1815 => ("bits_to_num", &[(1, "Boolean array"), (0, "number")]),
+        8058 => ("dlg_file", &[(7, "title"), (9, "name"), (8, "error in"), (3, "path"), (1, "cancelled?"), (0, "error out")]),
         1420 => ("path_strip", &[(0, "path"), (1, "folder"), (2, "name")]),
         1427 | 1435 => ("path_known", &[(0, "path")]),
         1505 => ("str_format", &[(4, "input 0"), (0, "string")]),
@@ -614,11 +622,21 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
     })
 }
 /// VIs that come with LabVIEW, by name: terminals by the start of theirs.
-fn library(name: &str) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
+/// Its terminals go by their place on the connector pane: old files have no names.
+/// ">x" hands on what goes into x; "" is left out.
+fn library(name: &str) -> Option<(&'static str, &'static [(i64, &'static str)])> {
     Some(match name {
-        "Mean.vi" => ("mean", &[("X", "X"), ("mean", "mean")]),
-        "Trim Whitespace.vi" => ("str_trim", &[("string", "string"), ("trimmed", "trimmed")]),
-        "VISA Configure Serial Port" => ("serial_open", &[("baud", "baud rate"), ("error in", "error in"), ("error out", "error out"), ("VISA resource name out", "port"), ("duplicate", "port")]),
+        "Mean.vi" => ("mean", &[(0, "X"), (1, "mean")]),
+        "Trim Whitespace.vi" => ("str_trim", &[(0, "string"), (2, "trimmed")]),
+        "VISA Configure Serial Port" | "VISA Configure Serial Port (Instr).vi" => ("serial_open", &[(11, "error in"), (15, "error out")]),
+        "Open Config Data.vi" => ("", &[(11, "path"), (10, ""), (8, "error in"), (3, ">path"), (0, ">error in")]),
+        "Close Config Data.vi" => ("", &[(11, "path"), (10, ""), (8, "error in"), (0, ">error in")]),
+        "Read Key.vi" | "Read Key (String).vi" | "Read Key (I32).vi" | "Read Key (Double).vi" | "Read Key (U32).vi" => ("file_config_read", &[(11, "path"), (7, "section"), (10, "key"), (9, "default"), (8, "error in"), (0, "error out"), (1, "value"), (3, ">path")]),
+        "Write Key.vi" | "Write Key (String).vi" | "Write Key (I32).vi" | "Write Key (Double).vi" | "Write Key (U32).vi" => ("file_config_write", &[(11, "path"), (7, "section"), (10, "key"), (9, "value"), (8, "error in"), (0, "error out"), (3, ">path")]),
+        "Write Delimited Spreadsheet.vi" => ("file_write_sheet", &[(0, "path"), (4, ">path"), (5, "rows"), (9, "append"), (11, "error in"), (15, "error out")]),
+        "Read Delimited Spreadsheet.vi" => ("file_read_sheet", &[(0, "path"), (4, ">path"), (6, "rows"), (11, "error in"), (15, "error out")]),
+        "File Dialog" => ("dlg_file", &[(0, ""), (1, "title"), (7, "name"), (12, "endings"), (14, ""), (4, "path"), (10, "cancelled?"), (11, "error in"), (15, "error out")]),
+        "Elapsed Time" => ("elapsed", &[(0, "time target"), (2, "reset"), (16, "elapsed time"), (17, "time has elapsed")]),
         _ => return None,
     })
 }
@@ -666,7 +684,7 @@ struct Shared<'a> {
     find: Find<'a>,
     subs: Map<String, Value>,
     /// Sub-VIs already taken in: file, key, terminals by name.
-    taken: HashMap<PathBuf, (String, Vec<(String, String, bool)>)>,
+    taken: HashMap<PathBuf, (String, Vec<Terminal>)>,
     notes: Vec<String>,
     /// What VIcraft has not got: needed, and not needed.
     missing: Vec<String>,
@@ -704,15 +722,19 @@ struct Import<'a, 's> {
     shown: HashSet<usize>,
     /// The control or indicator on the diagram for each such object, by its number.
     on_panel: HashMap<i64, String>,
-    /// Shift registers to come: the loop, and the register.
-    feedback: Vec<(String, Value)>,
+    /// What LabVIEW 8 calls each sub-VI, by the number of its block.
+    called: HashMap<i32, String>,
+    /// Terminals at the end of a wire whose sides LabVIEW 8 did not mark: the first gives.
+    fed: HashSet<usize>,
     lost: usize,
     /// Blocks that only hand on what they get, such as Close File.
     pass: HashSet<String>,
     /// Terminals left out on purpose, such as a choice of serial port.
     mute: HashSet<usize>,
-    outside: Vec<(String, String, bool)>,
+    outside: Vec<Terminal>,
 }
+/// A terminal of a VI: name, node, whether it is a control, and its place on the connector pane.
+type Terminal = (String, String, bool, Option<i64>);
 
 const INPUT: i64 = 0x8000;
 
@@ -731,7 +753,7 @@ impl Import<'_, '_> {
         self.t.object(term, DCO)
     }
     fn is_input(&self, term: usize) -> bool {
-        self.t.flags(term) & INPUT != 0
+        self.t.flags(term) & INPUT != 0 || self.fed.contains(&term)
     }
     fn say(&mut self, s: String) {
         let s = format!("{}: {s}", self.name);
@@ -903,7 +925,7 @@ impl Import<'_, '_> {
             _ => {
                 let wire = wire_type(&kind_of);
                 if wire.is_none() && !input {
-                    self.outside.push((label.clone(), id.clone(), true));
+                    self.outside.push((label.clone(), id.clone(), true, self.panel.and_then(|p| pane(p, t.all[t.field(term, DCO)?].id?))));
                     let title = if label.is_empty() { "Control".to_string() } else { format!("Control “{label}”") };
                     return self.missing(at, &id, &title, [x, y], &[term]);
                 }
@@ -926,7 +948,8 @@ impl Import<'_, '_> {
         if w > 0.0 {
             self.nodes[k]["panel"] = json!({ "x": (b[0] * SCALE).round(), "y": (b[1] * SCALE).round(), "w": ((b[2] - b[0]) * SCALE).round().max(w), "h": ((b[3] - b[1]) * SCALE).round().max(h) });
         }
-        self.outside.push((label, id.clone(), !indicator));
+        let place = self.panel.and_then(|p| pane(p, t.all[t.field(term, DCO)?].id?));
+        self.outside.push((label, id.clone(), !indicator, place));
         self.end(term, &id, "value");
     }
 
@@ -936,6 +959,7 @@ impl Import<'_, '_> {
         let ddo = t.object(dco, DDO);
         let [x, y, ..] = ddo.and_then(|q| t.bounds(q, BOUNDS)).unwrap_or_default();
         let raw = t.data(dco, CONSTANT).to_vec();
+        if !self.wired.contains(&term) { return }
         let ty = self.type_of(dco).map(|t| t.0.clone()).unwrap_or_else(|| match (ddo.map_or(0, |q| t.class(q)), raw.len()) {
             (79, _) => Ty::Bool(1),
             (81, _) => Ty::Str,
@@ -954,6 +978,11 @@ impl Import<'_, '_> {
             (Ty::Arr(2, q), v) if matches!(**q, Ty::Num(_) | Ty::Bool(_) | Ty::Str) => ("array_const", json!({ "type": wire_type(&ty), "value": v.map_or(json!([]), |v| v.0) })),
             (Ty::Cluster(_), v) if shown(&ty) => ("cluster_const", json!({ "type": named(&ty), "value": v.map_or_else(|| nothing(&ty), |v| v.0) })),
             _ if is_error(&ty) => ("wire_in", json!({ "type": "err" })),
+            (Ty::Time, _) => ("num_const", json!({ "rep": "dbl", "value": 0 })),
+            // No task yet: the block it goes to makes one.
+            (Ty::Task, _) if raw.iter().all(|&q| q == 0) => { self.mute.extend(self.led_to(term)); return }
+            (Ty::Arr(1 | 2, _), v) if wire_type(&ty).is_some_and(|t| !t.contains("err") && !t.contains("task")) => ("array_const", json!({ "type": wire_type(&ty), "value": v.map_or(json!([]), |v| v.0) })),
+            (Ty::Cluster(_), v) if wire_type(&ty).is_some_and(|t| !t.contains("err") && !t.contains("task")) => ("cluster_const", json!({ "type": named(&ty), "value": v.map_or_else(|| nothing(&ty), |v| v.0) })),
             _ => return self.missing(at, &id, "Constant", [x, y], &[term]),
         };
         let label = match &ty {
@@ -975,6 +1004,7 @@ impl Import<'_, '_> {
     }
 
     fn block(&mut self, at: Place, o: usize) {
+        let ty_of = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
         let t = self.t;
         let id = format!("n{o}");
         let b = t.bounds(o, BOUNDS).unwrap_or_default();
@@ -982,7 +1012,7 @@ impl Import<'_, '_> {
         let [x, y] = place;
         let terms = t.list(o, TERMS);
         let index = |q: usize| t.object(q, DCO).map_or(-1, |d| whole(t.data(d, PARM)));
-        let name = t.field(o, LABEL).and_then(|q| t.words(q)).unwrap_or_default();
+        let name = t.field(o, LABEL).and_then(|q| t.words(q)).or_else(|| self.called.get(&t.all[o].id?).cloned()).unwrap_or_default();
         let (left, right) = self.sides(&terms);
         let array = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).is_some_and(|t| matches!(t.0, Ty::Arr(..)));
         let flat = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).is_none_or(|t| !matches!(t.0, Ty::Arr(2.., _)));
@@ -996,6 +1026,7 @@ impl Import<'_, '_> {
                     all && (*kind != "array_size" || terms.iter().all(|&q| flat(self, q) || self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| matches!(&t.0, Ty::Arr(2, t) if matches!(**t, Ty::Num(_))))))
                 });
                 let Some((kind, ports)) = found else {
+                    if number == 1426 && !terms.iter().any(|q| self.wired.contains(q)) { return }
                     let title = known_as(number).map_or_else(|| if name.is_empty() { format!("LabVIEW function {number}") } else { name.clone() }, str::to_string);
                     return self.missing(at, &id, &title, place, &terms);
                 };
@@ -1081,6 +1112,13 @@ impl Import<'_, '_> {
                         if let Some(d) = term(if number == 1539 { 99 } else { 3 }).and_then(|q| self.constant_into(q)).and_then(|v| v.as_str()?.split_once('.')?.1.chars().next()?.to_digit(10)) { self.nodes[k]["inputs"]["decimals"] = json!(d) }
                     }
                     1112 => self.nodes[k]["inputs"] = json!({ "y": "" }),
+                    1168 => if let Some(Ty::Cluster(q)) = ty(self, 0) { self.nodes[k]["props"] = json!({ "n": q.len() }) },
+                    1814 => self.nodes[k]["inputs"] = json!({ "how many": match ty(self, 1) { Some(Ty::Num(1 | 5)) => 8, Some(Ty::Num(2 | 6)) => 16, _ => 32 } }),
+                    8058 => {
+                        let what = on(self, 9).is_some() as i32;
+                        self.nodes[k]["inputs"] = json!({ "what": what });
+                        self.say(format!("the File Dialog {}; change that at its input “what” if it is not right.", if what == 1 { "saves" } else { "opens a file" }));
+                    }
                     1114..=1116 => self.nodes[k]["inputs"] = json!({ "y": 0 }),
                     1181 | 1182 => self.nodes[k]["inputs"] = json!({ "format string": if number == 1181 { "%x" } else { "%o" } }),
                     1505 => self.nodes[k]["inputs"] = json!({ "format string": "%.6e" }),
@@ -1107,6 +1145,8 @@ impl Import<'_, '_> {
                 for &q in &terms {
                     if let Some(p) = ports.iter().find(|p| p.0 == index(q)) {
                         self.end(q, &id, p.1);
+                    } else if self.ends.contains_key(&q) {
+                        // Taken to a block beside this one.
                     } else if self.wired.contains(&q) && number != 1180 && number != 1183 {
                         // Its value is known by now, or does not matter.
                         self.mute.insert(q);
@@ -1151,9 +1191,28 @@ impl Import<'_, '_> {
             }
             // Bundle, Concatenate Strings, Build Array: grow downwards.
             52 | 62 | 58 => {
-                let wired_middle = left.iter().any(|&q| self.wired.contains(&q) && class == 52 && t.bounds(self.dco(q).unwrap(), TERM_BOUNDS).is_some_and(|b| b[0] > 4.0));
+                let from_left = |q: usize| t.bounds(self.dco(q).unwrap(), TERM_BOUNDS).map_or(0.0, |b| b[0]);
+                // Old files count from the diagram's edge, newer ones from the block's.
+                let edge = left.iter().map(|&q| from_left(q)).fold(f64::MAX, f64::min);
+                let wired_middle = left.iter().any(|&q| self.wired.contains(&q) && class == 52 && from_left(q) > edge.max(0.0) + 4.0);
                 let arrays = left.iter().filter(|&&q| t.flags(self.dco(q).unwrap()) & 0x050000 == 0x050000 && array(self, q)).count();
                 let middle = terms.iter().any(|&q| self.wired.contains(&q) && self.is_input(q) && !left.contains(&q));
+                // Bundle with a cluster in the middle changes some of its elements.
+                let inner: Vec<usize> = terms.iter().copied().filter(|&q| self.is_input(q) && (!left.contains(&q) || class == 52 && from_left(q) > edge.max(0.0) + 4.0)).collect();
+                let rows: Vec<usize> = left.iter().copied().filter(|q| !inner.contains(q)).collect();
+                let outs: Vec<usize> = right.iter().copied().filter(|&q| !self.is_input(q)).collect();
+                let size = outs.first().and_then(|&q| ty_of(self, q)).map_or(0, |t| if let Ty::Cluster(q) = t { q.len() } else { 0 });
+                if let (52, [cluster], true) = (class, &inner[..], size == rows.len() && size > 0 && outs.len() == 1) {
+                    let taken = format!("{id}u");
+                    self.put(at, &taken, "unbundle", x - 45.0, y, "", json!({ "n": size }));
+                    self.end(*cluster, &taken, "cluster");
+                    self.put(at, &id, "bundle", x, y, "", json!({ "n": size }));
+                    for (k, &q) in rows.iter().enumerate() {
+                        let port = format!("element {k}");
+                        if self.wired.contains(&q) { self.end(q, &id, port) } else { self.join(at, (&taken, &port), (&id, &port)) }
+                    }
+                    return self.end(outs[0], &id, "cluster");
+                }
                 let (kind, grow) = match class {
                     _ if wired_middle || middle => return self.missing(at, &id, "Bundle into a cluster", place, &terms),
                     52 => ("bundle", "element"),
@@ -1201,25 +1260,16 @@ impl Import<'_, '_> {
                     self.end(out, &one, "element");
                 }
             }
-            // The two halves of a Feedback Node: a shift register of the loop they are in.
-            330 | 368 => {
-                let shift = if class == 330 { Some(o) } else { t.object(o, 596) }.map(|q| format!("f{q}"));
-                let home = at.parent.filter(|p| self.nodes.iter().any(|n| n["id"] == *p && matches!(n["kind"].as_str(), Some("while" | "for"))));
-                let (first, more) = terms.split_first().map(|(q, r)| (*q, r)).unwrap_or((o, &[]));
-                match (shift, home) {
-                    (Some(shift), Some(home)) if !more.iter().any(|q| self.wired.contains(q)) => {
-                        if class == 330 {
-                            let n = self.nodes.iter_mut().find(|n| n["id"] == home).unwrap();
-                            let y = (b[1] * SCALE).min(n["h"].as_f64().unwrap_or(60.0) - 20.0).max(20.0);
-                            self.feedback.push((home.to_string(), json!({ "id": shift, "kind": "shift", "y": y.round(), "index": false })));
-                            self.end(first, home, format!("{shift}:get"));
-                        } else {
-                            self.end(first, home, format!("{shift}:put"));
-                        }
-                    }
-                    _ => self.missing(at, &id, "Feedback Node", place, &terms),
-                }
+            // The two halves of a Feedback Node: what comes out and what it starts with; what goes in.
+            330 => {
+                let k = self.put(at, &format!("f{o}"), "feedback", x, y, "", json!({ "delay": whole(t.data(o, 577)).max(1) }));
+                self.nodes[k]["y"] = json!((at.y + b[1] * SCALE).round());
+                for &q in &terms { self.end(q, &format!("f{o}"), if self.is_input(q) { "initial value" } else { "value" }) }
             }
+            368 => match (t.object(o, 596), terms.first()) {
+                (Some(half), Some(&q)) => self.end(q, &format!("f{half}"), "new value"),
+                _ => self.missing(at, &id, "Feedback Node", place, &terms),
+            },
             // Replace Array Subset: each row an index and what goes there.
             185 | 189 if self.dco(terms[0]).is_some() && {
                 let whole = |s: &Self, tag| t.object(o, tag).and_then(|d| s.dco_term(d, &terms)).is_some_and(|q| flat(s, q));
@@ -1323,7 +1373,6 @@ impl Import<'_, '_> {
                     140 => "Property Node",
                     145 | 147 => "Format Into String",
                     144 | 146 => "Scan From String",
-                    368 => "Feedback Node",
                     182 | 183 => "Control reference",
                     106 => "Call Library Function Node",
                     74 => "Formula Node",
@@ -1337,11 +1386,16 @@ impl Import<'_, '_> {
     fn join(&mut self, at: Place, from: (&str, &str), to: (&str, &str)) {
         self.wires.push(json!({ "id": format!("{}_{}_{}", from.0, to.0, self.wires.len()), "parent": at.parent, "frame": at.frame, "from": { "node": from.0, "port": from.1 }, "to": { "node": to.0, "port": to.1 } }));
     }
-    /// The constant wired to a terminal, if it is one.
+    /// The other ends of the wire at a terminal, and the terminal itself.
+    fn led_to(&self, term: usize) -> Vec<usize> {
+        let t = self.t;
+        (0..t.all.len()).filter(|&k| t.class(k) == 23).map(|k| t.list(k, TERMS)).find(|q| q.contains(&term)).unwrap_or_default()
+    }
     /// The terminal of a block that belongs to this part of it.
     fn dco_term(&self, dco: usize, terms: &[usize]) -> Option<usize> {
         terms.iter().copied().find(|&q| self.dco(q) == Some(dco))
     }
+    /// The constant wired to a terminal, if it is one.
     fn constant_into(&self, term: usize) -> Option<Value> {
         let t = self.t;
         let s = (0..t.all.len()).find(|&k| t.class(k) == 23 && t.list(k, TERMS).contains(&term))?;
@@ -1416,9 +1470,6 @@ impl Import<'_, '_> {
     /// Joins what goes in to what comes out where a block only hands it on, and
     /// finds what each local variable stands for.
     fn finish(&mut self) {
-        for (home, q) in std::mem::take(&mut self.feedback) {
-            if let Some(all) = self.nodes.iter_mut().find(|n| n["id"] == home.as_str()).and_then(|n| n["tunnels"].as_array_mut()) { all.push(q) }
-        }
         let into = |wires: &[Value], node: &str, port: &str| wires.iter().find(|w| w["to"]["node"] == node && w["to"]["port"].as_str().is_some_and(|p| p.trim_start_matches('=') == port)).map(|w| w["from"].clone());
         for k in 0..self.wires.len() {
             let mut from = self.wires[k]["from"].clone();
@@ -1542,6 +1593,67 @@ impl Import<'_, '_> {
         }
     }
 
+    /// A VI of LabVIEW's library that VIcraft has a block for.
+    fn from_library(&mut self, at: Place, id: &str, kind: &str, [x, y]: [f64; 2], mut found: Vec<(usize, &str)>) {
+        let ty = |s: &Self, p: &str, found: &[(usize, &str)]| found.iter().find(|q| q.1 == p).and_then(|q| s.dco(q.0)).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
+        let is_text = |t: &Option<Ty>| matches!(t, Some(Ty::Str | Ty::Path));
+        for (q, _) in found.iter().filter(|q| q.1.is_empty()) { self.mute.insert(*q); }
+        found.retain(|q| !q.1.is_empty());
+        if kind.is_empty() {
+            self.pass.insert(id.to_string());
+        } else {
+            self.put(at, id, kind, x, y, "", json!({}));
+        }
+        let me = self.nodes.len().max(1) - 1;
+        let words = matches!(ty(self, "rows", &found), Some(Ty::Arr(_, t)) if *t == Ty::Str);
+        match kind {
+            "file_config_read" if !is_text(&ty(self, "value", &found)) => found.iter_mut().filter(|q| q.1 == "value").for_each(|q| q.1 = "number"),
+            "dlg_file" => {
+                // Whether it opens or saves is hidden in LabVIEW's dialog.
+                let what = found.iter().any(|q| q.1 == "name") as i32;
+                self.nodes[me]["inputs"] = json!({ "what": what });
+                self.say(format!("the File Dialog {}; change that at its input “what” if it is not right.", if what == 1 { "saves" } else { "opens a file" }));
+            }
+            "file_write_sheet" => self.nodes[me]["inputs"] = json!({ "delimiter": 2 }),
+            _ => {}
+        }
+        if kind == "file_read_sheet" && words {
+            let cells = format!("{id}c");
+            self.nodes[me]["kind"] = json!("file_read");
+            self.put(at, &cells, "sheet_cells", x + 50.0, y, "", json!({}));
+            self.join(at, (id, "text"), (&cells, "text"));
+            for &(q, _) in found.iter().filter(|q| q.1 == "rows") { self.end(q, &cells, "cells") }
+            found.retain(|q| q.1 != "rows");
+        } else if kind == "file_write_sheet" && words {
+            let cells = format!("{id}c");
+            self.nodes[me]["kind"] = json!("file_write");
+            self.nodes[me]["inputs"] = json!({});
+            self.put(at, &cells, "sheet_text", x - 50.0, y, "", json!({}));
+            self.join(at, (&cells, "text"), (id, "text"));
+            for &(q, _) in found.iter().filter(|q| q.1 == "rows") { self.end(q, &cells, "cells") }
+            found.retain(|q| q.1 != "rows");
+        }
+        // Without a path LabVIEW asks for one.
+        if kind.ends_with("_sheet") && !found.iter().any(|q| q.1 == "path") {
+            let ask = format!("{id}d");
+            self.put(at, &ask, "dlg_file", x - 60.0, y - 10.0, "", json!({}));
+            self.nodes.last_mut().unwrap()["inputs"] = json!({ "what": (kind == "file_write_sheet") as i32 });
+            self.join(at, (&ask, "path"), (id, "path"));
+        }
+        for (q, p) in found {
+            // Settings are texts here.
+            if kind.starts_with("file_config") && matches!(p, "value" | "default") && !is_text(&ty(self, p, &[(q, p)])) && self.is_input(q) {
+                let words = format!("{id}n");
+                self.put(at, &words, "str_format", x - 45.0, y + 10.0, "", json!({ "n": 1 }));
+                self.nodes.last_mut().unwrap()["inputs"] = json!({ "format string": "%g" });
+                self.end(q, &words, "input 0");
+                self.join(at, (&words, "string"), (id, p));
+            } else {
+                self.end(q, id, p);
+            }
+        }
+    }
+
     fn call(&mut self, at: Place, id: &str, name: &str, place: [f64; 2], terms: &[usize]) {
         let called = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.1.clone()).unwrap_or_default();
         if name == "Application Directory.vi" && terms.iter().filter(|q| self.wired.contains(q)).count() == 1 {
@@ -1551,24 +1663,15 @@ impl Import<'_, '_> {
             let s = "“Application Directory” is your Documents folder here; choose another at the block Known Folder.".to_string();
             return self.say(s);
         }
+        let spot = |s: &Self, q: usize| s.dco(q).map_or(-1, |d| whole(s.t.data(d, 189)));
         if let Some((kind, ports)) = library(name) {
-            let found: Vec<(usize, Option<&str>)> = terms.iter().filter(|q| self.wired.contains(q)).map(|&q| (q, ports.iter().find(|p| called(self, q).to_lowercase().starts_with(&p.0.to_lowercase())).map(|p| p.1))).collect();
-            // One in, one out: there the names, which some files leave out, are not needed.
-            let mut found = found;
-            if kind == "str_trim" && found.len() == 2 && self.is_input(found[0].0) != self.is_input(found[1].0) && found.iter().all(|&(q, _)| self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| t.0 == Ty::Str)) {
-                for f in &mut found {
-                    f.1 = Some(if self.is_input(f.0) { "string" } else { "trimmed" });
-                }
-            }
+            let used = terms.iter().filter(|q| self.wired.contains(q));
+            let found: Vec<(usize, Option<&str>)> = used.map(|&q| (q, ports.iter().find(|p| p.0 == spot(self, q)).map(|p| p.1).or_else(|| (kind == "serial_open" && called(self, q).to_lowercase().starts_with("baud")).then_some("baud rate")))).collect();
             if kind == "serial_open" {
                 return self.serial(at, id, place, &found);
             }
-            if found.iter().all(|&(_, p)| p.is_some()) {
-                self.put(at, id, kind, place[0], place[1], "", json!({}));
-                for (q, p) in found {
-                    self.end(q, id, p.unwrap());
-                }
-                return;
+            if found.iter().all(|q| q.1.is_some()) {
+                return self.from_library(at, id, kind, place, found.into_iter().map(|(q, p)| (q, p.unwrap())).collect());
             }
         }
         if let Some((bytes, path)) = (self.shared.find)(name, self.from) {
@@ -1589,7 +1692,9 @@ impl Import<'_, '_> {
             }
             let (key, ports) = self.shared.taken[&path].clone();
             let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
-            let found: Option<Vec<String>> = used.iter().map(|&q| ports.iter().find(|p| p.0 == called(self, q) && p.2 == self.is_input(q)).map(|p| p.1.clone())).collect();
+            // By its place on the connector pane, as LabVIEW does; a file may hold no pane, then by name.
+            let port = |s: &Self, q: usize| ports.iter().filter(|p| p.2 == s.is_input(q)).find(|p| p.3 == Some(spot(s, q))).or_else(|| ports.iter().find(|p| p.3.is_none() && !p.0.is_empty() && p.0 == called(s, q) && p.2 == s.is_input(q)));
+            let found: Option<Vec<String>> = used.iter().map(|&q| port(self, q).map(|p| p.1.clone())).collect();
             if let (false, Some(found)) = (key.is_empty(), found) {
                 self.put(at, id, "subvi", place[0], place[1], "", json!({ "sub": key }));
                 for (q, p) in used.into_iter().zip(found) {
@@ -2048,6 +2153,11 @@ impl Import<'_, '_> {
                 _ => format!("{}..{}", if a <= i32::MIN as i64 { String::new() } else { a.to_string() }, if b >= i32::MAX as i64 { String::new() } else { b.to_string() }),
             });
         }
+        // Old files leave out what is as usual: False first, then True.
+        if count == 2 && words.iter().all(|w| w.is_empty()) && ty.is_none_or(|q| is_error(q) || matches!(q, Ty::Bool(_))) {
+            let error = ty.is_some_and(is_error);
+            words = [["No Error", "False"], ["Error", "True"]].map(|w| vec![w[!error as usize].to_string()]).to_vec();
+        }
         let plain = matches!(ty, Some(Ty::Bool(_))) || ty.is_some_and(is_error);
         let default = match t.data(o, DEFAULT_CASE) { [] => 0, [q] => *q as i8 as i64, d => whole(d) };
         words.iter_mut().enumerate().map(|(k, list)| {
@@ -2072,6 +2182,21 @@ impl Import<'_, '_> {
                         self.control(at, q);
                     } else if let Some(c) = self.dco(q).filter(|&c| t.class(c) == 19) {
                         self.constant(at, q, c);
+                    } else if let (Some(c), Some(parent)) = (self.dco(q), at.parent) {
+                        match t.class(c) {
+                            // Old files keep a loop's stop terminal here.
+                            37 if !self.ends.contains_key(&q) => self.end(q, parent, "stop"),
+                            // A sequence local carries a value to later frames: a shift register here.
+                            43 if self.wired.contains(&q) => {
+                                self.end(q, parent, format!("t{c}:{}", if self.is_input(q) { "put" } else { "get" }));
+                                let shell = self.nodes.iter_mut().rfind(|n| n["id"] == parent).and_then(|n| n["tunnels"].as_array_mut());
+                                if let Some(all) = shell && !all.iter().any(|q| q["id"] == format!("t{c}")) {
+                                    let y = all.iter().filter_map(|q| q["y"].as_f64()).fold(0.0, f64::max) + 24.0;
+                                    all.push(json!({ "id": format!("t{c}"), "kind": "shift", "y": y, "index": false }));
+                                }
+                            }
+                            _ => {}
+                        }
                     }
                 },
                 21 | 22 | 23 | 24 | 10 | 0 => {}
@@ -2180,8 +2305,51 @@ impl Import<'_, '_> {
     }
 }
 
+/// Where on the connector pane a control or an indicator is.
+fn pane(p: &Tree, id: i32) -> Option<i64> {
+    let list = p.field((0..p.all.len()).find(|&k| p.class(k) == 127)?, 42)?;
+    let mut at = -1;
+    p.all[list].kids.iter().find_map(|&k| {
+        at = p.all[k].place.map_or(at + 1, i64::from);
+        (p.all[p.field(k, 0)?].id? == id).then_some(at)
+    })
+}
+/// The names of the VIs that a diagram calls, by the number of each block. A list of
+/// links: "IUVI" (or "PUPV", for one that comes in several kinds), names, a path, and
+/// after a count the blocks, before the next path.
+fn called(d: &[u8]) -> HashMap<i32, String> {
+    let start = |at: usize| {
+        let word = d.get(at..at + 4)?;
+        if !word.iter().all(u8::is_ascii_uppercase) || word == b"PTH0" { return None }
+        let zeros = d[at + 4..].iter().take(10).take_while(|&&q| q == 0).count();
+        let (count, mut p) = (*d.get(at + 4 + zeros)? as usize, at + 5 + zeros);
+        if !(3..10).contains(&zeros) || !(1..5).contains(&count) { return None }
+        let mut name = &d[..0];
+        for _ in 0..count {
+            let n = *d.get(p)? as usize;
+            name = d.get(p + 1..p + 1 + n).filter(|q| n > 2 && q.iter().all(|&c| c >= 32))?;
+            p += 1 + n;
+        }
+        Some((word, text(name), p))
+    };
+    let all: Vec<(usize, (&[u8], String, usize))> = (0..d.len()).filter_map(|k| Some((k, start(k)?))).collect();
+    let mut out: HashMap<i32, String> = HashMap::new();
+    for (k, (_, (word, name, from))) in all.iter().enumerate() {
+        if !matches!(*word, b"IUVI" | b"PUPV") { continue }
+        let end = all.get(k + 1).map_or(d.len(), |q| q.0);
+        for e in (*from..end).filter(|&e| d[e..].starts_with(b"PTH0")) {
+            let Some(n) = (1..(e - from) / 4).find(|&n| u32_at(d, e - 4 * n - 4) == Some(n)) else { continue };
+            for q in 0..n {
+                let id = u32_at(d, e - 4 * n + 4 * q).unwrap_or(0) as i32;
+                if *word == b"IUVI" { out.insert(id, name.clone()); } else { out.entry(id).or_insert_with(|| name.clone()); }
+            }
+        }
+    }
+    out
+}
+
 /// One VI, and its terminals: name, node, whether it is a control.
-fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(Value, Vec<(String, String, bool)>), String> {
+fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(Value, Vec<Terminal>), String> {
     let s = sections(bytes).ok_or("this is not a LabVIEW VI, or it is damaged.")?;
     let get = |n: &str| s.get(&(n.to_string(), 0)).copied();
     let read = |n: &str| get(n).and_then(unpack).and_then(|d| Tree::read(&d));
@@ -2197,7 +2365,8 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     }
     let root = (0..diagram.all.len()).find(|&k| diagram.all[k].tag == ROOT && diagram.class(k) == 27).ok_or("it has no block diagram.")?;
     let wired = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).flat_map(|k| diagram.list(k, TERMS)).collect();
-    let mut i = Import { t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), feedback: vec![], lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
+    let fed = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).map(|k| diagram.list(k, TERMS)).filter(|q| !q.iter().any(|&q| diagram.flags(q) & INPUT != 0)).flat_map(|q| q.into_iter().skip(1)).collect();
+    let mut i = Import { fed, t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), called: get("LIbd").map(called).unwrap_or_default(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
     i.panel_names();
     i.diagram(Place { parent: None, frame: 0, x: 40.0, y: 40.0 }, root);
     if i.lost > 0 {

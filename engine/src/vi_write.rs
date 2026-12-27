@@ -243,6 +243,8 @@ struct Writer<'a> {
     lost: usize,
     /// The numbers of a graph's inner objects, by the ones they have in the text.
     inside: HashMap<i32, i32>,
+    /// The second half of a Feedback Node.
+    beside: Vec<Ob>,
 }
 
 fn text<'v>(n: &'v Value, f: &str) -> &'v str {
@@ -578,6 +580,7 @@ impl Writer<'_> {
         match kind {
             "formula_node" => return self.formula(n, [ox, oy], order, me),
             "vi_baud" | "serial_waiting" => return self.visa_property(n, [ox, oy], order, me),
+            "feedback" => return self.feedback(n, [ox, oy], order, me),
             "local_read" | "local_write" => return self.local(n, [ox, oy], order, me),
             _ => {}
         }
@@ -708,6 +711,29 @@ impl Writer<'_> {
         let mut empty = words(vec![0], "010012", "00070011ffedff91", "007f7f7f");
         empty.kids[0] = raw(1, "20");
         Some(object(ITEM, 74, me, vec![raw(172, "010000"), list(268, terms), area(14, [x, y, x + w, y + h]), int(231, order), Ob { tag: 391, ..empty }, Ob { tag: 86, ..text }, area(43, [x + 8.0, y + 8.0, x + w - 8.0, y + h - 8.0]), raw(76, "1d"), raw(80, "007f7f7f"), raw(9, "00ffffff")]))
+    }
+    /// A Feedback Node: an arrow that gives and, in a node of its own, takes.
+    fn feedback(&mut self, n: &Value, [ox, oy]: [f64; 2], order: i64, me: i32) -> Option<Ob> {
+        let id = text(n, "id");
+        let ty = self.output(n, "value");
+        let (x, y) = ((number(n, "x") / SCALE - ox).round(), (number(n, "y") / SCALE - oy).round());
+        let k = self.types.of(&ty, "");
+        let [get, start, put, get_dco, start_dco, put_dco, half] = [0; 7].map(|_| self.id());
+        let types = [0; 3].map(|_| self.types.next(k));
+        let delay = n["props"]["delay"].as_i64().unwrap_or(1).max(1);
+        let place = [x, y, x + 32.0, y + 24.0];
+        // LabVIEW's arrow points to the left: what is new comes in at the right.
+        for (port, term, at, out) in [("new value", put, [x + 28.0, y + 6.0], false), ("initial value", start, [x + 16.0, y + 20.0], false), ("value", get, [x + 4.0, y + 6.0], true)] {
+            self.end(id, &if out { format!(">{port}") } else { port.to_string() }, None, term, at, ty.clone());
+        }
+        self.beside.push(object(ITEM, 368, half, vec![
+            list(268, vec![object(ITEM, 21, put, vec![raw(172, "029000"), object(48, 325, put_dco, vec![raw(172, "01"), int(283, types[2]), area(266, [0.0, 0.0, 32.0, 12.0]), raw(267, "00000004"), raw(265, "00d2"), list(140, vec![refer(ITEM, get_dco), refer(ITEM, start_dco)])])])]),
+            area(14, place), int(231, order + 1), refer(596, me)]));
+        Some(object(ITEM, 330, me, vec![raw(172, "200200"),
+            list(268, vec![
+                object(ITEM, 21, get, vec![raw(172, "021100"), object(48, 324, get_dco, vec![int(283, types[0]), area(266, [x, y, x + 16.0, y + 12.0]), raw(267, "0000fffc"), raw(265, "00d1"), refer(216, put_dco)])]),
+                object(ITEM, 21, start, vec![raw(172, "1100"), object(48, 326, start_dco, vec![int(283, types[1]), area(266, [x, y + 12.0, x + 32.0, y + 24.0]), raw(267, "00020000"), raw(265, "00d5"), refer(216, put_dco)])])]),
+            area(14, place), int(231, order), int(577, delay), refer(595, half)]))
     }
     /// A local variable; which control it means is known once all are placed.
     fn local(&mut self, n: &Value, [ox, oy]: [f64; 2], order: i64, me: i32) -> Option<Ob> {
@@ -1029,7 +1055,7 @@ impl Writer<'_> {
                 _ => self.block(n, origin, order),
             };
             match done {
-                Some(o) => blocks.push(o),
+                Some(o) => { blocks.push(o); blocks.append(&mut self.beside) }
                 None => {
                     let t = if kind == "subvi" { format!("the sub-VI “{}”", text(n, "label")) } else { title(kind) };
                     if !self.left_out.contains(&t) { self.left_out.push(t) }
@@ -1453,6 +1479,62 @@ fn histograms(nodes: &mut Vec<Value>, wires: &mut Vec<Value>, given: &HashMap<St
 }
 
 /// Functions whose number is not known, put together from some that are.
+/// Elapsed Time is made of a clock and a Feedback Node, and LabVIEW's file blocks ask
+/// for a file themselves when no path is wired.
+fn remembering(p: &Value) -> Value {
+    let mut p = p.clone();
+    let mut nodes = p["nodes"].as_array().cloned().unwrap_or_default();
+    let mut wires = p["wires"].as_array().cloned().unwrap_or_default();
+    let is = |nodes: &[Value], id: &Value, kinds: &[&str]| nodes.iter().any(|n| n["id"] == *id && kinds.contains(&text(n, "kind")));
+    let asked: Vec<Value> = nodes.iter().filter(|n| text(n, "kind") == "dlg_file" && !wires.iter().any(|w| w["to"]["node"] == n["id"])).filter(|n| {
+        let from: Vec<&Value> = wires.iter().filter(|w| w["from"]["node"] == n["id"]).collect();
+        matches!(from[..], [w] if w["from"]["port"] == "path" && w["to"]["port"] == "path" && is(&nodes, &w["to"]["node"], &["file_read", "file_write"]))
+    }).map(|n| n["id"].clone()).collect();
+    nodes.retain(|n| !asked.contains(&n["id"]));
+    wires.retain(|w| !asked.contains(&w["from"]["node"]));
+    let mut more = vec![];
+    for n in nodes.iter().filter(|n| matches!(text(n, "kind"), "elapsed" | "time")) {
+        // The program's own clock starts at its first look and is never reset.
+        let clock = text(n, "kind") == "time";
+        let id = text(n, "id").to_string();
+        let mut add = |k: &str, kind: &str, x: f64, y: f64, props: Value, inputs: Value| more.push(json!({ "id": format!("{id}_{k}"), "kind": kind, "label": "", "parent": n["parent"], "frame": n["frame"], "x": number(n, "x") + x, "y": number(n, "y") + y, "props": props, "inputs": inputs }));
+        let given = |port: &str, otherwise: Value| n["inputs"].get(port).cloned().unwrap_or(otherwise);
+        // From when: kept from turn to turn, -1 before the first.
+        add("now", "date_time", -330.0, 0.0, json!({}), json!({}));
+        add("kept", "feedback", -270.0, 70.0, json!({ "delay": 1 }), json!({}));
+        add("none", "num_const", -330.0, 110.0, json!({ "rep": "dbl", "value": -1 }), json!({}));
+        add("first", "lt0", -210.0, 100.0, json!({}), json!({}));
+        if !clock {
+        add("anew", "or", -150.0, 100.0, json!({}), json!({ "y": given("reset", json!(false)) }));
+        add("over", "ge", 30.0, 20.0, json!({}), json!({ "y": given("time target", json!(1)) }));
+        add("again", "and", 90.0, 60.0, json!({}), json!({ "y": given("auto reset", json!(false)) }));
+        add("keep", "select", 150.0, 90.0, json!({}), json!({}));
+        }
+        add("start", "select", -90.0, 50.0, json!({}), json!({}));
+        add("gone", "sub", -30.0, 0.0, json!({}), json!({}));
+        let own = ["first.result > start.s", "start.s? t:f > kept.new value"];
+        for (k, w) in ["none.value > kept.initial value", "kept.value > first.x", "now.current time > start.t", "kept.value > start.f",
+            "now.current time > gone.x", "start.s? t:f > gone.y", "first.result > anew.x", "anew.result > start.s", "gone.x−y > over.x", "over.result > again.x", "now.current time > keep.t", "again.result > keep.s", "start.s? t:f > keep.f", "keep.s? t:f > kept.new value"].iter().take(if clock { 6 } else { 14 }).chain(own.iter().filter(|_| clock)).enumerate() {
+            let end = |q: &str| { let (a, b) = q.split_once('.').unwrap(); json!({ "node": format!("{id}_{a}"), "port": b }) };
+            let (a, b) = w.split_once(" > ").unwrap();
+            wires.push(json!({ "id": format!("{id}_w{k}"), "parent": n["parent"], "frame": n["frame"], "from": end(a), "to": end(b) }));
+        }
+        for w in &mut wires {
+            for (port, k, to) in [("elapsed time", "gone", "x−y"), ("seconds", "gone", "x−y"), ("time has elapsed", "over", "result")] {
+                if w["from"]["node"] == id.as_str() && w["from"]["port"] == port { w["from"] = json!({ "node": format!("{id}_{k}"), "port": to }) }
+            }
+            for (port, k) in [("time target", "over"), ("reset", "anew"), ("auto reset", "again")] {
+                if w["to"]["node"] == id.as_str() && w["to"]["port"] == port { w["to"] = json!({ "node": format!("{id}_{k}"), "port": "y" }) }
+            }
+        }
+    }
+    nodes.retain(|n| !matches!(text(n, "kind"), "elapsed" | "time"));
+    nodes.extend(more);
+    p["nodes"] = json!(nodes);
+    p["wires"] = json!(wires);
+    p
+}
+
 fn simpler(nodes: &mut Vec<Value>, wires: &mut Vec<Value>, given: &HashMap<String, Type>) {
     let mut fresh = 0;
     let mut more: Vec<Value> = vec![];
@@ -1834,6 +1916,7 @@ pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), Stri
         let read: Program = serde_json::from_value(p.clone()).map_err(|e| format!("This is not a VIcraft program: {e}"))?;
         Ok(check(&read).1.types.into_iter().filter_map(|(k, t)| Some((k, Type::parse(&t)?))).collect())
     };
+    let program = &remembering(program);
     let before = types(program)?;
     let mut p = spelled_out(program, &before);
     // What a block without a counterpart in VIcraft gives is known from before.
@@ -1847,7 +1930,7 @@ pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), Stri
     }
     files(&mut p, &mut given);
     let empty = vec![];
-    let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], locals: false, places: vec![], own_part: HashMap::new(), told: HashMap::new(), lost: 0, inside: HashMap::new() };
+    let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], locals: false, places: vec![], own_part: HashMap::new(), told: HashMap::new(), lost: 0, inside: HashMap::new(), beside: vec![] };
     w.notes = about_devices(program);
     w.types.put(0, &[], "");
     // The connector pane: twelve places, none of them used.

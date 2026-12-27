@@ -55,6 +55,7 @@ export function settings(n: Node): (MenuItem | null)[] {
       findPorts()
     }
   }
+  if (n.kind === 'feedback') out.push(num('delay', 'Delay, in turns', true))
   if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))
   if (n.kind === 'cluster_control' || n.kind === 'cluster_const') out.push(...clusterMenu(n, give, now))

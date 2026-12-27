@@ -427,6 +427,17 @@ p.w("two", "r2.number>c2.value", "read.value>two.stop", "read.value>two.v:a")
 p.n("both", "and", 600, 300); p.n("up", "not", 690, 300); p.n("write", "local_write", 780, 309, None, "Stop", dict(of="stop"))
 p.w(None, "one.v:b>both.x", "two.v:b>both.y", "both.result>up.x", "up.not x>write.value"); p.save()
 
+p = P("Feedback Node: smooth a noisy signal for ten seconds", "feedback-smooth")
+p.n("loop", "while", 60, 60, w=760, h=430)
+p.n("t", "time", 90, 110, "loop"); p.n("sin", "sin", 170, 105, "loop"); p.n("chance", "random", 170, 170, "loop"); p.n("sum", "add", 260, 120, "loop")
+# New = old + (signal - old) x share
+p.n("diff", "sub", 340, 180, "loop"); p.n("share", "num_control", 330, 260, "loop", "Share of the new value", dict(style="slider", min=0.01, max=1, value=0.1), panel=(20, 290, 420, 70)); p.n("part", "mul", 440, 200, "loop"); p.n("new", "add", 520, 200, "loop")
+p.n("old", "feedback", 440, 320, "loop", props=dict(delay=1)); p.n("both", "bundle", 610, 130, "loop", props=dict(n=2))
+p.n("g", "chart", 700, 132, "loop", "Signal and smoothed", dict(auto=False, min=-1.5, max=2.5, history=400, plots=["Signal", "Smoothed"]), panel=(20, 20, 420, 250))
+p.n("clock", "elapsed", 560, 400, "loop", inputs={"time target": 10}); p.n("stop", "bool_control", 560, 340, "loop", "Stop", dict(style="stop", action="switch", value=False, text="STOP"), panel=(460, 20, 130, 80)); p.n("or", "or", 680, 390, "loop")
+p.n("sec", "num_indicator", 660, 455, "loop", "Seconds", dict(digits=1), panel=(460, 120, 130, 60)); p.n("w", "wait", 100, 420, "loop", inputs=dict(milliseconds=20))
+p.w("loop", "t.seconds>sin.x", "sin.sin x>sum.x", "chance.number>sum.y", "sum.x+y>diff.x", "old.value>diff.y", "diff.x−y>part.x", "share.value>part.y", "part.x×y>new.x", "old.value>new.y", "new.x+y>old.new value", "sum.x+y>both.element 0", "new.x+y>both.element 1", "both.cluster>g.value", "clock.time has elapsed>or.y", "stop.value>or.x", "or.result>loop.stop", "clock.elapsed time>sec.value"); p.save()
+
 import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples, code_examples, materials_examples  # noqa: they write theirs when read
-import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft")))); data_examples.made.append(os.path.join(HERE, "local-stop.vicraft"))
+import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft")))); data_examples.made.extend(os.path.join(HERE, f"{q}.vicraft") for q in ("local-stop", "feedback-smooth"))
 data_examples.neat()

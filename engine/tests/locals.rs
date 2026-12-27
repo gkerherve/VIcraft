@@ -84,3 +84,31 @@ fn property_nodes() {
     assert!(bad(prop("n", "nonsense")).contains("choose a property"));
     assert!(bad(prop("n", "label")).contains("string"));
 }
+
+/// Local variables in a sub-VI: its own memory, set anew by each call.
+#[test]
+fn they_work_in_a_sub_vi() {
+    let node = |v: Json| { let p = program(json!([v]), &[]); p["nodes"][0].clone() };
+    let mut inner = program(json!([["x", "num_control", {"value": 3, "rep": "dbl"}], ["r", "local_read", of("x")], ["i", "inc"], ["w", "local_write", of("x")], ["n", "num_const", {"value": 3, "rep": "i32"}],
+        ["f", "for", {}], ["y", "num_indicator", {"rep": "dbl"}], ["gone", "num_indicator", {"rep": "dbl"}], ["wy", "local_write", of("gone")]]), &["n.value > f.N", "x.value > wy.value"]);
+    for n in inner["nodes"].as_array_mut().unwrap() {
+        if ["r", "i", "w"].contains(&n["id"].as_str().unwrap()) { n["parent"] = json!("f") }
+        if n["id"] == "f" { n["w"] = json!(200); n["h"] = json!(100); n["tunnels"] = json!([{"id": "o", "kind": "out", "y": 20, "index": false}]) }
+    }
+    for (k, (p, a, ap, b, bp)) in [(Some("f"), "r", "value", "i", "x"), (Some("f"), "i", "x+1", "w", "value"), (Some("f"), "i", "x+1", "f", "o:a"), (None, "f", "o:b", "y", "value")].into_iter().enumerate() {
+        inner["wires"].as_array_mut().unwrap().push(json!({"id": format!("z{k}"), "parent": p, "frame": 0, "from": {"node": a, "port": ap}, "to": {"node": b, "port": bp}}));
+    }
+    let mut sub = node(json!(["s", "subvi", {}]));
+    sub["props"] = json!({ "sub": "k" });
+    let mut p = program(json!([["c", "num_const", {"value": 10, "rep": "dbl"}], ["a", "num_indicator", {"rep": "dbl"}], ["b", "num_indicator", {"rep": "dbl"}], ["g", "num_indicator", {"rep": "dbl"}]]), &[]);
+    let mut other = sub.clone();
+    other["id"] = json!("s2");
+    p["nodes"].as_array_mut().unwrap().extend([sub, other]);
+    for (k, (a, ap, b, bp)) in [("c", "value", "s", "x"), ("s", "y", "a", "value"), ("s2", "y", "b", "value"), ("s", "gone", "g", "value")].into_iter().enumerate() {
+        p["wires"].as_array_mut().unwrap().push(json!({"id": format!("w{k}"), "parent": null, "frame": 0, "from": {"node": a, "port": ap}, "to": {"node": b, "port": bp}}));
+    }
+    p["subs"] = json!({"k": {"name": "count", "nodes": inner["nodes"], "wires": inner["wires"]}});
+    let v = run(&p, |_| ()).unwrap();
+    // Three times one more; with no wire it starts at its own 3.
+    assert_eq!((&v["a"], &v["b"], &v["g"]), (&json!(13.0), &json!(6.0), &json!(10.0)));
+}

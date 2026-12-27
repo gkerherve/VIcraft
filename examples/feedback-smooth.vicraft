@@ -1,0 +1,496 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Feedback Node: smooth a noisy signal for ten seconds",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 971.4,
+   "h": 458
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "t",
+   "kind": "time",
+   "x": 99,
+   "y": 78
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "sin",
+   "kind": "sin",
+   "x": 227,
+   "y": 78
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "chance",
+   "kind": "random",
+   "x": 227,
+   "y": 138
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "sum",
+   "kind": "add",
+   "x": 328,
+   "y": 89
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "diff",
+   "kind": "sub",
+   "x": 418,
+   "y": 97
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "Share of the new value",
+   "props": {
+    "style": "slider",
+    "min": 0.01,
+    "max": 1,
+    "value": 0.1
+   },
+   "inputs": {},
+   "id": "share",
+   "kind": "num_control",
+   "x": 407,
+   "y": 189,
+   "panel": {
+    "x": 20,
+    "y": 290,
+    "w": 420,
+    "h": 70
+   }
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "part",
+   "kind": "mul",
+   "x": 590,
+   "y": 105
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "new",
+   "kind": "add",
+   "x": 669,
+   "y": 113
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "delay": 1
+   },
+   "inputs": {},
+   "id": "old",
+   "kind": "feedback",
+   "x": 748,
+   "y": 140
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "both",
+   "kind": "bundle",
+   "x": 748,
+   "y": 80
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "Signal and smoothed",
+   "props": {
+    "auto": false,
+    "min": -1.5,
+    "max": 2.5,
+    "history": 400,
+    "plots": [
+     "Signal",
+     "Smoothed"
+    ]
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "chart",
+   "x": 840,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 250
+   }
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "time target": 10
+   },
+   "id": "clock",
+   "kind": "elapsed",
+   "x": 99,
+   "y": 299
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "switch",
+    "value": false,
+    "text": "STOP"
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 90,
+   "y": 376,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 130,
+    "h": 80
+   }
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "or",
+   "kind": "or",
+   "x": 229,
+   "y": 323
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "Seconds",
+   "props": {
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "sec",
+   "kind": "num_indicator",
+   "x": 218,
+   "y": 277,
+   "panel": {
+    "x": 460,
+    "y": 120,
+    "w": 130,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 20
+   },
+   "id": "w",
+   "kind": "wait",
+   "x": 90,
+   "y": 422
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "t",
+    "port": "seconds"
+   },
+   "to": {
+    "node": "sin",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "sin",
+    "port": "sin x"
+   },
+   "to": {
+    "node": "sum",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "chance",
+    "port": "number"
+   },
+   "to": {
+    "node": "sum",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "sum",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "diff",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "old",
+    "port": "value"
+   },
+   "to": {
+    "node": "diff",
+    "port": "y"
+   },
+   "bend": [
+    796,
+    224,
+    398
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "diff",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "part",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "share",
+    "port": "value"
+   },
+   "to": {
+    "node": "part",
+    "port": "y"
+   },
+   "bend": [
+    555
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "part",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "new",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "old",
+    "port": "value"
+   },
+   "to": {
+    "node": "new",
+    "port": "y"
+   },
+   "bend": [
+    796,
+    187,
+    661
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "new",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "old",
+    "port": "new value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "sum",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "both",
+    "port": "element 0"
+   },
+   "bend": [
+    412
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "new",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "both",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "both",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "clock",
+    "port": "time has elapsed"
+   },
+   "to": {
+    "node": "or",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "or",
+    "port": "x"
+   },
+   "bend": [
+    196
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "or",
+    "port": "result"
+   },
+   "to": {
+    "node": "loop",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "clock",
+    "port": "elapsed time"
+   },
+   "to": {
+    "node": "sec",
+    "port": "value"
+   }
+  }
+ ]
+}
