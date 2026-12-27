@@ -2,6 +2,7 @@
 // the applications to build, as LabVIEW's Project Explorer. Every change is
 // saved at once.
 import { Connect } from './Connect'
+import { onDrop } from './dropLink'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Build, BuildForm, plain, reveal } from './BuildForm'
 import { call, choose, inWindow, readFile } from './api'
@@ -54,6 +55,7 @@ export function ProjectWindow() {
     void hearSubs((m) => { if (m.t === 'theme') wear(m.id) })
     // What the program's window could not do for this one.
     void hearStart<Reply>((m) => { if (m.t === 'error') setError(m.text) })
+    void onDrop((path) => void wish({ do: 'file', path }))
     void onMenu((name) => { if (name === 'mcp') setConnecting(true); else if (['new', 'open', 'start', 'news', 'quit', 'project-new', 'project-open'].includes(name)) void wish({ do: 'act', name }) })
   }, [])
   useEffect(() => {

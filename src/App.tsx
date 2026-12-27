@@ -23,7 +23,8 @@ import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
 import { toolsWindow } from './toolsLink'
 import { news } from './news'
-import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
+import { type Wish, hearStart, reply, seenNews, startWindow, wanted, wish } from './startLink'
+import { onDrop } from './dropLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
 import { abort, goToProblem, say, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
@@ -214,6 +215,7 @@ export function App() {
 // Once for the window, however often React draws it.
 onMenu(act)
 connectWindows(act)
+if (role === 'panel') void onDrop((path) => void wish({ do: 'file', path }))
 if (role === 'diagram') {
   findPorts()
   // A sub-VI's window hears from the program's what it must show.
@@ -221,6 +223,8 @@ if (role === 'diagram') {
     startMcp()
     void hearStart<Wish>(wished)
   }
+  // A file dropped on the diagram opens; a sub-VI's window passes it to the program's.
+  void onDrop((path) => (subKey ? void wish({ do: 'file', path }) : void openPath(path).catch(say)))
   // In a browser there is no start-up image; the app waits for a choice.
   if (subKey) { /* It comes. */ } else if (inApp) check()
   else load(E.read(examples.find((x) => x.name === 'Arduino live chart')!.text), null)

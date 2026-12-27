@@ -1,5 +1,6 @@
 // The start-up image, and Getting Started with What's New.
 import { Connect } from './Connect'
+import { onDrop } from './dropLink'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { pickProgram } from './api'
 import { examples, groupOf, groups } from './examples'
@@ -55,6 +56,7 @@ export function Start() {
   const open = async () => { const path = await pickProgram(); if (path) go({ do: 'file', path }) }
   useEffect(() => {
     document.title = 'Getting Started'
+    void onDrop((path) => go({ do: 'file', path }))
     seeNews()
     void onMenu((name) => { if (name === 'open') void open(); else if (name === 'news') newsAt.current?.scrollTo({ top: 0 }); else if (name !== 'start') act(name) })
     void hearStart<Reply>((m) => {
