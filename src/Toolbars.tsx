@@ -11,6 +11,7 @@ import { type Doc, colours, isStructure, spec } from './model'
 import { type Entry, among, byTitle, entries, inGroup } from './entries'
 import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
 import { suiting } from './insert'
+import { closedSections, keepSections, recent, use as useTool, watch } from './recent'
 import { used } from './subvi'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
 
@@ -29,6 +30,7 @@ export function put(e: Entry, at: { x: number; y: number }) {
 
 /** From a toolbar: click, then click on the diagram; or drag it there. */
 export function pick(e: Entry) {
+  noted(e)
   const again = get().placing === e || get().drawing === e.kind
   set({ wiring: null, placing: again || isStructure(e) ? null : e, drawing: !again && isStructure(e) ? e.kind : null })
 }
@@ -85,8 +87,14 @@ export const Face = ({ e }: { e: Entry }) => (e.props?.sub ? isIcon(e.icon) ? <I
 export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void }) {
   return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><Face e={e} /></button>)}</div>
 }
+/** Remembers a tool as used. */
+const noted = (e: Entry) => useTool(role === 'panel', toolOf(e))
+/** The tools used last that are still there, newest first. */
+const lately = (panel: boolean, subs: Entry[]): Entry[] => recent(panel).flatMap((t) => { const e = t.sub ? subs.find((q) => q.props?.sub === t.sub) : byTitle(t.title); return e && fits(e, panel) ? [e] : [] })
+/** On top of a menu: what was used last. */
+const latelyMenu = (panel: boolean, subs: Entry[], pick: (e: Entry) => void): MenuItem[] => { const l = lately(panel, subs); return l.length ? [{ text: 'Recent', sign: '↺', tint: '#6d7176', sub: () => [{ text: '', icons: l, pick }] }] : [] }
 /** The groups with something in them, each a menu of icons. */
-const grouped = (has: (name: string) => Entry[], pick: (e: Entry) => void): MenuItem[] => [...left, ...right].flatMap(([name, sign, tint]) => {
+const grouped = (has: (name: string) => Entry[], pick: (e: Entry) => void, names?: string[]): MenuItem[] => [...left, ...right].filter(([name]) => !names || names.includes(name)).flatMap(([name, sign, tint]) => {
   const list = has(name)
   return list.length ? [{ text: name, sign, tint, sub: () => [{ text: '', icons: list, pick }] }] : []
 })
@@ -96,15 +104,21 @@ export function facesMenu(pick: (e: Entry) => void): (MenuItem | null)[] {
   return [{ text: 'Find', find: all, pick }, ...grouped((name) => all.filter((e) => e.group === name), pick)]
 }
 /** For a wire of this type: what can be put into it, and what can be wired to it. */
-export function insertMenu(type: string, pick: (e: Entry) => void): (MenuItem | null)[] {
+export function insertMenu(type: string, take: (e: Entry) => void): (MenuItem | null)[] {
+  const pick = (e: Entry) => { noted(e); take(e) }
   const { into, onto } = suiting([...entries, ...ownSubs(get().doc, get().within)], type, get().doc)
   const menu = (list: Entry[]) => [{ text: 'Find', find: list, pick }, ...grouped((name) => list.filter((e) => e.group === name), pick)]
   return [...(into.length ? menu(into) : []), ...(into.length && onto.length ? [null] : []), ...(onto.length ? [{ text: 'Branch off to', sub: () => menu(onto) }] : [])]
 }
 /** Every tool, for a right click on an empty place. */
-export function palette(panel: boolean, pick: (e: Entry) => void): (MenuItem | null)[] {
-  const all = [...entries.filter((e) => fits(e, panel)), ...(panel ? [] : ownSubs(get().doc, get().within))]
-  return [{ text: 'Find', find: all, pick }, ...grouped((name) => of(name).filter((e) => fits(e, panel)), pick),
+export function palette(panel: boolean, take: (e: Entry) => void): (MenuItem | null)[] {
+  const pick = (e: Entry) => { noted(e); take(e) }
+  const subs = panel ? [] : ownSubs(get().doc, get().within), all = [...entries.filter((e) => fits(e, panel)), ...subs]
+  const has = (name: string) => of(name).filter((e) => fits(e, panel))
+  // The diagram has too many groups for one menu: the first section's stand open, the others are a menu each.
+  const folded: (MenuItem | null)[] = panel ? grouped(has, pick) : [...grouped(has, pick, sections[0][1]), null,
+    ...sections.slice(1).flatMap(([title, names]): MenuItem[] => { const l = grouped(has, pick, names); return l.length ? [{ text: title, sub: () => l }] : [] })]
+  return [{ text: 'Find', find: all, pick }, ...latelyMenu(panel, subs, pick), ...folded,
   ...(panel ? [null, ...looks.map(([look, names]): MenuItem => ({ text: look, sub: () => names.map((n) => n.split(': ')[1]).map((g, k) => ({ text: g, sign: left.concat(right).find((q) => q[0] === g)![1], tint: left.concat(right).find((q) => q[0] === g)![2], sub: () => [{ text: '', icons: of(names[k]), pick }] })) }))] : [])]
 }
 
@@ -136,7 +150,9 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
   const [group, setGroup] = useState<string | null>(only ?? null)
   const [pinned, setPinned] = useState(false)
   const [q, setQ] = useState('')
-  const [shut, setShut] = useState<string[]>(looks.map(([t]) => t))
+  // Collapsed, but for the first: what is opened or closed stays so, also next time.
+  const [shut, shutNow] = useState<string[]>(() => closedSections(role === 'panel', [...sections.slice(1).map(([t]) => t), ...looks.map(([t]) => t)]))
+  const setShut = (l: string[]) => { shutNow(l); keepSections(role === 'panel', l) }
   const [over, setOver] = useState('')
   const [at, setAt] = useState<{ x: number; y: number }>(() => { try { return JSON.parse(localStorage.getItem(placeKey)!) ?? { x: 1e5, y: 52 } } catch { return { x: 1e5, y: 52 } } })
   const box = useRef<HTMLElement>(null), find = useRef<HTMLInputElement>(null)
@@ -166,7 +182,11 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
   const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('front')) : pick(e))
   const some = use((s) => s.selected.size > 0) || !!out?.some, running = use((s) => s.running) || !!out?.running
   const doc = use((s) => s.doc), within = use((s) => s.within)
-  const subs = group === 'Sub-VIs' && !panel ? (out ? out.subs.map(([k, name, icon]) => subEntry(k, name, icon)) : ownSubs(doc, within)) : []
+  const mine = panel ? [] : out ? out.subs.map(([k, name, icon]) => subEntry(k, name, icon)) : ownSubs(doc, within)
+  const subs = group === 'Sub-VIs' ? mine : []
+  const [, usedAgain] = useState(0)
+  useEffect(() => watch(() => usedAgain((k) => k + 1)), [])
+  const last = only ? [] : lately(panel, mine).slice(0, 8)
   const list = q ? matches(q).filter(ok).slice(0, 24) : group ? [...of(group).filter(ok), ...subs] : null
   const p = inside(at), name = over || pointed
   const close = () => (only ? (setPinned(false), toolsWindow('shut')) : out ? tellTools({ do: 'close' }) : togglePalette())
@@ -192,13 +212,16 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
           </>}
           {list.map((e) => <Tile key={e.title + (e.props?.sub ?? '')} e={e} pick={place} out={out} over={name === e.title} />)}
           {!list.length && <p>Nothing of that name.</p>}
-        </div></> : [...sections, ...(panel ? looks : [])].map(([title, names]) => {
+        </div></> : <>{last.length > 0 && <section>
+          <h5><button aria-expanded={!shut.includes('Recent')} onClick={() => setShut(shut.includes('Recent') ? shut.filter((t) => t !== 'Recent') : [...shut, 'Recent'])}><u className={shut.includes('Recent') ? 'closed' : ''} />Recent</button></h5>
+          {!shut.includes('Recent') && <div className="tiles">{last.map((e) => <Tile key={e.title + (e.props?.sub ?? '')} e={e} pick={place} out={out} over={name === e.title} />)}</div>}
+        </section>}{[...sections, ...(panel ? looks : [])].map(([title, names]) => {
           const here = names.filter((name) => (name === 'Sub-VIs' ? !panel : of(name).some(ok))), closed = shut.includes(title)
           return here.length > 0 && <section key={title}>
             <h5><button aria-expanded={!closed} onClick={() => setShut(closed ? shut.filter((t) => t !== title) : [...shut, title])}><u className={closed ? 'closed' : ''} />{title}</button></h5>
             {!closed && <div className="tiles">{here.map((n) => <button key={n} className={`tile group ${name === n ? 'over' : ''}`} onClick={() => { openGroup(n); setOver('') }} aria-label={n}><Picture kind={n} /></button>)}</div>}
           </section>
-        })}
+        })}</>}
       </fieldset>
       <output>{name.replace(/^.*: /, '') || (list ? 'Click a tool, then the place for it' : 'Click a group to open it')}</output>
     </aside>
@@ -252,6 +275,7 @@ export function PaletteLink() {
       if (m.do === 'lost') return set({ placing: null, drawing: null })
       const e = entryOf(m.tool)
       if (!e || (role === 'panel' && get().running)) return
+      if (m.do === 'drop') noted(e)
       if (m.do === 'pick') return pick(get().placing?.title === e.title && get().placing?.props?.sub === e.props?.sub ? get().placing! : e)
       // The app gives the point in the whole window; the page starts below the title bar.
       dispatchEvent(new CustomEvent('klab-carry', { detail: { e, x: m.x, y: m.y - (m.h - innerHeight), drop: m.do === 'drop' } }))
