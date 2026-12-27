@@ -6,8 +6,8 @@ import { convert, fromLine, isList, listTypes, toLine } from './lists'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
 import { worded } from './art'
 import { formats } from './format'
-import { type Node, type Wire, inputs, spec, typeName } from './model'
-import { type MenuItem, clusterAt, edit, findPorts, get } from './store'
+import { isLocal, type Node, type Wire, inputs, spec, typeName } from './model'
+import { type MenuItem, clusterAt, edit, findPorts, get, set } from './store'
 import { isGraph, plotSettings } from './plotSettings'
 import { rename } from './subvi'
 
@@ -34,6 +34,10 @@ export function settings(n: Node): (MenuItem | null)[] {
   if (n.kind === 'subvi') out.push({ text: 'Name', field: { value: n.ports?.title, give: (v) => edit((d) => rename(d, n.props.sub, v), `sub${n.props.sub}`) } })
   if (n.kind === 'decor' && ['words', 'title', 'frame'].includes(n.props.style)) out.push(words('text', 'Text'), { text: 'Text size', field: { value: n.props.size ?? (n.props.style === 'title' ? 24 : 13), number: true, whole: true, give: (v) => give({ size: Math.max(6, Math.min(200, v)) }, 'size') } })
   if (s.panel && n.kind !== 'decor' || s.group === 'Sub-VIs' && n.kind !== 'subvi') out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
+  if (isLocal(n)) {
+    out.push({ text: 'Stands for', note: n.label || 'nothing yet', sub: () => get().doc.nodes.filter((q) => spec(q.kind).panel && q.kind !== 'decor').map((q) => ({ text: q.label, ticked: now().props.of === q.id, do: () => give({ of: q.id }) })) },
+      { text: n.kind === 'local_read' ? 'Change to write' : 'Change to read', do: () => edit((d) => { const free = E.remove(d, new Set(d.wires.filter((w) => w.from.node === n.id || w.to.node === n.id).map((w) => w.id))); return E.change(free, n.id, { kind: n.kind === 'local_read' ? 'local_write' : 'local_read' }) }) })
+  }
   if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))
   if (n.kind === 'cluster_control' || n.kind === 'cluster_const') out.push(...clusterMenu(n, give, now))
@@ -147,3 +151,6 @@ export function eventName(label: string, name: (id: string) => string | undefine
     return what === 'timeout' ? 'Timeout' : what === 'user' ? `User event “${id}”` : `${id === '*' ? 'Front Panel' : `“${name(id) ?? 'gone'}”`}: ${title}`
   }).join(', ') || 'choose an event…'
 }
+
+/** For a control or an indicator: a local variable that stands for it. */
+export const localMenu = (n: Node): MenuItem[] => (n.kind === 'decor' ? [] : [{ text: 'Create a local variable', sub: () => ([['local_read', 'That reads it'], ['local_write', 'That writes it']] as const).map(([kind, text]) => ({ text, off: kind === 'local_read' && /^chart$|graph$/.test(n.kind), do: () => edit((d) => { const [next, q] = E.addLocal(d, n.id, kind); set({ selected: new Set([q.id]) }); return next }) })) }])

@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 58, title: 'Local variables', points: ['Read or write a control or an indicator with no wire to it, also from another loop: right-click it, on the panel or the diagram, ▸ Create a local variable.', 'New example: one Stop button that ends two loops.'] },
   { version: 57, title: 'Projects, and applications of your own', points: ['A project keeps programs and data together in one tree, with folders, what they depend on, and the applications to build: File ▸ New Project.', 'File ▸ Build Application makes a Mac app of your program. It works without VIcraft, shows the front panel only, and keeps the theme you choose.'] },
   { version: 56, title: 'Files and dialogs', points: ['42 new blocks. Read and write tables, lines, bytes, binary numbers, settings, WAV sound and LabVIEW’s TDMS; list, copy, move and delete files.', 'A program can ask while it runs: messages with one, two or three buttons, a text, all values of a cluster, a file or a folder.', 'Six new examples under Files.'] },
   { version: 55, title: 'Clusters', points: ['Cluster controls, indicators and constants: right-click one to add, name, move or remove its elements.', 'Bundle By Name and Unbundle By Name, arrays of clusters, sorting, and clusters to arrays and back.', 'Any value to JSON text and back, with the names of the elements.', 'Four new examples under Clusters.'] },

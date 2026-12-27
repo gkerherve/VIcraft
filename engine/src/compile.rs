@@ -586,7 +586,7 @@ impl Builder<'_> {
 
     fn show(&mut self, n: &Node, k: usize) -> Op {
         let p = &mut self.done.panel;
-        let ty = self.g.type_at(&self.types.source, k, "value").cloned();
+        let ty = types::held(self.g, &self.types.source, k);
         match n.kind.as_str() {
             "num_indicator" => Op::ShowNum(p.num(&n.id, 0.0)),
             "bool_indicator" => Op::ShowBool(p.flag(&n.id, false)),
@@ -603,7 +603,33 @@ impl Builder<'_> {
         }
     }
 
+    /// Reads or writes the place on the front panel that another block has.
+    fn local(&mut self, n: &Node) -> Op {
+        let Some(k) = types::target(self.g, n) else {
+            self.bad.push(at(n, if n.id.contains('/') { "Local variables work in the main program, not yet in a sub-VI." } else if n.text("of").is_empty() { "Right-click this local variable and choose which control or indicator it stands for." } else { "What this local variable stands for is not on the front panel any more. Right-click it to choose another." }));
+            return Op::Tick;
+        };
+        let (q, read) = (&self.g.nodes[k], n.kind == "local_read");
+        if read && matches!(q.kind.as_str(), "chart" | "graph" | "xy_graph" | "intensity_graph" | "stat_graph") {
+            self.bad.push(at(n, "A chart or a graph can be written by a local variable, not read."));
+            return Op::Tick;
+        }
+        match self.op(q, k) {
+            Op::Latch(_) => {
+                self.bad.push(at(n, format!("“{}” springs back when it is read, which does not go together with a local variable. Give the button another action: Switch.", q.label)));
+                Op::Tick
+            }
+            Op::ReadNum(s) | Op::ReadInt(s) | Op::ShowNum(s) => if !read { Op::ShowNum(s) } else if q.text("rep") == "i32" { Op::ReadInt(s) } else { Op::ReadNum(s) },
+            Op::ReadBool(s) | Op::ShowBool(s) => if read { Op::ReadBool(s) } else { Op::ShowBool(s) },
+            Op::ReadVal(s) | Op::ShowVal(s) => if read { Op::ReadVal(s) } else { Op::ShowVal(s) },
+            op => op,
+        }
+    }
+
     fn op(&mut self, n: &Node, k: usize) -> Op {
+        if n.kind.starts_with("local_") {
+            return self.local(n);
+        }
         if let Some(f) = ops::named(&n.kind) {
             return Op::Fun(f);
         }

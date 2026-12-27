@@ -1,0 +1,375 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "One Stop button for two loops (local variable)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "one",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 381.2,
+   "h": 193,
+   "tunnels": [
+    {
+     "id": "v",
+     "kind": "out",
+     "y": 130,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "one",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "t1",
+   "kind": "time",
+   "x": 90,
+   "y": 80
+  },
+  {
+   "parent": "one",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "f1",
+   "kind": "sin",
+   "x": 173,
+   "y": 80
+  },
+  {
+   "parent": "one",
+   "frame": 0,
+   "label": "First loop: a sine",
+   "props": {
+    "auto": false,
+    "min": -1.2,
+    "max": 1.2,
+    "history": 200
+   },
+   "inputs": {},
+   "id": "c1",
+   "kind": "chart",
+   "x": 256,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 190
+   }
+  },
+  {
+   "parent": "one",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 20
+   },
+   "id": "w1",
+   "kind": "wait",
+   "x": 90,
+   "y": 157
+  },
+  {
+   "parent": "one",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "switch",
+    "value": false,
+    "text": "STOP"
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 263.2,
+   "y": 157,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 130,
+    "h": 80
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "two",
+   "kind": "while",
+   "x": 78,
+   "y": 253,
+   "w": 304.6,
+   "h": 193,
+   "tunnels": [
+    {
+     "id": "v",
+     "kind": "out",
+     "y": 128,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "two",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "r2",
+   "kind": "random",
+   "x": 128,
+   "y": 293
+  },
+  {
+   "parent": "two",
+   "frame": 0,
+   "label": "Second loop: chance",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 1,
+    "history": 200
+   },
+   "inputs": {},
+   "id": "c2",
+   "kind": "chart",
+   "x": 211,
+   "y": 300,
+   "panel": {
+    "x": 20,
+    "y": 230,
+    "w": 420,
+    "h": 190
+   }
+  },
+  {
+   "parent": "two",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "w2",
+   "kind": "wait",
+   "x": 128,
+   "y": 370
+  },
+  {
+   "parent": "two",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "of": "stop"
+   },
+   "inputs": {},
+   "id": "read",
+   "kind": "local_read",
+   "x": 223.60000000000002,
+   "y": 370
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "both",
+   "kind": "and",
+   "x": 473,
+   "y": 161
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "up",
+   "kind": "not",
+   "x": 552,
+   "y": 161
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "of": "stop"
+   },
+   "inputs": {},
+   "id": "write",
+   "kind": "local_write",
+   "x": 631,
+   "y": 167
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "one",
+   "frame": 0,
+   "from": {
+    "node": "t1",
+    "port": "seconds"
+   },
+   "to": {
+    "node": "f1",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "one",
+   "frame": 0,
+   "from": {
+    "node": "f1",
+    "port": "sin x"
+   },
+   "to": {
+    "node": "c1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "one",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "one",
+    "port": "stop"
+   },
+   "bend": [
+    381.2
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "one",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "one",
+    "port": "v:a"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "two",
+   "frame": 0,
+   "from": {
+    "node": "r2",
+    "port": "number"
+   },
+   "to": {
+    "node": "c2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "two",
+   "frame": 0,
+   "from": {
+    "node": "read",
+    "port": "value"
+   },
+   "to": {
+    "node": "two",
+    "port": "stop"
+   },
+   "bend": [
+    342.6
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "two",
+   "frame": 0,
+   "from": {
+    "node": "read",
+    "port": "value"
+   },
+   "to": {
+    "node": "two",
+    "port": "v:a"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "one",
+    "port": "v:b"
+   },
+   "to": {
+    "node": "both",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "two",
+    "port": "v:b"
+   },
+   "to": {
+    "node": "both",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "both",
+    "port": "result"
+   },
+   "to": {
+    "node": "up",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "up",
+    "port": "not x"
+   },
+   "to": {
+    "node": "write",
+    "port": "value"
+   }
+  }
+ ]
+}

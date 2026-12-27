@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { type Opened, choose, pickProgram, readFile, call, openFile, saveFile, saveVI } from './api'
 import { ofExample, remember } from './startLink'
-import { read, tidy, write } from './edit'
+import { named, read, tidy, write } from './edit'
 import { layWires } from './tidy'
 import { inApp, listen, playing, role, send, subKey, windows } from './link'
 import { closeWindow, hearSubs, openWindow, showWindow, tellSubs } from './subLink'
@@ -285,7 +285,7 @@ export const widths: Record<string, number> = {}
 /** Changes the program. Steps with the same `join` undo as one. */
 let joined = ''
 export function edit(f: (d: Doc) => Doc, join = '') {
-  let doc = f(state.doc)
+  let doc = named(f(state.doc))
   if (doc === state.doc) return
   // New nodes and wires: the other wires make way.
   if (doc.wires.length !== state.doc.wires.length || doc.nodes.length !== state.doc.nodes.length || doc.wires.some((w, k) => w.id !== state.doc.wires[k].id)) doc = layWires(doc)
@@ -472,6 +472,11 @@ async function poll() {
     if (l?.running && role === 'diagram' && !!l.paused !== state.paused) set({ paused: !!l.paused })
     if (l?.running) return next(poll)
     if (role === 'panel') return // the diagram's window says when it is over
+    // What local variables put into controls stays there.
+    if (l) for (const n of state.doc.nodes) {
+      const v = n.kind === 'local_write' ? l.values[n.props.of] : undefined, of = state.doc.nodes.find((q) => q.id === n.props.of)
+      if (/^(num|bool|str)_control$/.test(of?.kind ?? '') && typeof v === typeof of!.props.value && v !== of!.props.value) keep(of!.id, v)
+    }
     set({ running: false, paused: false, message: l?.failure?.message ?? state.message, selected: l?.failure?.node ? new Set([l.failure.node]) : state.selected })
   } catch (e) {
     if (role === 'panel') return

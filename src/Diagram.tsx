@@ -2,7 +2,7 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
+import { isLocal, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
 import { blank, chosen, inShort, isCluster, parts } from './clusters'
 import { findOther } from './link'
 import { Icon } from './icons'
@@ -10,7 +10,7 @@ import { Picture, hasPicture, isShape } from './pictures'
 import { layWires } from './tidy'
 import { type Carry, put } from './Toolbars'
 import { ToolBox, useTool } from './Tools'
-import { eventMenu, eventName, settings } from './settings'
+import { eventMenu, eventName, settings, localMenu } from './settings'
 import { palette } from './Toolbars'
 import { cleanUp } from './tidy'
 import { insides } from './subvi'
@@ -208,7 +208,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   const menu = (e: React.MouseEvent) => {
     if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) })
     const own = settings(n)
-    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'What is this?', do: () => toggleHelp(true) }, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
+    openMenu(e, [...nodeMenu(n), ...own, ...(own.length ? [null] : []), ...(isConst(n) ? [] : [{ text: 'Breakpoint', ticked: !!n.stop, do: () => toggleBreak(n.id) }]), ...(s.panel ? [{ text: 'Find on the Front Panel', do: () => findOther(n.id) }, ...localMenu(n)] : isLocal(n) && n.props.of ? [{ text: 'Find on the Front Panel', do: () => findOther(n.props.of) }] : []), null, ...(s.panel ? [] : [{ text: 'Create sub-VI from selection', do: createSub }]), { text: 'What is this?', do: () => toggleHelp(true) }, { text: 'Duplicate', do: copySelected }, { text: 'Delete', do: deleteSelected }])
   }
   const common = { 'data-node': n.id, style: box, onPointerDown: (e: RPointer) => grab(e, n.id), onContextMenu: menu, title: st.wrong ?? (n.label ? `${n.label} (${s.title})` : s.title) }
   let body
@@ -217,6 +217,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     const c = look(t).colour
     body = <div {...common} onDoubleClick={() => get().tool === 'auto' || get().tool === 'select' ? findOther(n.id) : undefined} className={`node panel-term ${s.panel} ${st.className}`} style={{ ...box, borderColor: c, ['--tone' as string]: c }}>{n.kind === 'chart' || n.kind.endsWith('graph') ? <svg viewBox="0 0 30 16" width="30" height="16" fill="none" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" aria-hidden="true"><path d="M3 8Q9 -4 15 8T27 8" /></svg> : t.startsWith('[') ? `[${tags[t.slice(1, -1)] ?? '·'}]` : tags[t] ?? { bool: 'TF', str: 'abc' }[t as string] ?? '⊞'}</div>
   } else if (isConst(n)) body = <Constant n={n} common={common} className={st.className} />
+  else if (isLocal(n)) body = <div {...common} onDoubleClick={() => { if (n.props.of && ['auto', 'select'].includes(get().tool)) findOther(n.props.of) }} className={`node local ${n.kind === 'local_read' ? 'reads' : ''} ${st.className}`} style={{ ...box, color: look(type).colour }}><i>⌂</i><span>{n.label || 'choose…'}</span></div>
   else if (rowed(n)) body = <ByName n={n} common={common} className={st.className} />
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}>{isIcon(n.ports?.icon) ? <IconPicture icon={n.ports.icon} size={size(n).w - 6} /> : <b>{n.ports?.title ?? '?'}</b>}</div>
   else {

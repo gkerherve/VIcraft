@@ -3,7 +3,7 @@ import { byName, chosen, firstNames, isCluster, parts } from './clusters'
 import { sizeOf } from './faces'
 import { isIcon } from './icon'
 import { portsOf, pruned, refresh } from './subvi'
-import { type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
+import { isLocal, type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -215,6 +215,17 @@ export function settle(doc: Doc, ids: Set<string>): Doc {
   }
 }
 
+/** Local variables are called what they stand for is called. */
+export function named(d: Doc): Doc {
+  if (!d.nodes.some(isLocal)) return d
+  const name = new Map(d.nodes.filter((n) => spec(n.kind).panel).map((n) => [n.id, n.label])), now = (n: Node) => name.get(n.props.of) ?? ''
+  return d.nodes.some((n) => isLocal(n) && n.label !== now(n)) ? { ...d, nodes: d.nodes.map((n) => (isLocal(n) && n.label !== now(n) ? { ...n, label: now(n) } : n)) } : d
+}
+/** A local variable below the terminal of what it stands for. */
+export function addLocal(d: Doc, id: string, kind: 'local_read' | 'local_write'): [Doc, Node] {
+  const of = d.nodes.find((n) => n.id === id)!, [next, n] = add(d, kind, of.x, of.y + 50, { label: of.label, props: { of: id } })
+  return [next, n]
+}
 export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<Node> = {}): [Doc, Node] {
   const s = spec(kind)
   const n: Node = { id: newId('n'), kind, x: Math.round(x), y: Math.round(y), label: '', frame: 0, parent: null, inputs: {}, ...more, props: { ...structuredClone(s.props ?? {}), ...more.props } }

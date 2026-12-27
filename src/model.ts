@@ -50,6 +50,8 @@ export const isLoop = (n: { kind: string }) => n.kind === 'while' || n.kind === 
 /** Several diagrams on top of each other, one shown. */
 export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind === 'sequence' || n.kind === 'event'
 export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
+/** Stands for a control or an indicator, with no wire to it. */
+export const isLocal = (n: { kind: string }) => n.kind.startsWith('local_')
 export const frames = (n: Node): string[] => (hasFrames(n) ? n.props.frames ?? [] : [''])
 
 const named = (n: Node): Port[] => chosen(n).map((name, k) => ({ name: `element ${k}`, label: name || 'choose an element', type: 'any' }))
@@ -81,6 +83,7 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   if (n.kind === 'cluster_const') return { w: Math.min(240, Math.max(48, inShort(n.props.type, n.props.value).length * 7.4 + 44)), h: 22 }
+  if (isLocal(n)) return { w: Math.round(Math.min(200, (n.label || 'choose…').length * 6.8 + 32)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (rowed(n)) return { w: Math.round(Math.min(200, Math.max(56, ...chosen(n).map((t) => (t || '?').length * 6.8 + 18)))), h: Math.max(1, rows) * rowHigh }
   if (isShape(n.kind)) return { w: 36, h: Math.max(34, rows * 14 + 4) }

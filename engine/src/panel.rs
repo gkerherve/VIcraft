@@ -30,19 +30,24 @@ pub struct PanelSpec {
 }
 
 impl PanelSpec {
+    // Local variables ask for the place of something that may be there already.
     pub fn num(&mut self, id: &str, v: f64) -> u32 {
+        if let Some(k) = self.nums.iter().position(|n| n.0 == id) { return k as u32 }
         self.nums.push((id.into(), v));
         self.nums.len() as u32 - 1
     }
     pub fn flag(&mut self, id: &str, v: bool) -> u32 {
+        if let Some(k) = self.flags.iter().position(|n| n.0 == id) { return k as u32 }
         self.flags.push((id.into(), v));
         self.flags.len() as u32 - 1
     }
     pub fn val(&mut self, id: &str, v: Value, draw: Draw) -> u32 {
+        if let Some(k) = self.vals.iter().position(|n| n.0 == id) { return k as u32 }
         self.vals.push((id.into(), v, draw));
         self.vals.len() as u32 - 1
     }
     pub fn chart(&mut self, id: &str, history: f64) -> u32 {
+        if let Some(k) = self.charts.iter().position(|n| n.0 == id) { return k as u32 }
         self.charts.push((id.into(), history.clamp(2.0, 5_000_000.0) as usize));
         self.charts.len() as u32 - 1
     }

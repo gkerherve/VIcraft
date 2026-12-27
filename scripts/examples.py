@@ -415,6 +415,18 @@ q.n("f", "for", 580, 90, w=220, h=130, tunnels=[("b", "in", 40, 1), ("s", "shift
 q.w(None, "cmd.answer>rev.array", "rev.reversed>f.b:a", "zero.value>f.s:init"); q.w("f", "f.s:get>up.x", "k256.value>up.y", "f.b:b>sum.x", "up.x×y>sum.y", "sum.x+y>f.s:put"); q.end(870, "f.s:out", "count", props=num(rep="i32"))
 json.dump(insides, open(os.path.join(HERE, "..", "src", "insides.json"), "w"), indent=1, ensure_ascii=False)
 
+p = P("One Stop button for two loops (local variable)", "local-stop")
+out = lambda: [("v", "out", 170)]
+p.n("one", "while", 60, 60, w=460, h=230, tunnels=out());
+p.n("t1", "time", 120, 110, "one"); p.n("f1", "sin", 230, 105, "one"); p.n("c1", "chart", 380, 112, "one", "First loop: a sine", dict(auto=False, min=-1.2, max=1.2, history=200), panel=(20, 20, 420, 190))
+p.n("w1", "wait", 230, 230, "one", inputs=dict(milliseconds=20)); p.n("stop", "bool_control", 300, 215, "one", "Stop", dict(style="stop", action="switch", value=False, text="STOP"), panel=(460, 20, 130, 80))
+p.w("one", "t1.seconds>f1.x", "f1.sin x>c1.value", "stop.value>one.stop", "stop.value>one.v:a")
+p.n("two", "while", 60, 360, w=460, h=230, tunnels=out()); p.n("r2", "random", 230, 405, "two"); p.n("c2", "chart", 380, 412, "two", "Second loop: chance", dict(auto=False, min=0, max=1, history=200), panel=(20, 230, 420, 190))
+p.n("w2", "wait", 200, 530, "two", inputs=dict(milliseconds=50)); p.n("read", "local_read", 290, 515, "two", "Stop", dict(of="stop"))
+p.w("two", "r2.number>c2.value", "read.value>two.stop", "read.value>two.v:a")
+p.n("both", "and", 600, 300); p.n("up", "not", 690, 300); p.n("write", "local_write", 780, 309, None, "Stop", dict(of="stop"))
+p.w(None, "one.v:b>both.x", "two.v:b>both.y", "both.result>up.x", "up.not x>write.value"); p.save()
+
 import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples  # noqa: they write theirs when read
-import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft"))))
+import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft")))); data_examples.made.append(os.path.join(HERE, "local-stop.vicraft"))
 data_examples.neat()

@@ -1,0 +1,63 @@
+//! Local variables: controls and indicators read and written with no wire.
+use serde_json::{Value as Json, json};
+use vicraft_engine::api::App;
+
+/// Nodes [id, kind, props, parent], wires "a.port > b.port" in the diagram of the first one's parent.
+fn program(nodes: Json, wires: &[&str]) -> Json {
+    let nodes: Vec<Json> = nodes.as_array().unwrap().iter().map(|n| json!({"id": n[0], "kind": n[1], "label": n[0], "x": 0, "y": 0, "parent": n.get(3).cloned().unwrap_or(Json::Null), "frame": 0, "inputs": {}, "props": n.get(2).cloned().unwrap_or(json!({}))})).collect();
+    let end = |s: &str| { let (a, b) = s.split_once('.').unwrap(); json!({"node": a, "port": b}) };
+    let wires: Vec<Json> = wires.iter().enumerate().map(|(k, w)| {
+        let (a, b) = w.split_once(" > ").unwrap();
+        let parent = nodes.iter().find(|n| n["id"] == a.split_once('.').unwrap().0).unwrap()["parent"].clone();
+        json!({"id": format!("w{k}"), "parent": parent, "frame": 0, "from": end(a), "to": end(b)})
+    }).collect();
+    json!({"format": "vicraft", "version": 1, "name": "t", "nodes": nodes, "wires": wires})
+}
+fn run(p: &Json, while_running: impl Fn(&App)) -> Result<Json, String> {
+    let app = App::default();
+    let bad = app.call("check", json!({"program": p}))?["problems"].clone();
+    if bad != json!([]) { return Err(bad.to_string()); }
+    app.call("run", json!({"program": p}))?;
+    while_running(&app);
+    let from = std::time::Instant::now();
+    loop {
+        let s = app.call("snapshot", json!({}))?;
+        if s["running"] == false { return if s["failure"].is_null() { Ok(s["values"].clone()) } else { Err(s["failure"]["message"].to_string()) }; }
+        assert!(from.elapsed().as_secs() < 20, "it does not end");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+fn of(id: &str) -> Json { json!({"of": id}) }
+
+#[test]
+fn they_read_and_write() {
+    // Whole numbers stay whole; a control takes a value; an indicator with no wire gets one.
+    let p = program(json!([["n", "num_control", {"value": 7, "rep": "i32"}], ["r", "local_read", of("n")], ["a", "num_indicator", {"rep": "i32"}],
+        ["c", "num_const", {"value": 2.5, "rep": "dbl"}], ["w", "local_write", of("x")], ["x", "num_control", {"value": 0, "rep": "dbl"}],
+        ["l", "array_const", {"type": "[dbl]", "value": [1, 2]}], ["wl", "local_write", of("list")], ["list", "array_indicator"],
+        ["t", "str_control", {"value": "hello"}], ["rt", "local_read", of("t")], ["wt", "local_write", of("s")], ["s", "str_indicator"]]),
+        &["r.value > a.value", "c.value > w.value", "l.value > wl.value", "rt.value > wt.value"]);
+    let v = run(&p, |_| ()).unwrap();
+    assert_eq!((&v["a"], &v["x"], &v["list"], &v["s"]), (&json!(7.0), &json!(2.5), &json!([1.0, 2.0]), &json!("hello")));
+}
+
+#[test]
+fn one_button_ends_two_loops() {
+    let p = program(json!([["one", "while"], ["two", "while"], ["stop", "bool_control", {"value": false, "action": "switch"}, "one"], ["again", "local_read", of("stop"), "two"],
+        ["m1", "wait", {}, "one"], ["m2", "wait", {}, "two"]]), &["stop.value > one.stop", "again.value > two.stop"]);
+    run(&p, |app| {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert_eq!(app.call("snapshot", json!({})).unwrap()["running"], true);
+        app.call("set", json!({"id": "stop", "value": true})).unwrap();
+    }).unwrap();
+}
+
+#[test]
+fn mistakes_are_named() {
+    let bad = |nodes: Json, wires: &[&str]| run(&program(nodes, wires), |_| ()).unwrap_err();
+    assert!(bad(json!([["r", "local_read", of("")], ["a", "num_indicator"]]), &["r.value > a.value"]).contains("choose which"));
+    assert!(bad(json!([["r", "local_read", of("gone")], ["a", "num_indicator"]]), &["r.value > a.value"]).contains("not on the front panel any more"));
+    assert!(bad(json!([["b", "bool_control", {"action": "latch", "value": false}], ["r", "local_read", of("b")], ["a", "bool_indicator"]]), &["r.value > a.value"]).contains("springs back"));
+    assert!(bad(json!([["s", "str_control", {"value": ""}], ["n", "num_const", {"value": 1}], ["w", "local_write", of("s")]]), &["n.value > w.value"]).contains("string"));
+    assert!(bad(json!([["g", "graph"], ["r", "local_read", of("g")]]), &[]).contains("written"));
+}

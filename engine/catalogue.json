@@ -116,6 +116,8 @@
  {"kind": "json_get", "title": "Get From JSON", "group": "String", "symbol": "{ }.x", "in": [{"name": "JSON", "type": "str"}, {"name": "path", "type": "str"}], "out": [{"name": "text", "type": "str"}, {"name": "number", "type": "dbl"}, {"name": "found?", "type": "bool"}], "help": "One value out of JSON text, by a path such as sensor.values[2]."},
  {"kind": "wait", "title": "Wait (ms)", "group": "Timing", "symbol": "⌚", "in": [{"name": "milliseconds", "type": "i32", "default": 10}], "out": []},
  {"kind": "metronome", "title": "Wait Until Next ms Multiple", "group": "Timing", "symbol": "♩", "in": [{"name": "millisecond multiple", "type": "i32", "default": 10}], "out": []},
+ {"kind": "local_read", "title": "Local Variable (read)", "group": "Structures", "symbol": "⌂→", "in": [], "out": [{"name": "value", "type": "local"}], "props": {"of": ""}, "help": "Gives what a control or an indicator holds now, with no wire to it: also in another loop. Right-click it to choose which."},
+ {"kind": "local_write", "title": "Local Variable (write)", "group": "Structures", "symbol": "→⌂", "in": [{"name": "value", "type": "local"}], "out": [], "props": {"of": ""}, "help": "Puts a value into a control or an indicator, with no wire to it: also from another loop. Right-click it to choose which."},
  {"kind": "tick", "title": "Tick Count (ms)", "group": "Timing", "symbol": "ms", "in": [], "out": [{"name": "ms", "type": "i32"}]},
  {"kind": "time", "title": "Elapsed Time (s)", "group": "Timing", "symbol": "s", "in": [], "out": [{"name": "seconds", "type": "dbl"}]},
  {"kind": "date_time", "title": "Get Date/Time In Seconds", "group": "Timing", "symbol": "1904", "in": [], "out": [{"name": "current time", "type": "dbl"}]},

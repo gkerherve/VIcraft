@@ -54,6 +54,23 @@ pub fn control(n: &Node) -> Option<Type> {
     }
 }
 
+/// What something on the front panel holds: an indicator what is wired to it,
+/// or what a local variable puts there.
+pub fn held(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Option<Type> {
+    let n = &g.nodes[k];
+    control(n).or_else(|| match n.kind.as_str() {
+        "num_indicator" => Some(rep(n)),
+        "bool_indicator" => Some(Type::Bool),
+        "str_indicator" => Some(Type::Str),
+        _ => g.type_at(t, k, "value").cloned().or_else(|| (0..g.nodes.len()).filter(|q| g.nodes[*q].kind == "local_write" && g.nodes[*q].text("of") == n.id).find_map(|q| g.type_at(t, q, "value").cloned())),
+    })
+}
+/// Which node a local variable stands for.
+pub fn target(g: &Graph, n: &Node) -> Option<usize> {
+    let of = n.text("of");
+    g.nodes.iter().position(|q| q.id == of && (crate::expand::is_output(&q.kind) || crate::expand::is_input(&q.kind)))
+}
+
 pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
     let mut t: HashMap<Source, Type> = HashMap::new();
     // Types flow along wires, and round loops through shift registers, so
@@ -140,7 +157,20 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
         let (elem, _) = generic(g, &t, k, &ins);
         let first = ins.iter().find(|p| p.ty == "E").and_then(|p| g.type_at(&t, k, &p.name));
         for p in &ins {
-            sink(&p.name, 0, &|h| match p.ty.as_str() {
+            // A local variable takes what the one it stands for would take.
+            let there = if p.ty == "local" { target(g, n) } else { None };
+            let own = there.and_then(|q| held(g, &t, q));
+            let ty = match (&there, &own) {
+                (Some(q), _) if control(&g.nodes[*q]).is_none() && !matches!(g.nodes[*q].kind.as_str(), "num_indicator" | "array_indicator" | "cluster_indicator") => spec(&g.nodes[*q].kind).unwrap().inputs(&g.nodes[*q])[0].ty.clone(),
+                _ => p.ty.clone(),
+            };
+            sink(&p.name, 0, &|h| match ty.as_str() {
+                "local" => match (&own, there.map(|q| g.nodes[q].kind.as_str())) {
+                    (_, Some("array_indicator")) if h.item().is_none() => Err("an array".into()),
+                    (_, Some("cluster_indicator")) if !matches!(h, Type::Cluster(_)) => Err("a cluster".into()),
+                    (Some(w), _) => fixed(w.clone())(h),
+                    _ => Ok(None),
+                },
                 "N" => if h.is_num() { Ok(None) } else { Err("a number".into()) },
                 "L" => if *h.leaf() == Type::Bool { Ok(None) } else { Err("a Boolean".into()) },
                 "E" => {
@@ -225,6 +255,7 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
     let out = |p: Port| {
         let ty = match p.ty.as_str() {
             "rep" => Some(rep(n)),
+            "local" => target(g, n).and_then(|q| held(g, t, q)),
             "given" => Type::parse(n.text("type")),
             "T" => elem.clone(),
             "[T]" => elem.clone().map(Type::arr),
