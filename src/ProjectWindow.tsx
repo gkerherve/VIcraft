@@ -1,14 +1,14 @@
 // The project's window: a tree of its programs, data, what they depend on, and
 // the applications to build, as LabVIEW's Project Explorer. Every change is
 // saved at once.
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { type Build, BuildForm, plain, reveal } from './BuildForm'
 import { call, choose, inWindow, readFile } from './api'
 import { openMenu } from './Diagram'
 import { write } from './edit'
 import { inApp, onMenu, title } from './link'
 import { MenuView } from './Menu'
-import { type Look, type Project, add, far, isProgram, lookAt, nameOf, readProject, writeProject } from './projects'
+import { type Look, type Project, add, far, beside, isLabview, isProgram, lookAt, nameOf, openedProject, saveLabview, writeProject } from './projects'
 import { type Reply, hearStart, remember, wish } from './startLink'
 import { hearSubs } from './subLink'
 import { type MenuItem, empty, set } from './store'
@@ -25,14 +25,25 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function ProjectWindow() {
   const [file, setFile] = useState(first), [p, setP] = useState<Project | null>(null), [looks, setLooks] = useState<Map<string, Look>>(new Map())
-  const [shut, setShut] = useState<Set<string>>(new Set()), [chosen, setChosen] = useState(''), [error, setError] = useState('')
+  const [shut, setShut] = useState<Set<string>>(new Set()), [chosen, setChosen] = useState(''), [error, setError] = useState(''), [notes, setNotes] = useState<string[]>([])
   const [asking, setAsking] = useState<{ text: string; value: string; give: (v: string) => void } | null>(null), [building, setBuilding] = useState<number | null>(null)
-  const change = (f: (p: Project) => Project) => setP((was) => {
-    if (!was) return was
-    const now = f(was)
-    void writeProject(file, now).catch((e) => setError(said(e)))
-    return now
-  })
+  const change = (f: (p: Project) => Project) => {
+    if (!p) return
+    const now = f(latest.current ?? p)
+    latest.current = now
+    setP(now)
+    // LabVIEW's project stays as it is: from the first change on it is one of VIcraft's, beside it.
+    saving.current = saving.current.then(async () => {
+      if (isLabview(at.current)) {
+        at.current = await beside(at.current)
+        setNotes([`Saved as a VIcraft project: ${nameOf(at.current)}. The LabVIEW project stays as it was.`])
+        remember(at.current, now.name)
+        setFile(at.current)
+      }
+      await writeProject(at.current, now)
+    }).catch((e) => setError(said(e)))
+  }
+  const latest = useRef<Project | null>(null), at = useRef(file), saving = useRef<Promise<unknown>>(Promise.resolve())
   const look = async (q = p) => { if (q) setLooks(new Map((await lookAt(q.items.map((i) => far(file, i.path)))).map((l) => [l.path, l]))) }
   useEffect(() => {
     wear(keptTheme())
@@ -44,9 +55,11 @@ export function ProjectWindow() {
     void onMenu((name) => { if (['new', 'open', 'start', 'news', 'quit', 'mcp', 'project-new', 'project-open'].includes(name)) void wish({ do: 'act', name }) })
   }, [])
   useEffect(() => {
-    if (!file) return
-    setP(null); setError('')
-    readProject(file).then((q) => { setP(q); remember(file, q.name); void title(`${q.name} – Project`) }, (e) => setError(said(e)))
+    // Its own new name beside LabVIEW's: it is open already.
+    if (!file || (latest.current && at.current === file)) return
+    at.current = file; latest.current = null
+    setP(null); setError(''); setNotes([])
+    openedProject(file).then(({ project: q, notes }) => { latest.current = q; setP(q); setNotes(notes); remember(file, q.name); void title(`${q.name} – Project`) }, (e) => setError(said(e)))
   }, [file])
   // Files come, go and change behind its back.
   const kept = p && JSON.stringify(p.items)
@@ -91,6 +104,14 @@ export function ProjectWindow() {
   }
   const guard = (f: () => unknown) => () => { setError(''); void (async () => f())().catch((e) => setError(said(e))) }
 
+  const forLabview = async () => {
+    let path = await choose('save', `${p.name}.lvproj`, [{ name: 'LabVIEW project', extensions: ['lvproj'] }])
+    if (!path) return
+    if (!isLabview(path)) path += '.lvproj'
+    const r = await saveLabview(file, p, path)
+    setNotes([`Saved ${nameOf(path)}, with its programs as VIs beside it.`, ...r.notes])
+  }
+
   const topMenu = (into?: string): (MenuItem | null)[] => [{ text: 'New program…', do: () => newProgram(into) }, { text: 'Add a file…', do: guard(() => addFile(into)), off: !inWindow }, ...(into ? [] : [{ text: 'Add all of a folder…', do: guard(addFolder), off: !inWindow }, { text: 'New folder in the project…', do: newFolder }])]
   const itemMenu = (i: (typeof items)[number]): (MenuItem | null)[] => [
     { text: 'Open', do: () => open(i.path), off: i.look && !i.look.there }, { text: 'Show in its folder', do: guard(() => reveal(i.path)) },
@@ -107,8 +128,9 @@ export function ProjectWindow() {
         <button onClick={() => newProgram()}>New program</button><button onClick={guard(() => addFile())} disabled={!inWindow}>Add a file</button><button onClick={guard(addFolder)} disabled={!inWindow}>Add a folder</button><button onClick={guard(() => newBuild())}>New application</button>
       </header>
       {error && <div className="oops" role="alert"><span>{error}</span><button onClick={() => setError('')}>Close</button></div>}
+      {notes.length > 0 && <div className="heard" role="status"><ul>{notes.map((n, k) => <li key={k}>{n}</li>)}</ul><button onClick={() => setNotes([])}>Close</button></div>}
       <div className="tree" role="tree" aria-label="Project" onContextMenu={(e) => openMenu(e, topMenu())}>
-        <Row t={t} id="top" deep={0} icon="project" name={`Project: ${p.name}`} more menu={() => [...topMenu(), null, { text: 'Rename the project…', do: () => setAsking({ text: 'Name of the project', value: p.name, give: (name) => { change((q) => ({ ...q, name })); void title(`${name} – Project`); remember(file, name) } }) }, { text: 'Show in its folder', do: guard(() => reveal(file)) }]} />
+        <Row t={t} id="top" deep={0} icon="project" name={`Project: ${p.name}`} more menu={() => [...topMenu(), null, { text: 'Rename the project…', do: () => setAsking({ text: 'Name of the project', value: p.name, give: (name) => { change((q) => ({ ...q, name })); void title(`${name} – Project`); remember(file, name) } }) }, { text: 'Save a copy as LabVIEW project…', do: guard(forLabview), off: !inWindow }, { text: 'Show in its folder', do: guard(() => reveal(file)) }]} />
         {seen('top') && <>
           {p.folders.map((f) => [<Row t={t} key={`in:${f}`} id={`in:${f}`} deep={1} icon="folder" name={f} more menu={() => [...topMenu(f), null,
             { text: 'Rename…', do: () => setAsking({ text: 'Name of the folder', value: f, give: (name) => change((q) => ({ ...q, folders: [...new Set(q.folders.map((x) => (x === f ? name : x)))], items: q.items.map((x) => (x.in === f ? { ...x, in: name } : x)) })) }) },

@@ -82,3 +82,46 @@ fn an_application() {
     assert!(!fs::read_dir(&to).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".new")), "nothing half made stays");
     let _ = INSIDE;
 }
+
+#[test]
+fn labview_projects() {
+    let f = Folder::new("lvproj");
+    let at = |n: &str| f.0.join(n).to_string_lossy().into_owned();
+    let app = App::default();
+    fs::create_dir_all(f.0.join("parts/more")).unwrap();
+    for n in ["a & b.vi", "parts/c.vi", "parts/more/d.vi", "notes.txt"] { fs::write(f.0.join(n), "x").unwrap() }
+    fs::write(f.0.join("parts/l.lvlib"), "<?xml version='1.0'?><Library LVVersion=\"21\"><Property Name=\"x\" Type=\"Bin\">%A#!\"&gt;</Property><Item Name=\"d.vi\" Type=\"VI\" URL=\"../more/d.vi\"/><Item Name=\"v\" Type=\"Variable\"/></Library>").unwrap();
+    fs::write(f.0.join("p.lvproj"), "\u{feff}<?xml version='1.0' encoding='UTF-8'?>\r\n<Project Type=\"Project\" LVVersion=\"21008000\"><!-- > --><Item Name=\"My Computer\" Type=\"My Computer\">\
+        <Item Name=\"Sub\" Type=\"Folder\"><Item Name=\"In\" Type=\"Folder\"><Item Name=\"c.vi\" Type=\"VI\" URL=\"../parts/c.vi\"/></Item></Item>\
+        <Item Name=\"a &amp; b.vi\" Type=\"VI\" URL=\"../a &amp; b.vi\"/><Item Name=\"l.lvlib\" Type=\"Library\" URL=\"../parts/l.lvlib\"/>\
+        <Item Name=\"old.vi\" Type=\"VI\" URL=\"notes.txt\"/>\
+        <Item Name=\"Dependencies\" Type=\"Dependencies\"><Item Name=\"z.vi\" Type=\"VI\" URL=\"/&lt;vilib&gt;/z.vi\"/></Item>\
+        <Item Name=\"Build Specifications\" Type=\"Build\"><Item Name=\"My App\" Type=\"EXE\"><Property Name=\"Bld_version.major\" Type=\"Int\">2</Property><Property Name=\"Source[1].itemID\" Type=\"Ref\">/My Computer/Sub/In/c.vi</Property><Property Name=\"Source[1].sourceInclusion\" Type=\"Str\">TopLevel</Property><Property Name=\"SourceCount\" Type=\"Int\">2</Property></Item></Item></Item></Project>").unwrap();
+    let v = app.call("project_read", json!({"path": at("p.lvproj")})).unwrap();
+    let list = |v: &Value| v["items"].as_array().unwrap().iter().map(|i| (PathBuf::from(i["path"].as_str().unwrap()), i["in"].as_str().unwrap_or("").to_string())).collect::<Vec<_>>();
+    let there = |n: &str| n.split('/').fold(f.0.clone(), |p, q| p.join(q));
+    assert_eq!(list(&v), [(there("parts/c.vi"), "Sub / In".into()), (there("a & b.vi"), "".into()), (there("parts/more/d.vi"), "l.lvlib".into()), (there("notes.txt"), "".into())]);
+    assert_eq!((&v["builds"][0]["name"], &v["builds"][0]["version"], &v["builds"][0]["program"]), (&json!("My App"), &json!("2.0.0"), &v["items"][0]["path"]));
+    assert!(v["notes"].to_string().contains("shared variable"));
+
+    // Written: the programs as VIs, and all of it read again.
+    let small = json!({"format": "vicraft", "version": 1, "name": "t", "nodes": [{"id": "a", "kind": "num_control", "label": "A", "x": 0, "y": 0, "parent": null, "frame": 0, "inputs": {}, "props": {}, "panel": {"x": 0, "y": 0, "w": 100, "h": 50}}], "wires": []});
+    fs::write(f.0.join("prog.vicraft"), small.to_string()).unwrap();
+    fs::create_dir_all(f.0.join("out")).unwrap();
+    let mut items = v["items"].as_array().unwrap().clone();
+    items.push(json!({"path": at("prog.vicraft"), "in": "Mine"}));
+    let ask = || app.call("project_labview", json!({"path": at("out/new.lvproj"), "items": items, "builds": 1}));
+    ask().unwrap();
+    let again = app.call("project_read", json!({"path": at("out/new.lvproj")})).unwrap();
+    let mut want = list(&v);
+    want.push((there("out/prog.vi"), "Mine".into()));
+    let (mut got, mut want) = (list(&again), want);
+    got.sort();
+    want.sort();
+    assert_eq!(got, want);
+    assert!(ask().unwrap_err().contains("already"), "nothing is replaced");
+    for bad in ["", "<Project>", "<a", "<Project Name=>", "<Project x='"] {
+        fs::write(f.0.join("bad.lvproj"), bad).unwrap();
+        assert!(app.call("project_read", json!({"path": at("bad.lvproj")})).is_err(), "{bad}");
+    }
+}

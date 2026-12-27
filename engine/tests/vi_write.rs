@@ -77,6 +77,27 @@ fn short(v: &Value) -> String {
 }
 
 #[test]
+fn event_structures_go_to_a_vi_and_back() {
+    let was = example("event-structure");
+    let (is, notes) = back(&was);
+    assert!(!notes.iter().any(|n| n.starts_with("Left out") || n.contains("could not") || n.contains("Event Structure")), "{notes:?}");
+    // What each frame waits for, with the controls' names instead of their numbers.
+    let frames = |p: &Value| -> Vec<String> {
+        let nodes = p["nodes"].as_array().unwrap();
+        let e = nodes.iter().find(|n| n["kind"] == "event").unwrap();
+        e["props"]["frames"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().split(',').map(|w| match w.trim().split_once(':') {
+            Some((what, id)) => format!("{what}:{}", plain(nodes.iter().find(|n| n["id"] == id).unwrap()["label"].as_str().unwrap())),
+            None => w.trim().to_string(),
+        }).collect::<Vec<_>>().join(",")).collect()
+    };
+    assert_eq!(frames(&was), frames(&is));
+    assert_eq!(App::default().call("check", json!({ "program": is })).unwrap()["problems"], json!([]));
+    // The value a frame is told goes with it.
+    let told = |p: &Value| p["wires"].as_array().unwrap().iter().filter(|w| w["from"]["port"] == "time" || w["from"]["port"].as_str().unwrap().starts_with("new:")).count();
+    assert_eq!(told(&was), told(&is));
+}
+
+#[test]
 fn what_cannot_be_written_is_said() {
     let (p, notes) = back(&example("arduino-tune"));
     assert!(notes[0].starts_with("Left out") && notes[0].contains("Tone"), "{notes:?}");

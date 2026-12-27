@@ -19,6 +19,7 @@ pub fn call(op: &str, a: &Value) -> Result<Value, String> {
     match op {
         "project_read" => {
             let p = whole(&a["path"])?;
+            if ending(&p) == "lvproj" { return crate::lvproj::read(&p) }
             let text = said(fs::read_to_string(&p), "open", &p)?;
             let v: Value = serde_json::from_str(&text).map_err(|_| format!("{} is not a VIcraft project.", p.display()))?;
             if v["format"] != "vicraft-project" { return Err(format!("{} is not a VIcraft project.", p.display())) }
@@ -29,6 +30,8 @@ pub fn call(op: &str, a: &Value) -> Result<Value, String> {
             if ending(&p) != "vicraftproj" { return Err("Projects end in .vicraftproj.".into()) }
             replace(&p, &serde_json::to_string_pretty(&a["project"]).map_err(|e| e.to_string())?).map(|_| Value::Null)
         }
+        // For LabVIEW: `items` with whole paths, `builds` how many there are.
+        "project_labview" => crate::lvproj::write(&whole(&a["path"])?, a["items"].as_array().ok_or("There are no items.")?, a["builds"].as_u64().unwrap_or(0) as usize),
         // A new program in the project; never over another one.
         "project_new" => {
             let p = whole(&a["path"])?;
@@ -79,7 +82,7 @@ fn look(path: &str) -> Value {
     out
 }
 
-fn gather(dir: &Path, deep: usize, found: &mut Vec<String>) {
+pub fn gather(dir: &Path, deep: usize, found: &mut Vec<String>) {
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let (p, hidden) = (e.path(), e.file_name().to_string_lossy().starts_with('.'));
         if hidden || found.len() >= 1000 { continue }

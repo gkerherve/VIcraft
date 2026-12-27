@@ -69,13 +69,13 @@ fn area(tag: i32, [l, t, r, b]: Area) -> Ob {
 
 fn encode(o: &Ob, out: &mut Vec<u8>) {
     fn size(n: usize, out: &mut Vec<u8>) {
-        if n < 0xff {
+        if n < 0xfe {
             out.push(n as u8);
-        } else if n < 0xffff {
+        } else if n <= 0xffff {
             out.push(0xff);
             out.extend((n as u16).to_be_bytes());
         } else {
-            out.extend([0xff; 3]);
+            out.push(0xfe);
             out.extend((n as u32).to_be_bytes());
         }
     }
@@ -213,6 +213,10 @@ struct Writer<'a> {
     locals: bool,
     /// The controls in the order in which they lie on the panel.
     places: Vec<String>,
+    /// The number of what each control is made of, for the events.
+    own_part: HashMap<String, i32>,
+    /// The Event Data Node of each frame, until its diagram is made.
+    told: HashMap<(String, usize), Ob>,
     lost: usize,
 }
 
@@ -377,6 +381,7 @@ impl Writer<'_> {
         }
         if ty.item().is_some_and(|t| t.item().is_some()) { self.second_index(&mut kids) }
         if let Some(b) = start { kids.push(leaf(571, b)) }
+        if let Some(k) = kids.iter().find(|q| q.tag == 52).and_then(|q| q.id) { self.own_part.insert(text(n, "id").to_string(), k); }
         self.places.push(text(n, "id").to_string());
         self.panel.push(object(ITEM, 18, id, kids));
         Some((id, ty, indicator))
@@ -640,8 +645,11 @@ impl Writer<'_> {
         let (x, y) = (ax - ox, ay - oy);
         let me = self.id();
         let labels: Vec<String> = n["props"]["frames"].as_array().map_or(vec![], |q| q.iter().map(|q| q.as_str().unwrap_or("").to_string()).collect());
-        let frames = if kind == "case" { labels.len().max(1) } else { 1 };
-        let side = if kind == "case" { "42" } else { "22" };
+        // Both show one frame of several.
+        let event = kind == "event";
+        let many = kind == "case" || event;
+        let frames = if many { labels.len().max(1) } else { 1 };
+        let side = if many { "42" } else { "22" };
         // What each frame's own list of terminals gets.
         let mut inside: Vec<Vec<Ob>> = vec![vec![]; frames];
         let (mut outer, mut tunnels, mut shifts, mut fields) = (vec![], vec![], vec![], vec![]);
@@ -665,9 +673,11 @@ impl Writer<'_> {
             let mut kids = vec![];
             if r.flags != "-" { kids.push(raw(172, r.flags)) }
             kids.push(list(268, all));
-            kids.push(s.typed(&r.ty));
+            let mut more = r.more;
+            let own = more.iter().position(|q| q.tag == 283).map(|k| more.remove(k));
+            kids.push(match own { Some(q) => q, None => s.typed(&r.ty) });
             kids.push(area(266, r.place));
-            kids.extend(r.more);
+            kids.extend(more);
             let o = Ob { tag: 48, class: Some(r.class), id: Some(dco), kids, ..Ob::default() };
             match out {
                 Some((q, flags)) => (refer(48, dco), Some(object(ITEM, 21, q, vec![raw(172, flags), o]))),
@@ -690,9 +700,24 @@ impl Writer<'_> {
                 fields.push(refer(21, d));
                 fields.extend(self.cases(&labels, &ty));
             }
+            "event" => {
+                // Where events could be registered while it runs: a pair, unused.
+                let (a, b) = (self.id(), self.id());
+                for (d, other, flags, inner, place) in [(a, b, "010000", "00820000", [0.0, 20.0, 14.0, 32.0]), (b, a, "01", "00820000", [w - 14.0, 20.0, w, 32.0])] {
+                    let k = self.types.put(0x70, &[0, 0x17, 0, 0, 0, 0], "Event Registration Refnum");
+                    let ty = int(283, self.types.next(k));
+                    outer.extend(rim(self, d, Rim { class: 215, flags, place, inner, port_in: None, outer: Some(("00801040", format!("events {d}"))), ty: Type::I32, inner_ty: Type::I32, more: vec![ty, raw(265, "00d6"), refer(178, other)] }).1);
+                }
+                let d = self.id();
+                outer.extend(rim(self, d, Rim { class: 216, flags: "-", place: [0.0, 0.0, 14.0, 15.0], inner: "020000", port_in: None, outer: Some(("009040", "timeout".into())), ty: Type::I32, inner_ty: Type::I32, more: vec![raw(265, "00d7")] }).1);
+                fields.push(refer(21, a));
+                let shown = (n["show"].as_i64().unwrap_or(0).max(0) as usize).min(frames - 1);
+                fields.push(self.frame_name(&format!(" [{shown}] {} ", labels.get(shown).map_or("", |s| s).split(',').map(|w| w.split(':').next().unwrap_or("")).collect::<Vec<_>>().join("; "))));
+                fields.push(refer(275, d));
+            }
             _ => {}
         }
-        if kind != "case" {
+        if !many {
             let d = self.id();
             let mut o = rim(self, d, Rim { class: 36, flags: "-", place: [10.0, h - 26.0, 26.0, h - 10.0], inner: "020140", port_in: Some("i".into()), outer: None, ty: Type::I32, inner_ty: Type::I32, more: vec![raw(265, "01")] }).0;
             o.tag = 137;
@@ -729,7 +754,7 @@ impl Writer<'_> {
                     let ty = if out { given(self, "b") } else { self.feed(id, &port("a"), None).unwrap_or(Type::Dbl) };
                     let inner_ty = if index { ty.item().cloned().unwrap_or(ty.clone()) } else { ty.clone() };
                     let flags = match (kind, out, index, q["default"] == true) {
-                        ("case", true, _, true) => "300801",
+                        ("case" | "event", true, _, true) => "300801",
                         (_, true, true, _) => "01000801",
                         (_, false, true, _) => "01000800",
                         (_, true, ..) => "0801",
@@ -739,10 +764,10 @@ impl Writer<'_> {
                         self.notes.push("A loop tunnel that joins arrays or takes values on a condition is an ordinary indexing tunnel in the VI.".into());
                     }
                     let inner = format!("{side}{}", if out { "8000" } else { "0000" });
-                    let outside = format!("{}0{}", if kind == "case" { "4" } else { "2" }, if out { "0040" } else { "8040" });
+                    let outside = format!("{}0{}", if many { "4" } else { "2" }, if out { "0040" } else { "8040" });
                     let place = if out { [w - 9.0, y, w, y + 9.0] } else { [0.0, y, 9.0, y + 9.0] };
                     let own = (index || kind == "for").then(|| (self.id(), self.typed(&inner_ty)));
-                    let mut term = rim(self, d, Rim { class: if kind == "case" { 45 } else { 34 }, flags, place, inner: &inner, port_in: Some(port(a)), outer: Some((&outside, port(b))), ty, inner_ty, more: vec![] }).1.unwrap();
+                    let mut term = rim(self, d, Rim { class: if many { 45 } else { 34 }, flags, place, inner: &inner, port_in: Some(port(a)), outer: Some((&outside, port(b))), ty, inner_ty, more: vec![] }).1.unwrap();
                     if let Some((q, ty)) = own {
                         let o = term.kids.last_mut().unwrap();
                         let same = o.kids.iter().find(|q| q.tag == 268).unwrap().clone();
@@ -756,15 +781,28 @@ impl Writer<'_> {
                 }
             }
         }
+        let mut told = vec![];
+        if event {
+            for f in 0..frames { let q = self.event_data(n, f, [x, y], h); told.push(q) }
+        }
         let diagrams = inside.into_iter().enumerate().map(|(f, terms)| self.diagram(Some((id, f)), [ax, ay], terms)).collect();
-        let (class, flags) = match kind { "for" => (32, "10004000"), "while" => (33, "10004200"), _ => (44, "10010280") };
+        let (class, flags) = match kind { "for" => (32, "10004000"), "while" => (33, "10004200"), "event" => (213, "10014280"), _ => (44, "10010280") };
         let mut kids = vec![raw(172, flags), list(268, outer), area(14, [x, y, x + w, y + h]), int(231, order), raw(27, "020003"), area(43, [x + 6.0, y + 6.0, x + w - 6.0, y + h - 6.0]), list(280, tunnels)];
-        if kind == "case" {
+        if many {
             let shown = n["show"].as_i64().unwrap_or(0).clamp(0, frames as i64 - 1);
             if shown > 0 { kids.push(int(46, shown)) }
         }
         kids.push(list(63, diagrams));
         if kind == "while" { kids.push(raw(250, "007f7f7f")) }
+        if event {
+            kids.push(raw(250, "00ffffe5"));
+            kids.extend(fields);
+            kids.push(list(47, told.iter().map(|q| refer(ITEM, *q)).collect()));
+            kids.push(list(82, vec![refer(ITEM, 0); frames]));
+            kids.push(self.event_list(&labels));
+            kids.push(raw(591, "009c"));
+            return object(ITEM, class, me, kids);
+        }
         if kind != "case" {
             // The order LabVIEW keeps them in.
             fields.sort_by_key(|o| [137, 415, 414].iter().position(|&t| t == o.tag));
@@ -776,9 +814,90 @@ impl Writer<'_> {
         object(ITEM, class, me, kids)
     }
 
+    /// The text on top of a structure that shows one frame of several.
+    fn frame_name(&mut self, text: &str) -> Ob {
+        object(227, 149, self.id(), vec![raw(172, "240131"), raw(192, "50"), raw(144, "09"), raw(106, "34"), raw(14, "0000005d00110099"), Ob { tag: 110, class: Some(600), kids: vec![raw(0, "f5")], ..Ob::default() }, raw(9, "00ffffff"), Ob { tag: 270, class: Some(1), kids: vec![raw(2, "4501"), leaf(3, letters(text)), raw(5, "00ffffff")], ..Ob::default() }, raw(161, "0a")])
+    }
+
+    /// What each frame of an Event Structure waits for. A control goes by the
+    /// number of what it is made of; that is put in last, see `point`.
+    fn event_list(&mut self, labels: &[String]) -> Ob {
+        let mut all: Vec<[Ob; 9]> = vec![];
+        for (f, label) in labels.iter().enumerate() {
+            for w in label.split(',').map(str::trim).filter(|w| !w.is_empty()) {
+                let (what, of) = w.split_once(':').unwrap_or((w, ""));
+                let panel = of == "*";
+                let code: i64 = match what {
+                    "timeout" => 1, "change" => 2, "mouse_up" => 8, "mouse_move" => 9, "key_up" => 12, "mouse_leave" => 14, "mouse_enter" => 15, "mouse_down" => 18, "resize" if panel => 19, "activate" if panel => 33,
+                    _ => 0,
+                };
+                if code == 0 || panel && !matches!(what, "resize" | "activate") {
+                    let title = crate::model::events().get(what).map_or(what, |e| &e.title);
+                    let s = format!("An Event Structure waits for {}, which VIcraft cannot write yet. In LabVIEW: right-click its frame ▸ Edit Events.", if what == "user" { format!("the user event “{of}”") } else if panel { format!("“{title}” on the whole panel") } else { format!("“{title}”") });
+                    if !self.notes.contains(&s) { self.notes.push(s) }
+                    continue;
+                }
+                let (source, wide) = match what { "timeout" => (4, "01"), _ if panel => (5, "02"), _ => (3, "04") };
+                let of = if source == 3 { self.locals = true; leaf(6, [b"@", of.as_bytes()].concat()) } else { raw(6, "00") };
+                all.push([int(0, f as i64), int(1, source), raw(2, "01"), raw(3, "00"), leaf(4, (0x4000_0000 + code as u32).to_be_bytes().to_vec()), raw(5, wide), of, raw(7, ""), raw(8, "00")]);
+            }
+        }
+        if let Some(q) = all.last_mut() { q[2] = raw(2, "80000001") }
+        list(570, all.into_iter().map(|kids| Ob { tag: ITEM, class: Some(929), kids: kids.into(), ..Ob::default() }).collect())
+    }
+
+    /// The node in a frame that gives what the event tells; its number.
+    fn event_data(&mut self, n: &Value, f: usize, [x, y]: [f64; 2], h: f64) -> i32 {
+        let id = text(n, "id").to_string();
+        let label = text_at(&n["props"]["frames"], f);
+        let used = |p: &str| self.wires.iter().any(|w| w["from"]["node"] == id.as_str() && w["from"]["port"] == p && w["frame"].as_u64().unwrap_or(0) as usize == f);
+        let (old, new) = (format!("old:{f}"), format!("new:{f}"));
+        let changes = !label.is_empty() && label.split(',').all(|w| w.trim().starts_with("change:"));
+        let value = self.given.get(&format!("{id}:{new}")).or(self.given.get(&format!("{id}:{old}"))).cloned().filter(|_| changes);
+        let time = used("time");
+        let ports: Vec<(i64, String, Type)> = [(2, "time".to_string(), Type::I32)].into_iter().filter(|_| time)
+            .chain(value.iter().flat_map(|t| [(5, old.clone(), t.clone()), (6, new.clone(), t.clone())]).filter(|q| used(&q.1))).collect();
+        if self.wires.iter().any(|w| w["from"]["node"] == id.as_str() && w["frame"].as_u64().unwrap_or(0) as usize == f && w["parent"] == id.as_str() && w["from"]["port"].as_str().is_some_and(|p| crate::model::gives(label).iter().any(|g| p == format!("{}:{f}", g.0)))) {
+            let s = "Where the mouse is, which key it was and the like come from the Event Data Node in LabVIEW: VIcraft leaves those wires out.".to_string();
+            if !self.notes.contains(&s) { self.notes.push(s) }
+        }
+        // Event Data: Source, Type, Time, CtlRef, one that does not show, OldVal, NewVal.
+        let source = [&[0, 0, 0, 0, 0, 0, 0, 1, 15][..], b"eventsource.ctl", &[0, 0x11, 0x40, U32, 0, 6], b"Source\0"].concat();
+        let mut parts = vec![self.types.put(0xf1, &source, ""), self.types.put(U32, &[0], "Type"), self.types.put(U32, &[0], "Time")];
+        if let Some(t) = &value {
+            parts.push(self.types.put(0x70, &[0, 8, 0, 0, 0, 6, 0, 0], "CtlRef"));
+            parts.push(self.types.put(0x65, &[0, 0x2c], ""));
+            parts.push(self.types.of(t, "OldVal"));
+            parts.push(self.types.of(t, "NewVal"));
+        }
+        let body: Vec<u8> = std::iter::once(parts.len()).chain(parts.iter().copied()).flat_map(|k| (k as u16).to_be_bytes()).collect();
+        let cluster = self.types.put(0x50, &body, "Event Data");
+        let (me, agg) = (self.id(), self.id());
+        let term = self.id();
+        let mut terms = vec![object(ITEM, 21, term, vec![raw(172, "00801040"), object(48, 98, agg, vec![int(283, self.types.next(cluster)), area(266, [-330.0, -44.0, -330.0, -44.0])])])];
+        let ports = if ports.is_empty() { vec![(0, String::new(), Type::I32)] } else { ports };
+        let (left, top) = (8.0, (h - 17.0 * ports.len() as f64 - 14.0).max(20.0));
+        let mut shown = vec![];
+        for (row, (element, port, ty)) in ports.iter().enumerate() {
+            let (term, d) = (self.id(), self.id());
+            let k = self.types.next(parts[*element as usize]);
+            let place = [8.0, 17.0 * row as f64, 52.0, 17.0 * (row + 1) as f64];
+            let mut kids = vec![raw(172, "01"), int(283, k), area(266, place)];
+            if *element > 0 { kids.push(int(107, *element)) }
+            terms.push(object(ITEM, 21, term, vec![raw(172, "1040"), object(48, 98, d, kids)]));
+            shown.push(refer(ITEM, d));
+            let m = middle(place);
+            if !port.is_empty() { self.end(&id, port, Some(f), term, [x + left + m[0], y + top + m[1]], ty.clone()) }
+        }
+        let high = 17.0 * ports.len() as f64 + 1.0;
+        let node = object(ITEM, 214, me, vec![raw(172, "150000"), list(268, terms), area(14, [left, top, left + 52.0, top + high]), raw(231, "02"), list(51, shown), refer(49, agg)]);
+        self.told.insert((id, f), node);
+        me
+    }
+
     /// Which value goes to which frame, from labels such as "1, 3..5, Default".
     fn cases(&mut self, labels: &[String], ty: &Type) -> Vec<Ob> {
-        let label = object(227, 149, self.id(), vec![raw(172, "240131"), raw(192, "50"), raw(144, "09"), raw(106, "34"), raw(14, "0000005d00110099"), Ob { tag: 110, class: Some(600), kids: vec![raw(0, "f5")], ..Ob::default() }, raw(9, "00ffffff"), Ob { tag: 270, class: Some(1), kids: vec![raw(2, "4501"), leaf(3, letters(&format!(" {} ", labels.first().map_or("", |s| s)))), raw(5, "00ffffff")], ..Ob::default() }, raw(161, "0a")]);
+        let label = self.frame_name(&format!(" {} ", labels.first().map_or("", |s| s)));
         let (mut ranges, mut words, mut default) = (vec![], vec![], None);
         for (f, l) in labels.iter().enumerate() {
             for w in l.split(',').map(str::trim).filter(|w| !w.is_empty()) {
@@ -806,14 +925,14 @@ impl Writer<'_> {
         let me = if home.is_none() { 3 } else { self.id() };
         let here = |q: &&Value| q["parent"].as_str() == home.map(|h| h.0) && (home.is_none() || q["frame"].as_u64().unwrap_or(0) as usize == home.unwrap().1);
         let nodes: Vec<&Value> = self.nodes.iter().filter(here).collect();
-        let mut blocks = vec![];
-        let mut order = 0;
+        let mut blocks: Vec<Ob> = home.and_then(|h| self.told.remove(&(h.0.to_string(), h.1))).into_iter().collect();
+        let mut order = 2 * blocks.len() as i64;
         for n in nodes {
             order += 2;
             let kind = text(n, "kind");
             let done = match kind {
                 "decor" => continue,
-                "while" | "for" | "case" => Some(self.structure(n, origin, order)),
+                "while" | "for" | "case" | "event" => Some(self.structure(n, origin, order)),
                 _ if kind.ends_with("_const") || spec(kind).is_some() && n["panel"].is_object() => match self.terminal(n, origin) {
                     Some(t) => { terms.push(t); continue }
                     None => None,
@@ -866,6 +985,15 @@ fn point(o: &mut Ob, places: &[String]) {
     }
     o.kids.iter_mut().for_each(|k| point(k, places));
 }
+/// The same for Event Structures: by the number of the control's own part.
+fn point_event(o: &mut Ob, parts: &HashMap<String, i32>) {
+    if o.tag == 6 && o.data.first() == Some(&b'@') {
+        let k = std::str::from_utf8(&o.data[1..]).ok().and_then(|n| parts.get(n)).copied().unwrap_or(0);
+        o.data = small(k as i64);
+    }
+    o.kids.iter_mut().for_each(|k| point_event(k, parts));
+}
+fn text_at(v: &Value, k: usize) -> &str { v[k].as_str().unwrap_or("") }
 
 /// A constant is as wide as its text: so are the parts it is made of.
 fn fit(kids: &mut [Ob], w: f64) {
@@ -1252,6 +1380,8 @@ fn spelled_out(p: &Value, given: &HashMap<String, Type>) -> Value {
                 set.push((port.clone(), v.clone(), if port == "N" || port == "?" { "i32" } else { "dbl" }.into()));
             }
         }
+        // To wait for ever, LabVIEW wants no wire.
+        if kind == "event" { set.retain(|q| q.0 != "timeout" || q.1 != -1) }
         for (k, (port, v, rep)) in set.into_iter().filter(|s| !fed.contains(&(id.clone(), s.0.clone())) && !strange.contains(&(id.clone(), s.0.clone()))).enumerate() {
             let c = name("value");
             let (a, b) = spot(&n, x - 70.0, y + 34.0 * k as f64);
@@ -1399,14 +1529,17 @@ pub fn write(program: &Value, name: &str) -> Result<(Vec<u8>, Vec<String>), Stri
     for (k, t) in before { given.entry(k).or_insert(t); }
     files(&mut p, &mut given);
     let empty = vec![];
-    let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], locals: false, places: vec![], lost: 0 };
+    let mut w = Writer { nodes: p["nodes"].as_array().unwrap_or(&empty), wires: p["wires"].as_array().unwrap_or(&empty), given, types: Types { all: vec![], heap: vec![] }, last: 30, panel: vec![], ends: HashMap::new(), notes: vec![], left_out: vec![], locals: false, places: vec![], own_part: HashMap::new(), told: HashMap::new(), lost: 0 };
     w.types.put(0, &[], "");
     // The connector pane: twelve places, none of them used.
     let pane = |used: u8| { let mut d = vec![0u8; 80]; d[1] = 12; d[26] = used; d[29] = 0x78; d };
     let ends = [w.types.put(0xf0, &pane(2), ""), w.types.put(0xf0, &pane(0), "")];
     let root = w.diagram(None, [0.0, 0.0], vec![]);
     let mut root = root;
-    if w.locals { point(&mut root, &w.places) }
+    if w.locals {
+        point(&mut root, &w.places);
+        point_event(&mut root, &w.own_part);
+    }
     let items = std::mem::take(&mut w.panel);
     let front = window(&mut w, items);
     let back = object(-7, 126, 2, vec![root, raw(183, "002e000002900259"), raw(45, "002e000002900259"), raw(177, "0051028a"), raw(123, "1f")]);

@@ -29,7 +29,7 @@ export async function choose(what: 'open' | 'folder' | 'save' | 'leave', name?: 
 
 /** With `data`, also a data file. */
 export async function pickProgram(data = true): Promise<string | null> {
-  const filters = [data ? { name: 'VIcraft programs and projects, LabVIEW VIs, CSV and VAMAS data', extensions: [...readable, 'vicraftproj', ...tables, ...spectra] } : { name: 'VIcraft programs and LabVIEW VIs', extensions: readable }]
+  const filters = [data ? { name: 'VIcraft programs and projects, LabVIEW VIs, CSV and VAMAS data', extensions: [...readable, 'vicraftproj', 'lvproj', ...tables, ...spectra] } : { name: 'VIcraft programs and LabVIEW VIs', extensions: readable }]
   return choose('open', undefined, filters)
 }
 /** A data file, in the program that shows such a file. Null if it is none. */

@@ -47,6 +47,7 @@ mod field {
     pub const FLAT_FRAMES: i32 = 230;
     pub const ELEMENT: i32 = 107;
     pub const SHOWN: i32 = 46;
+    pub const EVENTS: i32 = 570;
 }
 use field::*;
 
@@ -113,13 +114,13 @@ impl Tree {
         fn size(d: &[u8], p: &mut usize) -> Option<usize> {
             let mut v = *d.get(*p)? as usize;
             *p += 1;
+            // Two marks: a longer number of two bytes, or of four.
             if v == 0xff {
                 v = u16_at(d, *p)?;
                 *p += 2;
-                if v == 0xffff {
-                    v = u32_at(d, *p)?;
-                    *p += 4;
-                }
+            } else if v == 0xfe {
+                v = u32_at(d, *p)?;
+                *p += 4;
             }
             Some(v)
         }
@@ -609,6 +610,36 @@ fn library(name: &str) -> Option<(&'static str, &'static [(&'static str, &'stati
         _ => return None,
     })
 }
+/// LabVIEW's name of an event by its number, and VIcraft's. The numbers are
+/// those of the public LabVIEW Wiki, as lvkit lists them, and of real VIs.
+fn event_name(code: i64, low: i64) -> (String, Option<&'static str>) {
+    let (title, ours) = match low & 0xff {
+        _ if code == 1000 => ("User Event", None),
+        0x03 | 0x19 => ("Panel Close", None),
+        0x05 | 0x1b => ("Menu Selection", None),
+        0x07 if low == 7 => ("Mouse Down", Some("mouse_down")),
+        0x08 => ("Mouse Up", Some("mouse_up")),
+        0x09 => ("Mouse Move", Some("mouse_move")),
+        0x0a if low == 10 => ("Key Down", Some("key_down")),
+        0x0b if low == 11 => ("Key Repeat", Some("key_repeat")),
+        0x0c => ("Key Up", Some("key_up")),
+        0x0d | 0x16 => ("Double Click", Some("double_click")),
+        0x0e => ("Mouse Leave", Some("mouse_leave")),
+        0x0f => ("Mouse Enter", Some("mouse_enter")),
+        0x12 => ("Mouse Down", Some("mouse_down")),
+        0x13 | 0x3c => ("Panel Resize", Some("resize")),
+        0x1a => ("Application Instance Close", None),
+        0x1e => ("Item Open", None),
+        0x1f => ("Item Close", None),
+        0x21 => ("VI Activation", Some("activate")),
+        0x27 | 0x29 => ("Cursor", None),
+        0x33 | 0x34 | 0x36 => ("Shortcut Menu", None),
+        0x37 | 0x38 => ("Edit Cell", None),
+        k => return (format!("LabVIEW event {k}"), None),
+    };
+    (title.into(), ours)
+}
+
 /// What a function without a counterpart is called.
 fn known_as(id: i64) -> Option<&'static str> {
     include_str!("vi_names.txt").lines().find_map(|l| l.split_once(' ').filter(|q| q.0.parse() == Ok(id)).map(|q| q.1))
@@ -659,6 +690,8 @@ struct Import<'a, 's> {
     wired: HashSet<usize>,
     /// Objects of the front panel that are on the diagram.
     shown: HashSet<usize>,
+    /// The control or indicator on the diagram for each such object, by its number.
+    on_panel: HashMap<i64, String>,
     lost: usize,
     /// Blocks that only hand on what they get, such as Close File.
     pass: HashSet<String>,
@@ -755,6 +788,10 @@ impl Import<'_, '_> {
             }
             let Some(q) = p.object(ddo, DDO).or_else(|| p.list(ddo, PARTS).into_iter().find(|&q| (78..=105).contains(&p.class(q)))) else { break };
             ddo = q;
+        }
+        // Event Structures and Property Nodes name it by any of these.
+        for q in [Some(dco), p.object(dco, DDO), Some(ddo)].into_iter().flatten() {
+            if let Some(k) = p.all[q].id { self.on_panel.insert(k as i64, id.clone()); }
         }
         let class = p.class(ddo);
         let label = p.list(ddo, PARTS).into_iter().filter(|&q| p.class(q) == 10).find_map(|q| p.words(q)).or_else(|| ty.as_ref().map(|t| t.1.clone())).unwrap_or_default();
@@ -1144,6 +1181,7 @@ impl Import<'_, '_> {
                 self.end(q, &id, "value");
             }
             108 => self.compound(at, o, &id, place, &terms),
+            214 => self.event_data(at, o, &id, place, &terms),
             147 if terms.len() > 5 => {
                 let texts = ["%f", "%d", "%s"];
                 let code = |s: &Self, q: usize| match s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.0.clone()) { Some(Ty::Str | Ty::Path | Ty::Bool(_)) => texts[2], Some(Ty::Num(1..=8)) => texts[1], _ => texts[0] };
@@ -1296,6 +1334,27 @@ impl Import<'_, '_> {
             let used: HashSet<&str> = self.wires.iter().filter_map(|w| w["from"]["node"].as_str()).collect();
             self.nodes.retain(|n| !n["kind"].as_str().is_some_and(|k| k.ends_with("_const")) || used.contains(n["id"].as_str().unwrap_or("")));
         }
+        let mut gone = false;
+        for n in self.nodes.iter_mut().filter(|n| n["kind"] == "event") {
+            let (mut seen, mut twice) = (HashSet::new(), false);
+            for (k, f) in n["props"]["frames"].as_array_mut().into_iter().flatten().enumerate() {
+                let words: Vec<String> = f.as_str().unwrap_or("").split(',').filter_map(|w| {
+                    let w = match w.split_once(":@") {
+                        None => w.to_string(),
+                        Some((what, of)) => match of.parse().ok().and_then(|q: i64| self.on_panel.get(&q)) {
+                            Some(id) => format!("{what}:{id}"),
+                            None => { gone = true; return None }
+                        }
+                    };
+                    let new = seen.insert(w.clone());
+                    twice |= !new;
+                    new.then_some(w)
+                }).collect();
+                *f = json!(if words.is_empty() { format!("user:LabVIEW frame {k}") } else { words.join(",") });
+            }
+            gone |= twice;
+        }
+        if gone { self.say("some frames of the Event Structure wait for a control that is not on the diagram. Click the frame's name and choose.".into()) }
         let plain = |s: &str| s.trim().to_lowercase();
         let known: Vec<(String, String)> = self.nodes.iter().filter(|n| n["panel"].is_object()).map(|n| (plain(n["label"].as_str().unwrap_or("")), n["id"].as_str().unwrap_or("").to_string())).collect();
         let (mut lost, mut switches) = (vec![], HashSet::new());
@@ -1462,7 +1521,7 @@ impl Import<'_, '_> {
             match t.class(d) {
                 34 | 45 | 42 | 293 | 294 => {
                     // 1: one element each turn; 2: the arrays of all turns in one.
-                    let mode = if t.class(d) == 34 && kind != "case" { whole(t.data(d, TUNNEL_MODE)).max((t.object(d, INNER_TUNNEL).map_or(0, |q| t.flags(q)) & 0x40_0000 != 0 || t.flags(d) & 0x0100_0000 != 0) as i64) } else { 0 };
+                    let mode = if t.class(d) == 34 && kind != "case" && kind != "event" { whole(t.data(d, TUNNEL_MODE)).max((t.object(d, INNER_TUNNEL).map_or(0, |q| t.flags(q)) & 0x40_0000 != 0 || t.flags(d) & 0x0100_0000 != 0) as i64) } else { 0 };
                     tunnels.push(json!({ "id": tunnel, "kind": if out { "out" } else { "in" }, "y": y, "index": mode == 1 || mode == 2 && !out, "join": mode == 2 && out }));
                     self.end(q, &id, format!("{tunnel}:{}", if out { "b" } else { "a" }));
                     for q in inside(self) {
@@ -1492,6 +1551,9 @@ impl Import<'_, '_> {
                         self.end(q, &id, "n");
                     }
                 }
+                // The dynamic event terminals of an Event Structure.
+                215 => {}
+                216 => self.end(q, &id, "timeout"),
                 46 => {
                     self.end(q, &id, "?");
                     selector = Some(d);
@@ -1528,6 +1590,7 @@ impl Import<'_, '_> {
                 let ty = selector.and_then(|d| self.type_of(d)).map(|t| t.0.clone());
                 self.nodes[k]["props"]["frames"] = json!(self.labels(o, diagrams.len(), ty.as_ref()));
             }
+            "event" => self.nodes[k]["props"]["frames"] = json!(self.events(o, &diagrams)),
             "sequence" => self.nodes[k]["props"]["frames"] = json!((0..diagrams.len()).map(|k| k.to_string()).collect::<Vec<_>>()),
             _ => {}
         }
@@ -1538,6 +1601,90 @@ impl Import<'_, '_> {
         for (frame, &d) in diagrams.iter().enumerate() {
             self.diagram(Place { parent: Some(&id), frame, x: inner[0], y: inner[1] }, d);
         }
+    }
+
+    /// What each frame of an Event Structure is for. Controls go by "@" and the
+    /// number of their object, until all of them are known: see `finish`.
+    fn events(&mut self, o: usize, diagrams: &[usize]) -> Vec<String> {
+        let t = self.t;
+        let mut words: Vec<Vec<String>> = vec![vec![]; diagrams.len()];
+        let Some(list) = t.field(o, EVENTS).map(|q| t.all[q].kids.clone()) else {
+            // Before LabVIEW 2010 the file does not say. A frame with one control in it is most likely for that.
+            for (k, &d) in diagrams.iter().enumerate() {
+                let inside: Vec<i64> = t.list(d, NODES).into_iter().filter(|&n| t.class(n) == 29).flat_map(|n| t.list(n, TERMS)).filter(|&q| t.class(q) == 22 && !self.is_input(q))
+                    .filter_map(|q| t.field(q, DCO).and_then(|q| t.all[q].id)).map(|q| q as i64).collect();
+                words[k].push(match inside[..] { [one] => format!("change:@{one}"), _ => format!("user:LabVIEW frame {k}") });
+            }
+            self.say("an old LabVIEW saved the Event Structure without what its frames are for. Frames with one control in them now wait for its change; for the others click the frame's name and choose.".into());
+            return words.iter().map(|w| w.join(",")).collect();
+        };
+        let mut none = vec![];
+        for e in list {
+            let v = |tag| t.field(e, tag).map_or(0, |q| whole(&t.all[q].data));
+            let (frame, code, of) = (v(0) as usize, v(4) & 0xffff_ffff, v(6));
+            let Some(w) = words.get_mut(frame) else { continue };
+            // Those that ask before (with a “?”) come here as those that tell.
+            let word = match (code, code & 0x7fff_ffff) {
+                (0x4000_0001, _) => "timeout".to_string(),
+                (0x4000_0002, _) => format!("change:@{of}"),
+                (_, low) => match event_name(code, low) {
+                    (_, Some(name)) if of > 0 => format!("{name}:@{of}"),
+                    (_, Some(name @ ("focus" | "blur"))) => format!("user:{name}"),
+                    (_, Some(name)) => format!("{name}:*"),
+                    (title, None) => {
+                        none.push(title.clone());
+                        format!("user:{title}")
+                    }
+                }
+            };
+            if code & 0x8000_0000 != 0 && !word.starts_with("user:") { none.push(format!("{} (the event comes, but cannot be discarded)", event_name(code, code & 0x7fff_ffff).0)) }
+            if !w.contains(&word) { w.push(word) }
+        }
+        for (k, w) in words.iter_mut().enumerate() {
+            if w.is_empty() { w.push(format!("user:LabVIEW frame {k}")) }
+        }
+        if !none.is_empty() {
+            none.sort();
+            none.dedup();
+            self.say(format!("events VIcraft has not got: {}. Their frames are there, and wait for a user event of that name.", none.join(", ")));
+        }
+        words.iter().map(|w| w.join(",")).collect()
+    }
+
+    /// The Event Data Node: what the event tells.
+    fn event_data(&mut self, at: Place, o: usize, id: &str, place: [f64; 2], terms: &[usize]) {
+        let t = self.t;
+        let (Some(parent), frame) = (at.parent, at.frame) else { return };
+        let whole_one = t.object(o, 49);
+        let Some(Ty::Cluster(list)) = whole_one.and_then(|d| self.type_of(d)).map(|t| t.0.clone()) else { return self.missing(at, id, "Event Data Node", place, terms) };
+        let label = self.nodes.iter().find(|n| n["id"] == parent).and_then(|n| n["props"]["frames"][frame].as_str()).unwrap_or("").to_string();
+        let change = label.split(',').all(|w| w.starts_with("change:"));
+        let gives: Vec<String> = crate::model::gives(&label).into_iter().map(|g| g.0).collect();
+        let mut lost = vec![];
+        let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
+        for q in used {
+            let Some(d) = self.dco(q).filter(|&d| Some(d) != whole_one) else { continue };
+            let k = whole(t.data(d, ELEMENT)) as usize;
+            let n = list.len();
+            let name = list.get(k).map_or("", |q| q.0.as_str());
+            let port = match (k, name) {
+                (2, _) => Some("time".to_string()),
+                (_, "NewVal") if change => Some(format!("new:{frame}")),
+                (_, "OldVal") if change => Some(format!("old:{frame}")),
+                _ if change && k >= 4 && k + 1 == n => Some(format!("new:{frame}")),
+                _ if change && k >= 4 && k + 2 == n => Some(format!("old:{frame}")),
+                (_, "Button") if gives.iter().any(|g| g == "button") => Some(format!("button:{frame}")),
+                (_, "Char") if gives.iter().any(|g| g == "code") => Some(format!("code:{frame}")),
+                _ => None,
+            };
+            match port {
+                Some(p) if self.is_input(q) => { self.mute.insert(q); lost.push(p) }
+                Some(p) => self.end(q, parent, p),
+                None => lost.push(if name.is_empty() { format!("element {k}") } else { name.to_string() }),
+            }
+            if !self.ends.contains_key(&q) { self.mute.insert(q); }
+        }
+        if !lost.is_empty() { self.say(format!("what an event tells was left out: {}.", lost.join(", "))) }
     }
 
     fn labels(&self, o: usize, count: usize, ty: Option<&Ty>) -> Vec<String> {
@@ -1586,6 +1733,7 @@ impl Import<'_, '_> {
                 33 => self.structure(at, o, "while"),
                 32 => self.structure(at, o, "for"),
                 44 => self.structure(at, o, "case"),
+                213 => self.structure(at, o, "event"),
                 41 => self.structure(at, o, "sequence"),
                 // The frames of a flat sequence stand here as well.
                 289 => {}
@@ -1614,7 +1762,7 @@ impl Import<'_, '_> {
                 }
                 class => {
                     if t.field(o, FRAMES).is_some()  {
-                        let title = match class { 213 => "Event Structure", 261 => "Timed Structure", 205 => "Diagram Disable Structure", 333 => "In Place Element Structure", _ => "Structure" };
+                        let title = match class { 261 => "Timed Structure", 205 => "Diagram Disable Structure", 333 => "In Place Element Structure", _ => "Structure" };
                         self.say(format!("the {title} was not taken over, nor what is inside it."));
                         let [x, y, ..] = t.bounds(o, BOUNDS).unwrap_or_default();
                         self.missing(at, &format!("n{o}"), title, [x, y], &t.list(o, TERMS));
@@ -1636,6 +1784,17 @@ impl Import<'_, '_> {
                 let to = self.ends.get(&q).cloned().unwrap_or_default();
                 self.lost += to.is_empty() as usize;
                 for (k, (n, p)) in to.into_iter().enumerate() {
+                    // LabVIEW takes an error where a Boolean belongs.
+                    let error = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).is_some_and(|t| is_error(&t.0));
+                    if (error(self, from) || error(self, q)) && self.nodes.iter().any(|b| b["id"] == n.as_str() && match b["kind"].as_str().unwrap_or("") { "while" => p == "stop", "or" | "and" | "not" | "nor" | "nand" | "xor" => true, "select" => p == "s", _ => false }) {
+                        let id = format!("e{s}_{q}_{k}");
+                        let spot = self.nodes.iter().find(|b| b["id"] == node.as_str()).map_or((at.x, at.y), |b| (b["x"].as_f64().unwrap_or(0.0) + 60.0, b["y"].as_f64().unwrap_or(0.0) + 60.0));
+                        let spot = if at.parent == Some(node.as_str()) { (at.x + 40.0, at.y + 40.0) } else { spot };
+                        self.nodes.push(json!({ "id": id, "kind": "error_status", "x": spot.0, "y": spot.1, "parent": at.parent, "frame": at.frame, "label": "", "props": {}, "inputs": {} }));
+                        self.wires.push(json!({ "id": format!("w{s}_{q}_{k}"), "parent": at.parent, "frame": at.frame, "from": { "node": node, "port": port }, "to": { "node": id, "port": "error in" } }));
+                        self.wires.push(json!({ "id": format!("w{s}_{q}_{k}b"), "parent": at.parent, "frame": at.frame, "from": { "node": id, "port": "error?" }, "to": { "node": n, "port": p } }));
+                        continue;
+                    }
                     self.wires.push(json!({ "id": format!("w{s}_{q}_{k}"), "parent": at.parent, "frame": at.frame, "from": { "node": node, "port": port }, "to": { "node": n, "port": p } }));
                 }
             }
@@ -1645,7 +1804,7 @@ impl Import<'_, '_> {
     /// Outputs of a case that some frame leaves unwired give the default there.
     fn defaults(&mut self) {
         let fed: HashSet<(String, String, u64)> = self.wires.iter().map(|w| (w["to"]["node"].as_str().unwrap().into(), w["to"]["port"].as_str().unwrap().into(), w["frame"].as_u64().unwrap())).collect();
-        for n in self.nodes.iter_mut().filter(|n| n["kind"] == "case") {
+        for n in self.nodes.iter_mut().filter(|n| n["kind"] == "case" || n["kind"] == "event") {
             let (id, count) = (n["id"].as_str().unwrap().to_string(), n["props"]["frames"].as_array().map_or(0, Vec::len));
             for q in n["tunnels"].as_array_mut().unwrap().iter_mut().filter(|q| q["kind"] == "out") {
                 let port = format!("{}:a", q["id"].as_str().unwrap());
@@ -1691,7 +1850,7 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     }
     let root = (0..diagram.all.len()).find(|&k| diagram.all[k].tag == ROOT && diagram.class(k) == 27).ok_or("it has no block diagram.")?;
     let wired = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).flat_map(|k| diagram.list(k, TERMS)).collect();
-    let mut i = Import { t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
+    let mut i = Import { t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
     i.diagram(Place { parent: None, frame: 0, x: 40.0, y: 40.0 }, root);
     if i.lost > 0 {
         i.say(format!("{} wire{} could not be taken over.", i.lost, if i.lost == 1 { "" } else { "s" }));

@@ -21,6 +21,7 @@ pub mod model;
 pub mod ops;
 pub mod outside;
 pub mod panel;
+pub mod lvproj;
 pub mod project;
 pub mod run;
 pub mod script;

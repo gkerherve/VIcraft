@@ -9,7 +9,9 @@ export interface Project { format: 'vicraft-project'; version: 1; name: string; 
 /** What the disk says of a file. */
 export interface Look { path: string; there: boolean; subs: string[]; files: string[] }
 
-export const isProject = (path: string) => /\.vicraftproj$/i.test(path)
+export const isProject = (path: string) => /\.(vicraftproj|lvproj)$/i.test(path)
+/** LabVIEW's own project. It is only read; changes go to a VIcraft project beside it. */
+export const isLabview = (path: string) => /\.lvproj$/i.test(path)
 export const isProgram = (path: string) => /\.(vicraft|klab|vi)$/i.test(path)
 export const nameOf = (path: string) => path.split(/[\\/]/).at(-1)!
 export const fresh = (name: string): Project => ({ format: 'vicraft-project', version: 1, name, items: [], folders: [], builds: [] })
@@ -42,10 +44,25 @@ export function add(p: Project, file: string, paths: string[], into?: string): P
   const have = new Set(p.items.map((i) => far(file, i.path)))
   return { ...p, items: [...p.items, ...[...new Set(paths)].filter((q) => !have.has(slash(q)) && !have.has(q) && !isProject(q)).map((q) => ({ path: near(file, q), ...(into ? { in: into } : {}) }))] }
 }
-export const readProject = async (path: string) => tidy(await call('project_read', { path }), nameOf(path).replace(/\.vicraftproj$/i, ''))
+export const readProject = async (path: string) => (await openedProject(path)).project
+export async function openedProject(path: string): Promise<{ project: Project; notes: string[] }> {
+  const v = await call<any>('project_read', { path }), project = tidy(v, nameOf(path).replace(/\.(vicraftproj|lvproj)$/i, ''))
+  // LabVIEW's come with whole paths.
+  if (isLabview(path)) { project.items = project.items.map((i) => ({ ...i, path: near(path, i.path) })); project.builds = project.builds.map((b) => ({ ...b, program: near(path, b.program) })) }
+  return { project, notes: texts(v?.notes) }
+}
+/** A name beside it that is still free. */
+export async function beside(path: string): Promise<string> {
+  const names = Array.from({ length: 50 }, (_, k) => path.replace(/\.lvproj$/i, `${k ? ` ${k + 1}` : ''}.vicraftproj`))
+  const free = (await lookAt(names)).find((l) => !l.there)
+  if (!free) throw new Error('There are too many projects of this name in the folder.')
+  return free.path
+}
+export const saveLabview = (file: string, p: Project, path: string) => call<{ path: string; notes: string[] }>('project_labview', { path, items: p.items.map((i) => ({ ...i, path: far(file, i.path) })), builds: p.builds.length })
 export const writeProject = (path: string, project: Project) => call('project_write', { path, project })
 export const lookAt = (paths: string[]) => call<Look[]>('project_look', { paths })
 
+const readKinds = [{ name: 'VIcraft and LabVIEW projects', extensions: ['vicraftproj', 'lvproj'] }]
 const kinds = [{ name: 'VIcraft project', extensions: ['vicraftproj'] }]
 /** Its window, or the one that is open, with this project. */
 export async function openProject(path: string) {
@@ -54,13 +71,13 @@ export async function openProject(path: string) {
   else window.open(`${location.pathname}?project=${encodeURIComponent(path)}`, 'vicraft-project', 'width=560,height=620')
 }
 export async function pickProject() {
-  const path = inWindow ? await choose('open', undefined, kinds) : prompt('Path of the project')
+  const path = inWindow ? await choose('open', undefined, readKinds) : prompt('Path of the project')
   if (path) await openProject(path)
 }
 export async function newProject() {
   let path = inWindow ? await choose('save', 'My project.vicraftproj', kinds) : prompt('Path of the new project')
   if (!path) return
-  if (!isProject(path)) path += '.vicraftproj'
+  if (!isProject(path) || isLabview(path)) path = path.replace(/\.lvproj$/i, '') + '.vicraftproj'
   await writeProject(path, fresh(nameOf(path).replace(/\.vicraftproj$/i, '')))
   await openProject(path)
 }
