@@ -94,7 +94,7 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   if (n.kind === 'cluster_const') return { w: Math.min(240, Math.max(48, inShort(n.props.type, n.props.value).length * 7.4 + 44)), h: 22 }
-  if (isCoded(n)) return { w: Math.max(180, n.w ?? 300), h: Math.max(60, n.h ?? 130, Math.max(inputs(n).length, outputs(n).length) * codeRow + 14) }
+  if (isCoded(n)) return { w: Math.max(180, n.w ?? 300), h: Math.max(84, n.h ?? 150, Math.max(inputs(n).length, outputs(n).length) * codeRow + 14) }
   if (isLocal(n)) return { w: Math.round(Math.min(260, localName(n).length * 6.8 + 32)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (rowed(n)) return { w: Math.round(Math.min(200, Math.max(56, ...chosen(n).map((t) => (t || '?').length * 6.8 + 18)))), h: Math.max(1, rows) * rowHigh }

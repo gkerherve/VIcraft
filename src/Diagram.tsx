@@ -279,7 +279,8 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
     const device = s.group === 'Arduino' || s.group === 'Serial' || s.group === 'NI-DAQmx'
     body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (hasFormula(n.kind)) set({ equation: n.id }); else if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={size(n).w - 6} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
   }
-  const caption = s.panel || s.group === 'Sub-VIs' ? n.label : n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : ''
+  // Any block can have words above it that say what it is for.
+  const caption = s.panel || s.group === 'Sub-VIs' ? n.label : (!/^(local|prop)_/.test(n.kind) && n.label) || (n.kind.endsWith('_open') ? n.props.port.replace(/^\/dev\/(cu\.)?/, '') : '')
   return <>{caption && <div className="caption" style={{ left: n.x, top: n.y - 17 }}>{caption}</div>}{body}{n.stop && <Stop x={n.x} y={n.y} />}{terms(n).map((t) => <Terminal key={t.dir + t.port} t={t} n={n} />)}</>
 })
 
@@ -349,6 +350,7 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   return (
     <>
       <div className={`structure ${n.kind} ${st.className} ${going ? 'going' : ''}`} style={{ left: n.x - 4, top: n.y - 4, width: w + 8, height: h + 8 }} title={st.wrong} />
+      {n.label && <div className="caption" style={{ left: n.x, top: n.y - 23 }}>{n.label}</div>}
       {edge({ left: n.x - 5, top: n.y - 5, width: w + 10, height: 12 }, 't')}
       {edge({ left: n.x - 5, top: n.y + h - 7, width: w + 10, height: 12 }, 'b')}
       {edge({ left: n.x - 5, top: n.y, width: 12, height: h }, 'l')}

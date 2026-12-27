@@ -164,6 +164,30 @@ export function visible(d: Doc, n: Node | Wire): boolean {
   return true
 }
 
+/** Gives a block a new size; what stands right of it or below it in the same diagram makes room, and the structures around it grow. */
+export function resize(doc: Doc, id: string, w: number, h: number): Doc {
+  const d = clone(doc), n = d.nodes.find((q) => q.id === id)
+  if (!n) return doc
+  const old = size(n), dw = Math.max(0, w - old.w), dh = Math.max(0, h - old.h), right = n.x + old.w, bottom = n.y + old.h
+  const inside = (q: Node, of: Node): boolean => { for (let p = q.parent; p; p = d.nodes.find((r) => r.id === p)?.parent ?? null) if (p === of.id) return true; return false }
+  for (const q of d.nodes) {
+    if (q === n || q.parent !== n.parent || q.frame !== n.frame) continue
+    const s = size(q), by = { x: q.x >= right - 4 && q.y < n.y + h + 10 && q.y + s.h > n.y - 10 ? dw : 0, y: q.y >= bottom - 4 && q.x < n.x + w + 10 && q.x + s.w > n.x - 10 ? dh : 0 }
+    if (!by.x && !by.y) continue
+    for (const r of d.nodes) if (r === q || inside(r, q)) { r.x += by.x; r.y += by.y }
+  }
+  n.w = w; n.h = h
+  // The loops and cases it is in become as much larger.
+  for (let p = n.parent; p; ) {
+    const box = d.nodes.find((q) => q.id === p)
+    if (!box) break
+    const s = size(box)
+    box.w = s.w + dw; box.h = s.h + dh
+    p = box.parent
+  }
+  return d
+}
+
 /** Puts nodes into the diagrams they now lie in, and wires them up again
  *  through new tunnels where a border has come between. */
 export function settle(doc: Doc, ids: Set<string>): Doc {

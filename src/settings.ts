@@ -37,7 +37,7 @@ export function settings(n: Node): (MenuItem | null)[] {
 
   if (n.kind === 'subvi') out.push({ text: 'Name', field: { value: n.ports?.title, give: (v) => edit((d) => rename(d, n.props.sub, v), `sub${n.props.sub}`) } })
   if (n.kind === 'decor' && ['words', 'title', 'frame'].includes(n.props.style)) out.push(words('text', 'Text'), { text: 'Text size', field: { value: n.props.size ?? (n.props.style === 'title' ? 24 : 13), number: true, whole: true, give: (v) => give({ size: Math.max(6, Math.min(200, v)) }, 'size') } })
-  if (s.panel && n.kind !== 'decor' || s.group === 'Sub-VIs' && n.kind !== 'subvi') out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
+  if (n.kind !== 'decor' && n.kind !== 'subvi' && n.kind !== 'wire_end' && !/^(local|prop)_/.test(n.kind)) out.push({ text: 'Label', field: { value: n.label, give: (v) => edit((d) => E.change(d, n.id, { label: v }), `label${n.id}`) } })
   if (isLocal(n)) {
     out.push({ text: 'Stands for', note: n.label || 'nothing yet', sub: () => get().doc.nodes.filter((q) => spec(q.kind).panel && q.kind !== 'decor').map((q) => ({ text: q.label, ticked: now().props.of === q.id, do: () => give({ of: q.id }) })) },
       ...(isProp(n) ? [{ text: 'Property', note: properties.find((q) => q[0] === n.props.prop)?.[2], sub: () => { const of = get().doc.nodes.find((q) => q.id === now().props.of); return (of ? propertiesOf(of) : properties).map(([prop, , text]) => ({ text, ticked: now().props.prop === prop, do: () => give({ prop }) })) } }] : []),
