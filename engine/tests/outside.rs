@@ -96,7 +96,9 @@ fn commands() {
     let nowhere = if cfg!(windows) { "C:\\no\\such\\folder" } else { "/no/such/folder" };
     let e = exec("echo a", json!({"folder": nowhere}), None).unwrap_err();
     assert!(e.contains("no folder"), "{e}");
-    assert_eq!(exec("sort", json!({"standard input": "b\na\n"}), None).unwrap()[0], json!("a\nb\n"));
+    // Windows' own sort takes four bytes for two letters of UTF-16, so another command there.
+    let pick = if cfg!(windows) { "findstr b" } else { "grep b" };
+    assert_eq!(exec(pick, json!({"standard input": "a\nbb\nc\n"}), None).unwrap()[0], json!("bb\n"));
     let from = Instant::now();
     let long = if cfg!(windows) { "ping -n 30 127.0.0.1" } else { "sleep 30; echo x" };
     exec(long, json!({}), Some(300)).unwrap();
