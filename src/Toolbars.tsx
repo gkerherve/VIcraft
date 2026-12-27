@@ -3,13 +3,14 @@ import { IconPicture } from './IconEditor'
 import { lookName, skins, styled } from './faces'
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { inApp, role } from './link'
-import { add, toGrid } from './edit'
+import { add, lineOf, toGrid } from './edit'
 import { about } from './describe'
 import { Icon } from './icons'
 import { Picture } from './pictures'
 import { type Doc, colours, isStructure, spec } from './model'
 import { type Entry, among, byTitle, entries, inGroup } from './entries'
 import { type MenuItem, createSub, edit, get, insertSub, set, toggleHelp, togglePalette, use } from './store'
+import { suiting } from './insert'
 import { used } from './subvi'
 import { type Ask, type Shown, type Tool, hearTools, tellTools, toolsWindow } from './toolsLink'
 
@@ -17,7 +18,8 @@ export { type Entry, among, entries }
 
 /** Puts what was picked on the diagram, its middle at the point. */
 export function put(e: Entry, at: { x: number; y: number }) {
-  const free = [at.x - 18, at.y - 14], [x, y] = get().grid ? free.map((v) => v + toGrid(v, 0)) : free
+  const line = lineOf({ id: '', kind: e.kind, x: 0, y: 0, label: '', parent: null, frame: 0, inputs: {}, props: { ...spec(e.kind).props, ...e.props } }), on = get().grid
+  const x = at.x - 18 + (on ? toGrid(at.x - 18, 0) : 0), y = at.y - line + (on ? toGrid(at.y, 0) : 0)
   edit((d) => {
     const [next, n] = add(d, e.kind, x, y, { props: e.props })
     set({ selected: new Set([n.id]), placing: null })
@@ -80,11 +82,21 @@ export const Face = ({ e }: { e: Entry }) => (e.props?.sub ? isIcon(e.icon) ? <I
 export function Icons({ list, pick }: { list: Entry[]; pick: (e: Entry) => void }) {
   return <div className="items">{list.map((e) => <button key={e.title} className="item" data-kind={e.kind} data-tip={help(e)} aria-label={e.title} onClick={() => pick(e)}><Face e={e} /></button>)}</div>
 }
+/** The groups with something in them, each a menu of icons. */
+const grouped = (has: (name: string) => Entry[], pick: (e: Entry) => void): MenuItem[] => [...left, ...right].flatMap(([name, sign, tint]) => {
+  const list = has(name)
+  return list.length ? [{ text: name, sign, tint, sub: () => [{ text: '', icons: list, pick }] }] : []
+})
+/** For a wire of this type: what can be put into it, and what can be wired to it. */
+export function insertMenu(type: string, pick: (e: Entry) => void): (MenuItem | null)[] {
+  const { into, onto } = suiting([...entries, ...ownSubs(get().doc, get().within)], type, get().doc)
+  const menu = (list: Entry[]) => [{ text: 'Find', find: list, pick }, ...grouped((name) => list.filter((e) => e.group === name), pick)]
+  return [...(into.length ? menu(into) : []), ...(into.length && onto.length ? [null] : []), ...(onto.length ? [{ text: 'Branch off to', sub: () => menu(onto) }] : [])]
+}
 /** Every tool, for a right click on an empty place. */
 export function palette(panel: boolean, pick: (e: Entry) => void): (MenuItem | null)[] {
   const all = [...entries.filter((e) => fits(e, panel)), ...(panel ? [] : ownSubs(get().doc, get().within))]
-  return [{ text: 'Find', find: all, pick }, ...[...left, ...right].map(([name]) => ({ name, list: of(name).filter((e) => fits(e, panel)) })).filter((g) => g.list.length)
-    .map(({ name, list }) => ({ text: name, sign: [...left, ...right].find((g) => g[0] === name)![1], tint: [...left, ...right].find((g) => g[0] === name)![2], sub: () => [{ text: '', icons: list, pick }] })),
+  return [{ text: 'Find', find: all, pick }, ...grouped((name) => of(name).filter((e) => fits(e, panel)), pick),
   ...(panel ? [null, ...looks.map(([look, names]): MenuItem => ({ text: look, sub: () => names.map((n) => n.split(': ')[1]).map((g, k) => ({ text: g, sign: left.concat(right).find((q) => q[0] === g)![1], tint: left.concat(right).find((q) => q[0] === g)![2], sub: () => [{ text: '', icons: of(names[k]), pick }] })) }))] : [])]
 }
 

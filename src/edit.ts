@@ -3,7 +3,7 @@ import { byName, chosen, firstNames, isCluster, parts } from './clusters'
 import { sizeOf } from './faces'
 import { isIcon } from './icon'
 import { portsOf, pruned, refresh } from './subvi'
-import { isCoded, isLocal, type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
+import { isCoded, isLocal, type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, rowed, same, size, spec, terms, tunnelLow, tunnelY } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -14,6 +14,23 @@ export function newId(prefix: string) {
 export const gridStep = 10
 /** How far to move so that an edge now at `at` ends on the grid. */
 export const toGrid = (at: number, by: number) => Math.round((at + by) / gridStep) * gridStep - at
+
+/** Where a block's wire line is, from its top: what goes on the grid, so that
+ *  blocks of different heights stand in line. Structures go by their edge. */
+export const lineOf = (n: Node) => (isStructure(n) ? 0 : isCoded(n) || rowed(n) ? 0 : size(n).h / 2)
+/** How much further to move so that a wire to something that stays is straight; 0 if none nearly is. */
+export function pull(d: Doc, moving: Set<string>, near = 6): number {
+  let best = 0, far = near + 0.01
+  for (const w of d.wires) {
+    const a = moving.has(w.from.node), b = moving.has(w.to.node)
+    if (a === b) continue
+    const e = wireEnds(d, w)
+    if (!e || e[1].x <= e[0].x) continue
+    const by = (e[1].y - e[0].y) * (a ? 1 : -1)
+    if (Math.abs(by) < far) { far = Math.abs(by); best = by }
+  }
+  return best
+}
 
 /** Where decorations are, as they are on no diagram. */
 export const offDiagram = '#panel'
@@ -489,4 +506,18 @@ export function read(text: string): Doc {
   const part = (p: any): Part => ({ name: p.name ?? 'Untitled', wires: p.wires, ...(isIcon(p.icon) ? { icon: p.icon } : {}), nodes: p.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) })
   if (!v.subs) return part(v)
   return refresh({ ...part(v), subs: Object.fromEntries(Object.entries(v.subs).map(([k, p]) => [k, part(p)])) })
+}
+
+/** A tunnel at nearly the height of what it is wired to goes there. */
+export function straightTunnel(d: Doc, id: string, t: string): Doc {
+  let best = 0, far = 6.01
+  for (const w of d.wires) {
+    const a = w.from.node === id && w.from.port.startsWith(`${t}:`), b = w.to.node === id && w.to.port.startsWith(`${t}:`)
+    const e = a !== b ? wireEnds(d, w) : null
+    if (!e) continue
+    const by = (e[1].y - e[0].y) * (a ? 1 : -1)
+    if (Math.abs(by) < far) { far = Math.abs(by); best = by }
+  }
+  const n = d.nodes.find((q) => q.id === id), q = n?.tunnels?.find((q) => q.id === t)
+  return best && n && q ? slideTunnel(d, id, t, tunnelY(n, q) + best) : d
 }

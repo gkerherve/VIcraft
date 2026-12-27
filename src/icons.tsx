@@ -1,7 +1,7 @@
 // The small drawings on the buttons.
 const paths: Record<string, React.ReactNode> = {
   run: <path d="M3 6.2h6V3l6 5-6 5V9.8H3z" fill="currentColor" stroke="none" />,
-  broken: <><path d="M2.5 6.2H6l-1 3.6H2.5zM8 6.2h1.5V3l5.5 5-5.5 5V9.8H7z" fill="currentColor" stroke="none" /></>,
+  broken: <><path d="M1 6H5.800L4.600 7.700 6 8.600 4.800 10H1z" fill="currentColor" stroke="none" /><path d="M8 5H9.500V1.800L15.500 7 9.500 12.200V9H7L8.200 7.600 6.800 6.700z" transform="translate(0 1.200)" fill="currentColor" stroke="none" /></>,
   pause: <path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor" stroke="none" />,
   stop: <path d="M5.4 2h5.2L14 5.4v5.2L10.6 14H5.4L2 10.6V5.4z" fill="currentColor" stroke="none" />,
   light: <><path className="glass" d="M5.800 10.400C5.700 9.600 5.200 9.100 4.600 8.400A4.300 4.300 0 1 1 11.400 8.400C10.800 9.100 10.300 9.600 10.200 10.400z" /><path className="rays" d="M8 .2v-1M1.900 2.300l-.9-.8M14.100 2.300l.9-.8M1.600 6.500H.3M14.400 6.500h1.300" /><path d="M6 12.200h4M6.500 14h3" /></>,

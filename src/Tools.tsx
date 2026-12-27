@@ -39,6 +39,9 @@ export function hitOf(target: EventTarget | null): Hit {
 }
 const nearest = (list: Term[], p: { x: number; y: number }) => list.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]
 
+/** The terminal of a block that a press at `p` means; with a wire in hand, one it can end at. */
+export const nearestTo = (n: Node, p: { x: number; y: number }, wiring: Term | null): Term | null => nearest(terms(n).filter((t) => t.dir !== wiring?.dir), p) ?? null
+
 /** A press with one of the special tools. True if it is dealt with. */
 export function useTool(e: RPointer, p: { x: number; y: number }, does: { grab(id: string): void; slide(node: string, tunnel: string): void; pan(): void; touch(t: Term): void }): boolean {
   const { tool, doc, wiring } = get(), hit = hitOf(e.target)
@@ -60,8 +63,7 @@ export function useTool(e: RPointer, p: { x: number; y: number }, does: { grab(i
       return true
     }
     if (hit.node) {
-      const all = terms(hit.node)
-      const t = nearest(wiring ? all.filter((t) => t.dir !== wiring.dir) : all, p)
+      const t = nearestTo(hit.node, p, wiring)
       if (t) does.touch(t)
       return true
     }

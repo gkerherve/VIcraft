@@ -195,3 +195,19 @@ test('a selected tunnel goes with the arrow keys, and away with Delete', () => {
   d = E.remove(d, one)
   expect([d.wires.length, d.nodes.find((n) => n.id === s.loop)!.tunnels!.length]).toEqual([0, 0])
 })
+
+test('blocks of all heights line up on the grid, and wires nearly straight become so', () => {
+  let [d, loop] = E.addStructure(blank, 'while', { x: 0, y: 0, w: 300, h: 200 })
+  let stop: typeof loop
+  ;[d, stop] = E.add(d, 'bool_control', 100, 140)
+  d = E.connect(d, term(d, stop.id, 'value'), term(d, loop.id, 'stop'), 'bool')
+  const off = (q: Doc) => term(q, stop.id, 'value').y - term(q, loop.id, 'stop').y
+  expect(off(d)).not.toBe(0)
+  // On the grid by its line, a control is level with the loop's stop terminal.
+  const y = 150 + E.lineOf(stop)
+  expect(off(E.change(d, stop.id, { y: 150 + E.toGrid(y, 0) })) % 10).toBeCloseTo(0)
+  // And from a few points away it is pulled there.
+  const near = E.change(d, stop.id, { y: 180 - 13 + 4 }), by = E.pull(near, new Set([stop.id]))
+  expect(off(E.change(near, stop.id, (n) => ({ y: n.y + by })))).toBe(0)
+  expect(E.pull(E.change(d, stop.id, { y: 100 }), new Set([stop.id]))).toBe(0)
+})

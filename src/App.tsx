@@ -25,7 +25,7 @@ import { news } from './news'
 import { type Wish, hearStart, reply, seenNews, startWindow, wanted } from './startLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, say, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
+import { abort, goToProblem, say, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
 
 function Toolbar() {
   const highlight = use((s) => s.highlight), of = use((s) => s.of)
@@ -65,7 +65,7 @@ function Problems() {
       <h4>This program cannot run yet</h4>
       <ul>{list.map((p, k) => {
         const n = nodes.find((q) => q.id === p.node)
-        return <li key={k}><button onClick={() => { reveal(p.node ?? p.wire); set({ selected: new Set([p.node ?? p.wire ?? ''])}); if (role === 'panel') showOther() }}>{n && <b>{n.label || spec(n.kind).title}: </b>}{p.message}</button></li>
+        return <li key={k}><button onClick={() => goToProblem(p)}>{n && <b>{n.label || n.ports?.title || spec(n.kind).title}: </b>}{p.message}</button></li>
       })}</ul>
       <button onClick={() => set({ showProblems: false })}>Close</button>
     </div>
@@ -134,7 +134,7 @@ function act(name: string) {
   if (name === last.name && performance.now() - last.at < 90) return
   last = { name, at: performance.now() }
   if (typing() && ['undo', 'redo', 'select-all'].includes(name)) return void document.execCommand(name === 'select-all' ? 'selectAll' : name)
-  if (role === 'panel' && name === 'run' && get().problems.length) return set({ showProblems: true })
+  if (role === 'panel' && name === 'run' && get().problems.length) void showOther() // The diagram then shows what is wrong.
   if (role === 'panel' && !['switch', 'tile', 'grid', 'palette', 'help', ...(subKey ? [] : ['build'])].includes(name)) return void send({ t: 'do', name })
   if (subKey && ofProgram.includes(name)) return void tellSubs({ t: 'act', name })
   acts[name]?.()

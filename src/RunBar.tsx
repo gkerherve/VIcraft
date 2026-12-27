@@ -7,7 +7,7 @@ import { get, showOther, toggleGrid, togglePalette, use } from './store'
 
 export function RunBar({ act, step }: { act: (name: string) => void; step?: boolean }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
-  const start = broken && !running ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}|Click to see what is wrong.` : paused ? 'Go on|Goes on from where it was paused.' : 'Start|Runs the program. Ctrl+R'
+  const start = broken && !running ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}|Click to go to what is wrong.` : paused ? 'Go on|Goes on from where it was paused.' : 'Start|Runs the program. Ctrl+R'
   return (
     <>
       <button className={`run ${broken && !running ? 'broken' : ''} ${running && !paused ? 'on' : ''}`} disabled={running && !paused} onClick={() => act(paused ? 'pause' : 'run')} data-tip={start} aria-label={start.split('|')[0]}><Icon name={broken && !running ? 'broken' : 'run'} /></button>

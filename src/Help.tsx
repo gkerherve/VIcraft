@@ -1,7 +1,7 @@
 // LabVIEW's Context Help: a small window that tells what the thing under the
 // pointer is, with its inputs at the left and its outputs at the right.
 import { type PointerEvent as RPointer, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { brief } from './Diagram'
+import { brief, fitting } from './Diagram'
 import { about } from './describe'
 import { Icon } from './icons'
 import { inApp, role } from './link'
@@ -41,6 +41,9 @@ export function Help() {
     addEventListener('klab-over', far)
     return () => { removeEventListener('pointerover', over); removeEventListener('klab-over', far) }
   }, [])
+  // The terminal that is lit on the diagram, also while a wire is on its way to it.
+  const aim = use((s) => s.aim), wiring = use((s) => s.wiring)
+  useEffect(() => { if (aim) setAt({ node: aim.node, port: aim.dir + aim.port }) }, [aim])
   const keep = (p: { r: number; b: number }) => ({ r: Math.max(0, Math.min(innerWidth - 90, p.r)), b: Math.max(0, Math.min(innerHeight - 70, p.b)) })
   const drag = (e: RPointer<HTMLElement>) => {
     if (e.button !== 0 || (e.target as Element).closest('button')) return
@@ -88,13 +91,16 @@ export function Help() {
           // The outer ones turn nearest to the block, so that none crosses another.
           const half = Math.max(1, Math.floor((ports.length - 1) / 2)), turn = WIRE - 6 - Math.min(k, ports.length - 1 - k) * Math.min(8, (WIRE - 12) / half)
           const x = (v: number) => (dir === 'in' ? v : WIRE - v)
-          return <path key={q.name} d={`M${x(0)} ${from}H${x(turn)}V${to}H${x(WIRE)}`} stroke={l.colour} strokeWidth={Math.min(5, l.width + 0.6)} strokeLinejoin="round" />
+          const here = at.port === dir + q.name
+          return <g key={q.name}>{here && <path d={`M${x(0)} ${from}H${x(turn)}V${to}H${x(WIRE)}`} className="glow" strokeWidth={10} strokeLinejoin="round" />}<path d={`M${x(0)} ${from}H${x(turn)}V${to}H${x(WIRE)}`} stroke={l.colour} strokeWidth={Math.min(5, l.width + 0.6)} strokeLinejoin="round" /></g>
         })}
       </svg>
     )
+    const lit = aim && aim.node === n.id ? aim : null, carried = wiring && (types[`${wiring.node}:${wiring.port}`] ?? wiring.type), fits = !lit || fitting(wiring, lit, types)
     body = (
       <>
         {!s.panel && ins.length + outs.length > 0 && <div className="ports"><div>{ins.map((p) => row(p, 'in'))}</div>{lines(ins, 'in')}<strong className={isShape(n.kind) ? 'shape' : ''} style={{ width: side, height: side }}>{n.kind === 'subvi' ? n.ports?.title ?? 'Sub-VI' : hasPicture(n.kind) ? <Picture kind={n.kind} size={isShape(n.kind) ? side : side - 8} /> : symbol}</strong>{lines(outs, 'out')}<div>{outs.map((p) => row(p, 'out'))}</div></div>}
+        {carried && lit && <p className={fits ? '' : 'wrong'}>{fits ? 'Your wire' : 'This does not fit: your wire'} {wiring!.dir === 'out' ? 'carries' : 'wants'} {a(typeName(carried))}.</p>}
         {nameOf(n) !== s.title && n.kind !== 'subvi' && <p><small>{s.title}</small></p>}
         {about[n.kind] && <p>{about[n.kind]}</p>}
         {s.panel && n.id && <p>{role === 'panel' ? 'Double-click it to go to its place on the Block Diagram.' : 'Double-click to go to it on the Front Panel.'}</p>}

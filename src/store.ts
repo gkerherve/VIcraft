@@ -5,7 +5,7 @@ import { type Opened, choose, pickProgram, readFile, call, openFile, saveFile, s
 import { ofExample, remember } from './startLink'
 import { named, read, tidy, write } from './edit'
 import { layWires } from './tidy'
-import { inApp, listen, playing, role, send, subKey, windows } from './link'
+import { findOther, inApp, listen, playing, role, send, subKey, windows } from './link'
 import { closeWindow, hearSubs, openWindow, showWindow, tellSubs } from './subLink'
 import { chain, insideKey, keyNow, partAt, putAt } from './subPlace'
 import type { Doc, Part, Term } from './model'
@@ -109,6 +109,8 @@ interface State {
   /** A structure to be drawn. */
   drawing: string | null
   wiring: Term | null
+  /** The terminal the pointer is at. */
+  aim: Term | null
   ports: { serial: string[]; board: string[]; /** The Pythons on this computer. */ python?: string[] }
 }
 
@@ -120,7 +122,7 @@ const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
   equation: null, theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
-  probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state
@@ -361,10 +363,22 @@ export async function checkNow() {
 }
 
 const level = () => (state.highlight ? 2 : state.probes.length || state.tool === 'ask' || state.paused || state.doc.nodes.some((n) => n.stop) || Object.values(state.doc.subs ?? {}).some((p) => p.nodes.some((n) => n.stop)) ? 1 : 0)
+/** To the block or the wire that is wrong: into view, selected and flashing. */
+export function goToProblem(p: Problem) {
+  const id = p.node ?? p.wire
+  if (!id) return
+  if (role === 'panel') return void findOther(id)
+  set({ selected: new Set([id]) })
+  // The list of problems is on screen by then, so that the place is not put under it.
+  setTimeout(() => dispatchEvent(new CustomEvent('klab-found', { detail: id })), 40)
+}
 export async function run() {
   if (state.running) return
   await checkNow()
-  if (state.problems.length) return set({ showProblems: true })
+  if (state.problems.length) {
+    set({ showProblems: true })
+    return goToProblem(state.problems[0])
+  }
   try {
     shots.clear()
     shining = []

@@ -2,16 +2,17 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
+import { type Doc, isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
 import { blank, chosen, inShort, isCluster, parts } from './clusters'
 import { findOther } from './link'
 import { Icon } from './icons'
 import { Picture, hasPicture, isShape } from './pictures'
 import { layWires } from './tidy'
-import { type Carry, put } from './Toolbars'
-import { ToolBox, useTool } from './Tools'
+import { type Carry, type Entry, put } from './Toolbars'
+import { ToolBox, hitOf, nearestTo, useTool } from './Tools'
 import { eventMenu, eventName, settings, localMenu } from './settings'
-import { palette } from './Toolbars'
+import { insertMenu, palette } from './Toolbars'
+import { insert, takes } from './insert'
 import { cleanUp } from './tidy'
 import { insides } from './subvi'
 import { isIcon } from './icon'
@@ -51,7 +52,7 @@ function touchTerm(t: Term) {
   const w = get().wiring
   if (w && w.dir !== t.dir) {
     const [a, b] = w.dir === 'out' ? [w, t] : [t, w]
-    set({ wiring: null })
+    set({ wiring: null, aim: null })
     edit((d) => E.connect(d, a, b, get().types[key(a)]))
   } else set({ wiring: t })
 }
@@ -86,11 +87,34 @@ function place(t: Term, kind: string, props: Record<string, any>, type: string, 
   })
 }
 
+/** Only what is known not to fit is called so. */
+export function fitting(w: Term | null, t: Term, types: Record<string, string>): boolean {
+  if (!w || w.dir === t.dir) return true
+  const [from, to] = w.dir === 'out' ? [w, t] : [t, w], have = types[key(from)]
+  // A tunnel, and a type VIcraft works out later, take anything.
+  return !have || to.type === 'any' || takes(to.type, have)
+}
+/** The terminal the pointer is at: with a wire in hand, or the Wire tool, the nearest one of the block under it. */
+function aimAt(e: RPointer) {
+  const { wiring, tool, aim, placing, drawing, menu } = get()
+  let to: Term | null = null
+  if (!placing && !drawing && !menu && tool !== 'hand' && tool !== 'select' && !(e.buttons && !wiring)) {
+    const h = hitOf(e.target)
+    if (h.term && h.term.dir !== wiring?.dir) to = h.term
+    else if (h.node && (wiring ? h.node.id !== wiring.node : tool === 'wire') && !(isStructure(h.node) && !wiring)) to = nearestTo(h.node, toWorld(e.clientX, e.clientY), wiring)
+  }
+  if (aim === to || (aim && to && aim.dir === to.dir && key(aim) === key(to))) return
+  set({ aim: to })
+}
+
 const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
   const type = use((s) => s.types[key(t)]) ?? (t.dir === 'in' ? t.type : undefined)
   const wanted = use((s) => !!s.wiring && s.wiring.dir !== t.dir)
   const wired = use((s) => s.doc.wires.some((w) => (t.dir === 'in' ? w.to.node === t.node && w.to.port === t.port : w.from.node === t.node && w.from.port === t.port)))
   const coerced = use((s) => t.dir === 'in' && s.coerced.has(key(t)))
+  const aimed = use((s) => !!s.aim && s.aim.dir === t.dir && key(s.aim) === key(t))
+  // Whether the wire being drawn may end here.
+  const fits = use((s) => fitting(s.wiring, t, s.types))
   const shown = n.inputs[t.port] ?? t.default
   // Beside its tunnel, where it can be hit without taking hold of the tunnel.
   const edge = t.x < n.x + size(n).w / 2 ? n.x : n.x + size(n).w, out = isStructure(n) && t.port.includes(':') && Math.abs(t.x - edge) < 9 ? 5 * Math.sign(t.x - edge) : 0
@@ -108,15 +132,17 @@ const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
     }
   }
   return (
-    <div className={`term ${t.dir} ${wanted ? 'wanted' : ''} ${coerced ? 'coerced' : ''}`} data-term={t.port} data-node={t.node} data-dir={t.dir} style={{ left: t.x - 6 + out, top: t.y - 6, '--c': look(type).colour } as React.CSSProperties}
-      title={`${t.name}: ${typeName(type ?? '')}${t.dir === 'in' && !wired && shown != null ? ` = ${JSON.stringify(shown)}` : ''}${coerced ? ' (converted)' : ''}`}
+    <div className={`term ${t.dir} ${wanted ? 'wanted' : ''} ${fits ? '' : 'unfit'} ${aimed ? 'aimed' : ''} ${coerced ? 'coerced' : ''}`} data-term={t.port} data-node={t.node} data-dir={t.dir} style={{ left: t.x - 6 + out, top: t.y - 6, '--c': look(type).colour } as React.CSSProperties}
+      aria-label={`${t.name}: ${typeName(type ?? '')}`}
       onPointerDown={down} onPointerUp={up}
       onContextMenu={(e) => openMenu(e, [
         { text: 'Create constant', do: () => create(t, 'constant'), off: t.dir === 'out' || !creatable(t.type) },
         { text: 'Create control', do: () => create(t, 'control'), off: t.dir === 'out' || !creatable(t.type) },
         { text: 'Create indicator', do: () => create(t, 'indicator'), off: t.dir === 'in' },
         ...tunnelMenu(n, t.port),
-      ])} />
+      ])}>
+      {aimed && <div className="aim"><b>{t.name}</b><span>{typeName(type ?? '')}{t.dir === 'in' && !wired && shown != null ? ` = ${brief(shown)}` : ''}{coerced ? ', converted' : ''}</span>{!fits && <em>does not take this wire</em>}</div>}
+    </div>
   )
 }, (a, b) => a.n === b.n && a.t.x === b.t.x && a.t.y === b.t.y && a.t.port === b.t.port && a.t.type === b.t.type && same(a.t.at, b.t.at))
 const creatable = (t: string) => ['dbl', 'i32', 'bool', 'str', 'N', 'E', 'T', 'L', 'any', 'rep', 'plot', 'cluster'].includes(t) || isCluster(t)
@@ -133,6 +159,17 @@ function tunnelMenu(n: Node, port: string): (MenuItem | null)[] {
   if ((n.kind === 'case' || n.kind === 'event') && t.kind === 'out') own.push({ text: 'Use default if unwired', ticked: !!t.default, do: () => edit((d) => E.changeTunnel(d, n.id, t.id, { default: !t.default })) })
   own.push({ text: t.kind === 'shift' ? 'Remove shift register' : 'Remove tunnel', do: () => edit((d) => E.changeTunnel(d, n.id, t.id, null)) })
   return own
+}
+
+/** Insert: what suits the wire goes into it where it was clicked. */
+function putIn(w: Wire, type: string | undefined, at: { x: number; y: number }): (MenuItem | null)[] {
+  if (!type) return []
+  const pick = (e: Entry) => edit((d) => {
+    const done = insert(d, w.id, e, at, type)
+    if (done) set({ selected: new Set([done[1]]) })
+    return done?.[0] ?? d
+  })
+  return [{ text: 'Insert', note: typeName(type), sub: () => insertMenu(type, pick) }, null]
 }
 
 const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term }) {
@@ -168,6 +205,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   }
   return (
     <g data-wire={w.id} className={`wire ${chosen ? 'chosen' : ''}`} onContextMenu={(e) => openMenu(e, [
+      ...putIn(w, type, toWorld(e.clientX, e.clientY)),
       { text: 'Probe', ticked: probe >= 0, do: () => setProbes(probe >= 0 ? get().probes.filter((p) => p !== key(w.from)) : [...get().probes, key(w.from)]) },
       { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => layWires(E.cleanWire(q, w.id))) },
       { text: 'Delete wire', do: () => edit((q) => E.remove(q, new Set([w.id]))) },
@@ -333,7 +371,7 @@ function slide(e: RPointer, node: string, id: string) {
   set({ selected: new Set([E.tunnelKey(node, id)]) })
   follow((m) => {
     moved ||= Math.abs(m.clientY - e.clientY) > 3
-    if (moved && !get().running) edit((d) => E.slideTunnel(d, node, id, y + toWorld(m.clientX, m.clientY).y - from), `tunnel${id}`)
+    if (moved && !get().running) edit((d) => { const q = E.slideTunnel(d, node, id, y + toWorld(m.clientX, m.clientY).y - from); return m.altKey ? q : E.straightTunnel(q, node, id) }, `tunnel${id}`)
   }, () => {})
 }
 
@@ -394,6 +432,16 @@ export function copySelected() {
   })
 }
 
+/** Where something is that must be found: a block with its name, or the middle of a wire. */
+function spot(d: Doc, id: string) {
+  const n = d.nodes.find((q) => q.id === id)
+  if (n) return { x: n.x, y: n.y - 17, w: size(n).w, h: size(n).h + 17 }
+  const w = d.wires.find((q) => q.id === id), e = w && E.wireEnds(d, w)
+  if (!e) return
+  const p = route(e[0], e[1], w.bend), k = Math.floor((p.length - 1) / 2)
+  return { x: (p[k][0] + p[k + 1][0]) / 2 - 12, y: (p[k][1] + p[k + 1][1]) / 2 - 12, w: 24, h: 24 }
+}
+
 /** The wire being drawn, or the box around a new structure or selection. */
 type Rubber = { x: number; y: number; w: number; h: number; draws: boolean }
 
@@ -449,14 +497,16 @@ export function DiagramView() {
     const r = host.current!.getBoundingClientRect(), mx = r.width / 2, my = r.height / 2
     setView((v) => { const k = Math.max(0.25, Math.min(3, v.k * by)); return { k, x: mx - ((mx - v.x) * k) / v.k, y: my - ((my - v.y) * k) / v.k } })
   }
-  const found = useFound(), lit = found.id ? doc.nodes.find((n) => n.id === found.id) : undefined
+  const found = useFound(), lit = found.id ? spot(doc, found.id) : undefined
   useEffect(() => {
     const f = (e: Event) => zoom((e as CustomEvent<number>).detail)
     // Found from the front panel: into view, if it is not already.
     const go = (e: Event) => {
-      const n = get().doc.nodes.find((q) => q.id === (e as CustomEvent<string>).detail)
+      const n = spot(get().doc, (e as CustomEvent<string>).detail)
       if (!n) return
-      const r = host.current!.getBoundingClientRect(), s = size(n)
+      const whole = host.current!.getBoundingClientRect(), s = n
+      // Above the list of problems, if that is there.
+      const r = { width: whole.width, height: Math.max(160, Math.min(whole.bottom, document.querySelector('.notice')?.getBoundingClientRect().top ?? Infinity) - whole.top) }
       setView((v) => {
         const x = v.x + (n.x + s.w / 2) * v.k, y = v.y + (n.y + s.h / 2) * v.k
         return x > 60 && x < r.width - 60 && y > 60 && y < r.height - 60 ? v : { ...v, x: v.x + r.width / 2 - x, y: v.y + r.height / 2 - y }
@@ -488,6 +538,9 @@ export function DiagramView() {
   const grab = useRef((e: RPointer, id: string, how?: 'size') => {
     if (e.button !== 0 || get().drawing || get().placing) return
     e.stopPropagation()
+    // A wire in hand goes to the terminal that is lit.
+    const { wiring: held, aim } = get()
+    if (held && aim?.node === id && aim.dir !== held.dir) return touchTerm(aim)
     let ids = get().selected
     if (e.shiftKey) {
       ids = new Set(ids)
@@ -505,10 +558,16 @@ export function DiagramView() {
       // The one taken hold of lands on the grid; the others keep their places beside it.
       const held = first.nodes.find((q) => q.id === id)!, far = how === 'size' ? { x: held.x + size(held).w, y: held.y + size(held).h } : held
       const on = get().grid && !m.altKey
-      const dx = on ? E.toGrid(far.x, p.x - from.x) : snap(p.x - from.x), dy = on ? E.toGrid(far.y, p.y - from.y) : snap(p.y - from.y)
+      const dx = on ? E.toGrid(far.x, p.x - from.x) : snap(p.x - from.x), line = how === 'size' ? 0 : E.lineOf(held)
+      let dy = on ? E.toGrid(far.y + line, p.y - from.y) : snap(p.y - from.y)
       moved = true
       if (how === 'size') edit((d) => E.follow(first, E.change(d, id, () => { const n = first.nodes.find((q) => q.id === id)!; const s = size(n); return { w: Math.max(100, s.w + dx), h: Math.max(60, s.h + dy) } })), step)
-      else edit((d) => E.follow(first, { ...d, nodes: d.nodes.map((n) => { const o = moving.has(n.id) && first.nodes.find((q) => q.id === n.id); return o ? { ...n, x: o.x + dx, y: o.y + dy } : n }) }), step)
+      else {
+        const put = (d: Doc) => ({ ...d, nodes: d.nodes.map((n) => { const o = moving.has(n.id) && first.nodes.find((q) => q.id === n.id); return o ? { ...n, x: o.x + dx, y: o.y + dy } : n }) })
+        // A wire that is nearly straight becomes so; Alt leaves it.
+        if (!m.altKey) dy += E.pull(put(first), moving)
+        edit((d) => E.follow(first, put(d)), step)
+      }
     }, () => {
       if (moved) edit((d) => layWires(how === 'size' ? d : E.settle(d, ids)), step)
     })
@@ -550,8 +609,9 @@ export function DiagramView() {
   const line = wiring && (wiring.dir === 'out' ? route(wiring, mouse) : route(mouse, wiring))
   return (
     <div ref={host} className={`diagram tool-${tool} ${grid ? 'grid' : ''} ${drawing ? 'drawing' : ''} ${wiring || placing ? 'wiring' : ''}`} onPointerDown={down}
-      onPointerMove={(e) => { if (wiring || placing) setMouse(toWorld(e.clientX, e.clientY)) }}
-      onPointerUp={(e) => { if (get().placing && e.button === 0) put(get().placing!, toWorld(e.clientX, e.clientY)) }}
+      onPointerMove={(e) => { if (wiring || placing) setMouse(toWorld(e.clientX, e.clientY)); aimAt(e) }}
+      onPointerLeave={() => { if (get().aim) set({ aim: null }) }}
+      onPointerUp={(e) => { const { wiring: held, aim } = get(); if (held && aim && aim.dir !== held.dir && e.button === 0) return touchTerm(aim); if (get().placing && e.button === 0) put(get().placing!, toWorld(e.clientX, e.clientY)) }}
       onPointerDownCapture={(e) => {
         const p = toWorld(e.clientX, e.clientY)
         setMouse(p)
@@ -569,9 +629,9 @@ export function DiagramView() {
         ])
       }}
       style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: Array(2).fill(`${E.gridStep * (view.k < 0.6 ? 2 : 1) * view.k}px`).join(' ') }}>
-      <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})` }}>
+      <div className="world" style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.k})`, ['--z' as string]: 1 / view.k }}>
         <Layer at={{ parent: null, frame: 0 }} nodes={doc.nodes} wires={doc.wires} grab={grab} />
-        {lit && <Beacon key={found.turn} x={lit.x} y={lit.y - 17} w={size(lit).w} h={size(lit).h + 17} k={view.k} />}
+        {lit && <Beacon key={found.turn} x={lit.x} y={lit.y} w={lit.w} h={lit.h} k={view.k} />}
         {line && <svg className="wires rubber"><path d={'M' + line.map((p) => p.join(' ')).join('L')} /></svg>}
         {placing && <div className="ghost" style={{ left: mouse.x - 18, top: mouse.y - 14, color: placing.colour, borderColor: placing.colour }}>{hasPicture(placing.title) || hasPicture(placing.kind) ? <Picture kind={placing.kind} title={placing.title} /> : placing.symbol}</div>}
         {rubber && <div className={`box ${rubber.draws ? 'draws' : ''}`} style={{ left: rubber.x, top: rubber.y, width: rubber.w, height: rubber.h }} />}
