@@ -219,8 +219,8 @@ impl Spec {
     pub fn inputs(&self, n: &Node) -> Vec<Port> {
         match &self.grow {
             Some(name) => {
-                let ty = match n.kind.as_str() { "str_concat" => "str", "bundle" => "any", "index_bundle" => "[any]", _ => "T" };
-                (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize).map(|k| Port { name: format!("{name} {k}"), ty: ty.into(), default: None }).collect()
+                let ty = match n.kind.as_str() { "str_concat" => "str", "bundle" | "str_format" => "any", "index_bundle" => "[any]", _ => "T" };
+                self.inputs.iter().cloned().chain((0..n.num("n", 2.0).clamp(1.0, 64.0) as usize).map(|k| Port { name: format!("{name} {k}"), ty: ty.into(), default: None })).collect()
             }
             None if is_coded(&n.kind) => (0..names(n, "ins").len()).map(|k| Port { name: format!("in {k}"), ty: if n.kind == "formula_node" { "figures" } else { "data" }.into(), default: None }).chain(self.inputs.iter().cloned()).collect(),
             None if n.kind == "bundle_name" => self.inputs.iter().cloned().chain(by_name(n)).collect(),

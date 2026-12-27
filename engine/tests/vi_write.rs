@@ -21,7 +21,7 @@ fn plain(s: &str) -> String {
 /// Runs it to its end: what each indicator shows, by its label.
 fn shows(p: &Value) -> BTreeMap<String, Value> {
     let app = App::default();
-    app.call("run", json!({ "program": p })).unwrap();
+    if let Err(e) = app.call("run", json!({ "program": p })) { panic!("{e}\n{}", app.call("check", json!({ "program": p })).unwrap()["problems"]) }
     let late = Instant::now() + Duration::from_secs(20);
     let s = loop {
         let s = app.call("snapshot", json!({})).unwrap();
@@ -34,46 +34,54 @@ fn shows(p: &Value) -> BTreeMap<String, Value> {
         .map(|n| (plain(n["label"].as_str().unwrap()), s["values"][n["id"].as_str().unwrap()].clone())).collect()
 }
 
-/// Starting values do not go into a VI, so they are set again.
-fn set_again(p: &mut Value, from: &Value) {
-    for n in p["nodes"].as_array_mut().unwrap() {
-        let of = from["nodes"].as_array().unwrap().iter().find(|q| q["label"] == n["label"] && q["kind"] == n["kind"] && q["kind"].as_str().unwrap().ends_with("_control"));
-        if let Some(q) = of { n["props"]["value"] = q["props"]["value"].clone() }
-    }
-}
-
 #[test]
 fn programs_do_the_same_after_a_vi() {
-    let mut ran = 0;
-    for name in ["maths-fibonacci", "maths-pi", "maths-solve", "electro-led", "case-thermostat", "basics-logic", "sim-lorenz"] {
+    let (mut ran, mut whole, mut bad) = (0, 0, vec![]);
+    let mut names: Vec<String> = std::fs::read_dir("../examples").unwrap().filter_map(|f| Some(f.unwrap().file_name().to_str()?.strip_suffix(".vicraft")?.to_string())).collect();
+    names.sort();
+    for name in &names {
         let mut was = example(name);
         // As numbers, graphs can be compared too.
-        was["nodes"].as_array_mut().unwrap().iter_mut().filter(|n| n["kind"] == "graph").for_each(|n| n["kind"] = json!("array_indicator"));
-        let (mut is, notes) = back(&was);
-        assert!(!notes.iter().any(|n| n.starts_with("Left out")), "{name}: {notes:?}");
-        set_again(&mut is, &was);
-        let endless = was["nodes"].as_array().unwrap().iter().any(|n| n["props"]["style"] == "stop");
-        if endless { continue }
-        ran += 1;
-        let chance = was["nodes"].as_array().unwrap().iter().any(|n| n["kind"] == "random");
-        let (a, b) = (shows(&was), shows(&is));
-        assert!(!a.is_empty(), "{name} shows nothing");
-        println!("{name}: {} values compared", a.len());
-        for (label, v) in &a {
-            assert!(b.contains_key(label), "{name}: {label} is missing");
-            assert!(chance || v == &b[label], "{name}: {label} was {v} and is {}", b[label]);
+        let mut flat = |n: &mut Value| if matches!(n["kind"].as_str().unwrap(), "graph" | "stat_graph" | "intensity_graph") { n["kind"] = json!("array_indicator") };
+        was["nodes"].as_array_mut().unwrap().iter_mut().for_each(&mut flat);
+        let (bytes, notes) = vi_write::write(&was, "Test").unwrap();
+        let known = ["maths-fibonacci", "maths-pi", "maths-solve", "electro-led", "electro-rc", "electro-rectifier", "case-thermostat", "basics-logic", "sim-lorenz", "data-half-life", "data-table", "loop-tunnels", "mat-avrami", "mat-carbon"].contains(&name.as_str());
+        if notes.iter().any(|n| n.starts_with("Left out") || n.contains("could not")) {
+            assert!(!known, "{name}: {notes:?}");
+            continue;
         }
+        whole += 1;
+        let r = vi::open(&bytes, "Test", Path::new("Test.vi"), &mut |_, _| None).unwrap();
+        assert_eq!(r["notes"], json!([]), "{name}");
+        let is = r["program"].clone();
+        let kinds: Vec<&str> = was["nodes"].as_array().unwrap().iter().map(|n| n["kind"].as_str().unwrap()).collect();
+        // What runs until it is stopped, asks, writes files or goes by the clock is not run here.
+        let endless = was["nodes"].as_array().unwrap().iter().any(|n| n["props"]["style"] == "stop" || n["kind"] == "while") || kinds.iter().any(|k| k.starts_with("dlg_") || k.starts_with("file_write") || k.contains("time") || *k == "wait" || *k == "tick");
+        let few = ["maths-fibonacci", "maths-solve"].contains(&name.as_str());
+        if endless && !few { continue }
+        ran += 1;
+        let chance = kinds.iter().any(|k| *k == "random" || k.starts_with("rand_") || k.ends_with("noise"));
+        let (a, b) = (shows(&was), shows(&is));
+        for (label, v) in &a {
+            // XY graphs come back as arrays with other names.
+            if let Some(w) = b.get(label) && !chance && !near(v, w) { bad.push(format!("{name}: {label} was {} and is {}", short(v), short(w))) }
+        }
+        if !a.keys().any(|k| b.contains_key(k)) && !a.is_empty() { bad.push(format!("{name} has nothing to compare")) }
     }
-    println!("{ran} ran to their end");
-    assert!(ran >= 4, "only {ran} ran to their end");
+    println!("{whole} of {} written whole, {ran} run", names.len());
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(whole >= 60 && ran >= 25, "{whole} whole, {ran} ran");
+}
+fn short(v: &Value) -> String {
+    v.to_string().chars().take(200).collect()
 }
 
 #[test]
 fn what_cannot_be_written_is_said() {
     let (p, notes) = back(&example("arduino-tune"));
     assert!(notes[0].starts_with("Left out") && notes[0].contains("Tone"), "{notes:?}");
-    assert!(notes.iter().any(|n| n.contains("One beat (ms) = 350")), "{notes:?}");
-    assert!(!p["nodes"].as_array().unwrap().is_empty());
+    let beat = p["nodes"].as_array().unwrap().iter().find(|n| n["label"] == "One beat (ms)").unwrap();
+    assert_eq!(beat["props"]["value"], 350);
 }
 
 #[test]
@@ -121,4 +129,51 @@ fn stop_does_not_wait_for_a_file_that_does_not_answer() {
     assert!(s["failure"]["message"].as_str().unwrap().contains("does not answer"));
     std::fs::write(&at, "x").unwrap(); // lets the reader go
     std::fs::remove_file(&at).unwrap();
+}
+
+/// Every block that is written as a Formula Node does in the VI what it does here.
+#[test]
+fn blocks_written_as_formulas() {
+    let blocks: Vec<Value> = serde_json::from_str(include_str!("../catalogue.json")).unwrap();
+    let source = include_str!("../src/vi_formula.rs");
+    let kinds: Vec<&str> = source.split("text!(\"").skip(1).chain(source.split("const EACH").nth(1).unwrap().split("];").next().unwrap().split("(\"").skip(1)).filter_map(|q| q.split('"').next()).collect();
+    assert!(kinds.len() > 75, "{}", kinds.len());
+    let data = json!([0.4, 0.9, 0.1, 0.7, 0.3, 0.8, 0.2, 0.6, 0.95, 0.5, 0.05]);
+    let mut bad = vec![];
+    for kind in kinds {
+        let q = blocks.iter().find(|q| q["kind"] == kind).unwrap_or_else(|| panic!("no block {kind}"));
+        let each = q["in"][0]["type"] == "N";
+        for many in if each { vec![false, true] } else { vec![false] } {
+            let (mut nodes, mut wires) = (vec![json!({ "id": "b", "kind": kind, "x": 700, "y": 100, "props": {}, "inputs": {} })], vec![]);
+            for (k, p) in q["in"].as_array().unwrap().iter().enumerate() {
+                let id = format!("i{k}");
+                let array = p["type"].as_str().unwrap().starts_with('[') || many && k == 0;
+                if !array && p.get("default").is_some_and(|d| !d.is_null()) { continue }
+                let (kind, props) = if array { ("array_const", json!({ "type": "[dbl]", "value": data })) } else { ("num_const", json!({ "value": if kind == "acosh" { 1.5 } else { 0.7 }, "rep": "dbl" })) };
+                nodes.push(json!({ "id": id, "kind": kind, "x": 40, "y": 60 * k, "props": props, "inputs": {} }));
+                wires.push(json!({ "id": format!("w{id}"), "from": { "node": id, "port": "value" }, "to": { "node": "b", "port": p["name"] } }));
+            }
+            for (k, p) in q["out"].as_array().unwrap().iter().enumerate() {
+                let id = format!("o{k}");
+                let array = p["type"].as_str().unwrap().starts_with('[') || many;
+                nodes.push(json!({ "id": id, "kind": if array { "array_indicator" } else { "num_indicator" }, "label": format!("Out {k}"), "x": 1500, "y": 60 * k, "props": {}, "inputs": {}, "panel": { "x": 20 + 200 * k, "y": 20 } }));
+                wires.push(json!({ "id": format!("w{id}"), "from": { "node": "b", "port": p["name"] }, "to": { "node": id, "port": "value" } }));
+            }
+            let was = json!({ "nodes": nodes, "wires": wires });
+            let (is, notes) = back(&was);
+            if notes.iter().any(|n| n.starts_with("Left out") || n.contains("could not")) { bad.push(format!("{kind}: {notes:?}")); continue }
+            let (a, b) = (shows(&was), shows(&is));
+            let chance = kind.starts_with("rand_") || kind.ends_with("noise");
+            let same = |a: &Value, b: &Value| if chance { a.as_array().unwrap().len() == b.as_array().unwrap().len() && b[3] != b[4] } else { near(a, b) };
+            if a.len() != b.len() || !a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w))) { bad.push(format!("{kind} {many}: {a:?}\n   {b:?}")) }
+        }
+    }
+    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.iter().map(|b| b.chars().take(400).collect::<String>()).collect::<Vec<_>>().join("\n"));
+}
+fn near(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| near(a, b)),
+        (Value::Number(a), Value::Number(b)) => { let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap()); (a - b).abs() <= 1e-9 * (1.0 + a.abs()) }
+        _ => a == b,
+    }
 }

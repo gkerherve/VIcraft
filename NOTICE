@@ -1,0 +1,8 @@
+VIcraft
+Licensed under GPL-3.0-or-later, see LICENSE.
+
+This product includes data from lvkit (https://github.com/pragmatest-dev/lvkit),
+Copyright 2025-2026 Ryan Friedman, licensed under the Apache License,
+Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0): the numbers and names
+of LabVIEW's functions in engine/src/vi_names.txt and some of the terminal
+numbers in engine/src/vi.rs. They were put into another form for VIcraft.

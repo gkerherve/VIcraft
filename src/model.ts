@@ -69,8 +69,8 @@ export function inputs(n: Node): Port[] {
   if (n.kind === 'bundle_name') return [...s.in, ...named(n)]
   if (isCoded(n)) return [...own(n, 'in'), ...s.in]
   if (!s.grow) return s.in
-  const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' ? 'any' : n.kind === 'index_bundle' ? '[any]' : 'T'
-  return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `${s.grow} ${k}`, type }))
+  const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' || n.kind === 'str_format' ? 'any' : n.kind === 'index_bundle' ? '[any]' : 'T'
+  return [...s.in, ...Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `${s.grow} ${k}`, type }))]
 }
 export const wireType = (n: Node, port: string, dir: 'in' | 'out') => (dir === 'in' ? inputs(n) : outputs(n)).find((p) => p.name === port)
 export function outputs(n: Node): Port[] {

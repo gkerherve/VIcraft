@@ -8,7 +8,7 @@ Programs drawn as wires, with a front panel. While and For loops, shift register
 
 **Applications:** File › Build Application makes a copy of VIcraft with your program inside. It runs without VIcraft, shows the front panel only and keeps its theme. It is made for the kind of computer it is built on.
 
-**LabVIEW files:** VIcraft reads many `.vi` files and says what it had to leave out. It can also save a copy as a `.vi`; those copies have not been tried in LabVIEW yet.
+**LabVIEW files:** VIcraft reads many `.vi` files and says what it had to leave out; blocks it does not know stand empty in their place, with their LabVIEW name. It can also save a copy as a `.vi`. Maths and signal blocks that LabVIEW has no simple function for are written as Formula Nodes. Those copies are checked by reading them back and comparing the results; they have not been tried in LabVIEW yet.
 
 ## Trying it
 
@@ -24,3 +24,5 @@ To build it: Node.js and Rust, then
 ## Licence
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). VIcraft is an independent project. It is not made, checked or supported by National Instruments; LabVIEW is a trademark of its owner.
+
+The numbers and names of LabVIEW’s functions come in part from [lvkit](https://github.com/pragmatest-dev/lvkit), Apache-2.0, see [NOTICE](NOTICE).

@@ -1,6 +1,6 @@
 //! What the functions of the palette do to values.
 use crate::maths::{self, Rule};
-use crate::{fit, signal};
+use crate::{fit, signal, texts};
 use crate::value::*;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -14,7 +14,7 @@ pub enum Fun {
     Eq, Ne, Gt, Lt, Ge, Le, Eq0, Gt0, Lt0, Select, MaxMin, InRange,
     ArraySize, ArrayIndex, ArrayBuild, ArrayInit, ArrayAppend, ArrayConcat, ArraySubset, ArrayReplace, ArraySum, ArrayMaxMin, ArraySort, ArrayReverse,
     Bundle, Unbundle,
-    StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, NumToStr, StrToNum, StrToBytes, BytesToStr, DateTime, DateText,
+    StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, StrMatch, StrFormat, ArrayFind, NumToStr, StrToNum, StrToBytes, BytesToStr, DateTime, DateText,
     ErrorStatus, MergeErrors,
     SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, PeakFit, TableColumn, TableTranspose,
     /// One of `tables()`, by its place.
@@ -59,7 +59,7 @@ pub fn named(kind: &str) -> Option<Fun> {
         "array_sum" => ArraySum, "array_maxmin" => ArrayMaxMin, "array_sort" => ArraySort, "array_reverse" => ArrayReverse,
         "bundle" => Bundle, "unbundle" => Unbundle,
         "str_len" => StrLen, "str_concat" => StrConcat, "str_subset" => StrSubset, "str_find" => StrFind, "str_split" => StrSplit,
-        "str_replace" => StrReplace, "str_upper" => StrUpper, "str_lower" => StrLower, "str_trim" => StrTrim,
+        "str_replace" => StrReplace, "str_upper" => StrUpper, "str_lower" => StrLower, "str_trim" => StrTrim, "str_match" => StrMatch, "str_format" => StrFormat, "array_find" => ArrayFind,
         "date_time" => DateTime, "date_text" => DateText, "num_to_str" => NumToStr, "str_to_num" => StrToNum, "str_to_bytes" => StrToBytes, "bytes_to_str" => BytesToStr,
         "error_status" => ErrorStatus, "merge_errors" => MergeErrors,
         "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
@@ -282,6 +282,24 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
         StrUpper => Value::text(x[0].str().to_uppercase()),
         StrLower => Value::text(x[0].str().to_lowercase()),
         StrTrim => Value::text(x[0].str().trim()),
+        StrFormat => Value::text(texts::format(x[0].str(), &x[1..])),
+        StrMatch => {
+            let c: Vec<char> = x[0].str().chars().collect();
+            let part = |c: &[char]| Value::text(c.iter().collect::<String>());
+            let found = texts::find(&c, x[1].str(), index(x[2]), matches!(x[3], Value::Bool(true)));
+            let (a, b) = found.unwrap_or((c.len(), c.len()));
+            out[1] = part(&c[a..b]);
+            out[2] = part(&c[b..]);
+            out[3] = Value::Int(found.map_or(-1, |q| q.1 as i32));
+            part(&c[..a])
+        }
+        ArrayFind => {
+            let from = index(x[2]);
+            Value::Int(match x[0] {
+                Value::Nums(v) => v.iter().skip(from).position(|v| *v == x[1].num()),
+                v => (from..v.len()).position(|k| v.item(k).is_some_and(|q| texts::equal(&q, x[1]))),
+            }.map_or(-1, |k| (k + from) as i32))
+        }
         NumToStr => Value::text(format!("{:.*}", x[1].int().clamp(0, 40) as usize, x[0].num())),
         StrToNum => Value::Num(leading_number(x[0].str()).unwrap_or(x[1].num())),
         DateTime => Value::Num(chrono::Utc::now().timestamp_micros() as f64 / 1e6 + SINCE_1904),

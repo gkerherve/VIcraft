@@ -53,7 +53,7 @@ impl Parts {
     }
 }
 /// In the text of a type a name must not look like a part of it.
-fn hide(name: &str) -> String {
+pub fn hide(name: &str) -> String {
     name.chars().map(|c| if "%,:{}[]".contains(c) { format!("%{:02X}", c as u32) } else { c.to_string() }).collect()
 }
 fn unhide(s: &str) -> String {
