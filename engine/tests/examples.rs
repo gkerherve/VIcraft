@@ -53,7 +53,7 @@ fn every_block_runs_by_itself() {
             _ => return None,
         });
         let ins = s["in"].as_array().unwrap();
-        if s["out"].as_array().unwrap().is_empty() || kind.starts_with("file_") || ["dlg_", "local_"].iter().any(|k| kind.starts_with(k)) /* they wait for an answer */ || kind == "sig_wavelet_back" /* takes only what Wavelet Transform gives */ || ["array_build", "bundle", "index_bundle", "cluster_array", "str_concat", "wire_in", "subvi"].contains(&kind) || ins.iter().any(|p| feed(p["type"].as_str().unwrap()).is_none()) { continue; }
+        if s["out"].as_array().unwrap().is_empty() || kind.starts_with("file_") || ["dlg_", "local_", "sys_", "python_"].iter().any(|k| kind.starts_with(k)) /* they wait for an answer, or need more than this */ || kind == "sig_wavelet_back" /* takes only what Wavelet Transform gives */ || ["array_build", "bundle", "index_bundle", "cluster_array", "str_concat", "wire_in", "subvi"].contains(&kind) || ins.iter().any(|p| feed(p["type"].as_str().unwrap()).is_none()) { continue; }
         let node = |id: String, kind: &str, props: Value| json!({"id": id, "kind": kind, "x": 0, "y": 0, "parent": null, "frame": 0, "label": "", "props": props, "inputs": {}});
         let mut nodes = vec![node("it".into(), kind, if s["props"].is_null() { json!({}) } else { s["props"].clone() })];
         let mut wires = Vec::new();

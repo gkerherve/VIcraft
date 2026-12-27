@@ -72,7 +72,7 @@ export function layWires(d: Doc): Doc {
     }
     const far = ([, a, b]: [Wire, Term, Term]) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
     const fixed = [...taken], mine = new Map<string, Line[]>(), short = free.sort((p, q) => far(p) - far(q)), again: typeof free = []
-    const find = ([w, a, b]: [Wire, Term, Term]) => {
+    const find = ([w, a, b]: [Wire, Term, Term], hard = false) => {
       let best = Infinity, bend: number[] = []
       const see = (v: number[], less = 0) => {
         const p = lines(source(w), route(a, b, v)), c = cost(p, w, all, taken, room) - less
@@ -84,9 +84,11 @@ export function layWires(d: Doc): Doc {
       if (a.y !== b.y && b.x > a.x + 12) for (let x = a.x + 6; x <= b.x - 6; x += 6) see([x])
       // Where a branch of the same wire already turns.
       if (a.y !== b.y) for (const t of taken) if (!t.level && t.source === source(w) && t.at > a.x + 4 && t.at < b.x - 4) see([t.at])
-      if (best > far([w, a, b]) + 120) {
+      if (hard || best > far([w, a, b]) + 120) {
         const ys = new Set<number>()
         for (const q of all) for (const g of [9, 16, 23]) { ys.add(Math.round(q.y0 - g)); ys.add(Math.round(q.y1 + g)) }
+        // Beside the lines that are there already.
+        if (hard) for (const t of taken) if (t.level) for (const g of [8, 16]) { ys.add(Math.round(t.at - g)); ys.add(Math.round(t.at + g)) }
         for (const y of ys) for (const p of [8, 14, 20, 26, 32, 38]) for (const q of [8, 14, 20, 26, 32]) see([a.x + p, y, b.x - q])
       }
       mine.set(w.id, lines(source(w), route(a, b, bend)))
@@ -95,13 +97,21 @@ export function layWires(d: Doc): Doc {
       const own = bendsOf(a, b)
       done.set(w.id, bend.length === own.length && bend.every((v, k) => v === own[k]) ? undefined : bend)
     }
-    short.forEach(find)
+    short.forEach((f) => find(f))
     // Those that found no good way try once more, now that all the others lie.
     for (const f of again.splice(0)) {
       taken.length = 0
       taken.push(...fixed)
       for (const [id, l] of mine) if (id !== f[0].id) taken.push(...l)
       find(f)
+    }
+    // Two that lie in one line look like one wire: the one of them that finds a better way moves.
+    const joined = (id: string) => { const own = mine.get(id)!, rest = [...fixed, ...[...mine].flatMap(([k, l]) => (k === id ? [] : l))]; return own.some((l) => rest.some((t) => t.level === l.level && t.source !== l.source && Math.abs(t.at - l.at) < 4 && Math.min(t.to, l.to) - Math.max(t.from, l.from) > -4)) }
+    for (let k = 0; k < 2; k++) for (const f of short) if (joined(f[0].id)) {
+      taken.length = 0
+      taken.push(...fixed)
+      for (const [id, l] of mine) if (id !== f[0].id) taken.push(...l)
+      find(f, true)
     }
   }
   return { ...d, wires: d.wires.map((w) => {

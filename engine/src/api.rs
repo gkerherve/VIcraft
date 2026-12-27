@@ -26,6 +26,7 @@ impl App {
             "ports" => Ok(json!({
                 "serial": with(serial::LOOPBACK),
                 "board": with(board::SIMULATED),
+                "python": crate::outside::pythons(),
             })),
             "open_vi" => match (args["path"].as_str(), args["bytes"].as_array()) {
                 (Some(p), _) => crate::vi::open_file(std::path::Path::new(p)),
@@ -115,6 +116,18 @@ impl App {
             "snapshot" => {
                 let run = self.current.lock().unwrap().as_ref().map(|c| c.0.clone());
                 Ok(run.map_or(Value::Null, |r| snapshot(&r, &args)))
+            }
+            // The points of a formula along its first name, for the equation builder.
+            "curve" => {
+                let names: Vec<&str> = args["names"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                let mut at: Vec<f64> = names.iter().enumerate().map(|(k, _)| args["values"][k].as_f64().unwrap_or(1.0)).collect();
+                let f = crate::formula::Formula::read(args["formula"].as_str().unwrap_or(""), &names)?;
+                let (from, to) = (args["from"].as_f64().unwrap_or(-10.0), args["to"].as_f64().unwrap_or(10.0));
+                let y: Vec<f64> = (0..=600).map(|k| {
+                    if let Some(x) = at.first_mut() { *x = from + (to - from) * k as f64 / 600.0 }
+                    f.at(&at)
+                }).collect();
+                Ok(json!({ "y": y }))
             }
             "mcp_next" => Ok(self.door.next(args["page"].as_str().unwrap_or(""), Duration::from_secs(10))),
             "mcp_command" => {

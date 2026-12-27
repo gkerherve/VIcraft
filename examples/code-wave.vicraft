@@ -1,0 +1,282 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Code: a damped wave in a Formula Node",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 939.2,
+   "h": 364,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Frequency (Hz)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 3,
+    "min": 0.5,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "f",
+   "kind": "num_control",
+   "x": 90,
+   "y": 96,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Damping",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 0.6,
+    "min": 0,
+    "max": 3
+   },
+   "inputs": {},
+   "id": "d",
+   "kind": "num_control",
+   "x": 90,
+   "y": 159,
+   "panel": {
+    "x": 20,
+    "y": 184,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// The wave, its envelope and its peak\nint32 i, n = 1000;\nfloat64 t[1000], y[1000];\nfor (i = 0; i < n; i++) {\n  t[i] = i * 5.0 / n;\n  y[i] = exp(-damp * t[i]) * sin(2*pi*f*t[i]);\n  if (y[i] > top) top = y[i];\n}",
+    "ins": [
+     "f",
+     "damp"
+    ],
+    "outs": [
+     "t",
+     "y",
+     "top"
+    ]
+   },
+   "inputs": {},
+   "id": "n4",
+   "kind": "formula_node",
+   "x": 222,
+   "y": 91,
+   "w": 460,
+   "h": 200
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "bundle",
+   "x": 752,
+   "y": 80
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Damped wave",
+   "props": {
+    "auto": false,
+    "min": -1,
+    "max": 1,
+    "xlabel": "Seconds"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 859,
+   "y": 87,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 560,
+    "h": 314
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Highest value",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "top",
+   "kind": "num_indicator",
+   "x": 743,
+   "y": 157,
+   "panel": {
+    "x": 190,
+    "y": 348,
+    "w": 180,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n8",
+   "kind": "wait",
+   "x": 90,
+   "y": 328
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 821.2,
+   "y": 328,
+   "panel": {
+    "x": 20,
+    "y": 348,
+    "w": 130,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "f",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "in 0"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "d",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "in 1"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "n5",
+    "port": "element 0"
+   },
+   "bend": [
+    688
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "n5",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "top",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

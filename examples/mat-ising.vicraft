@@ -1,0 +1,560 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: a magnet and its temperature (Ising, Monte Carlo)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n1",
+   "kind": "array_init",
+   "x": 126,
+   "y": 106
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 40,
+   "y": 100
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 80,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 40,
+   "y": 142
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "array_init",
+   "x": 218,
+   "y": 121
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 80,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 129,
+   "y": 172
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop6",
+   "kind": "while",
+   "x": 301,
+   "y": 40,
+   "w": 1138,
+   "h": 566,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 101,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "button",
+    "action": "latch",
+    "value": false,
+    "text": "Start again"
+   },
+   "inputs": {},
+   "id": "again",
+   "kind": "bool_control",
+   "x": 351,
+   "y": 288,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 44
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "bool_to_num",
+   "x": 461,
+   "y": 281
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Temperature (J/k)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 1.8,
+    "min": 0.5,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "T",
+   "kind": "num_control",
+   "x": 452,
+   "y": 109,
+   "panel": {
+    "x": 20,
+    "y": 76,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Field",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0,
+    "min": -1,
+    "max": 1
+   },
+   "inputs": {},
+   "id": "H",
+   "kind": "num_control",
+   "x": 452,
+   "y": 172,
+   "panel": {
+    "x": 20,
+    "y": 236,
+    "w": 150,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Sweeps each turn",
+   "props": {
+    "style": "slider",
+    "rep": "i32",
+    "value": 3,
+    "min": 1,
+    "max": 20
+   },
+   "inputs": {},
+   "id": "sweeps",
+   "kind": "num_control",
+   "x": 452,
+   "y": 235,
+   "panel": {
+    "x": 20,
+    "y": 330,
+    "w": 150,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// Metropolis: a spin turns over if that lowers the energy,\n// or else with the chance exp(-dE/T). It orders below T = 2.269.\nint32 n = sizeOfDim(s, 0), k, a, b;\nfloat64 dE;\nif (turn == 0 || again)\n  for (a = 0; a < n; a++) for (b = 0; b < n; b++) s[a][b] = rand() < 0.5 ? -1 : 1;\nfor (k = 0; k < sweeps * n * n; k++) {\n  a = floor(rand() * n);  b = floor(rand() * n);\n  dE = 2 * s[a][b] * (H + s[(a+1)%n][b] + s[(a+n-1)%n][b]\n                        + s[a][(b+1)%n] + s[a][(b+n-1)%n]);\n  if (dE <= 0 || rand() < exp(-dE / T)) s[a][b] = -s[a][b];\n}\nm = 0;  e = 0;\nfor (a = 0; a < n; a++) for (b = 0; b < n; b++) {\n  m += s[a][b] / (n * n);\n  e -= s[a][b] * (s[(a+1)%n][b] + s[a][(b+1)%n] + H) / (n * n);\n}",
+    "ins": [
+     "s",
+     "T",
+     "H",
+     "sweeps",
+     "turn",
+     "again"
+    ],
+    "outs": [
+     "s",
+     "m",
+     "e"
+    ]
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "formula_node",
+   "x": 621,
+   "y": 123,
+   "w": 560,
+   "h": 370
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Spins",
+   "props": {
+    "auto": false,
+    "min": -1,
+    "max": 1,
+    "map": "blue",
+    "scale": false
+   },
+   "inputs": {},
+   "id": "map",
+   "kind": "intensity_graph",
+   "x": 1242,
+   "y": 87,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 440,
+    "h": 400
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Magnetisation",
+   "props": {
+    "history": 600,
+    "auto": false,
+    "min": -1,
+    "max": 1
+   },
+   "inputs": {},
+   "id": "m",
+   "kind": "chart",
+   "x": 1242,
+   "y": 150,
+   "panel": {
+    "x": 650,
+    "y": 20,
+    "w": 380,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Energy of each spin (J)",
+   "props": {
+    "history": 600,
+    "auto": true,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "e",
+   "kind": "chart",
+   "x": 1242,
+   "y": 213,
+   "panel": {
+    "x": 650,
+    "y": 230,
+    "w": 380,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 20
+   },
+   "id": "n16",
+   "kind": "wait",
+   "x": 351,
+   "y": 530
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1281,
+   "y": 530,
+   "panel": {
+    "x": 20,
+    "y": 424,
+    "w": 150,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "array"
+   },
+   "to": {
+    "node": "n4",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "array"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "again",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 0"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "T",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 1"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "H",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 2"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "sweeps",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 3"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "i"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 4"
+   },
+   "bend": [
+    573
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 5"
+   },
+   "bend": [
+    579
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:put"
+   },
+   "bend": [
+    1201,
+    129,
+    1424
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "map",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "m",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "e",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "stop"
+   }
+  }
+ ]
+}

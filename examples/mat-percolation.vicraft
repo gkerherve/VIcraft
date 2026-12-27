@@ -1,0 +1,540 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: when does a filled plastic conduct? (percolation)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 126,
+   "y": 40,
+   "w": 1406.2,
+   "h": 640,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 125,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 147,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 40,
+   "y": 154
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 40,
+   "y": 196
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "button",
+    "action": "latch",
+    "value": false,
+    "text": "Start again"
+   },
+   "inputs": {},
+   "id": "again",
+   "kind": "bool_control",
+   "x": 176,
+   "y": 218,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 44
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "bool_to_num",
+   "x": 286,
+   "y": 211
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Filler (%)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 58,
+    "min": 30,
+    "max": 80
+   },
+   "inputs": {},
+   "id": "fill",
+   "kind": "num_control",
+   "x": 277,
+   "y": 130,
+   "panel": {
+    "x": 20,
+    "y": 76,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// Each place holds filler (1) by chance. What touches the left side is\n// followed from neighbour to neighbour (2). It conducts if it arrives\n// at the right. For large sheets that begins at 59.27 %.\nint32 n = 100, a, b, k, last, d, i, j, qa[10000], qb[10000];\nfloat64 g[100][100];\nif (turn == 0 || again) { runs = 0;  yes = 0; }\nfor (a = 0; a < n; a++) for (b = 0; b < n; b++) g[a][b] = rand() < fill/100;\nfor (a = 0; a < n; a++) if (g[a][0] == 1) { g[a][0] = 2;  qa[last] = a;  qb[last] = 0;  last++; }\nfor (k = 0; k < last; k++) {\n  if (qb[k] == n-1) through = 1;\n  for (d = 0; d < 4; d++) {\n    i = qa[k] + (d == 0) - (d == 1);  j = qb[k] + (d == 2) - (d == 3);\n    if (i < 0 || j < 0 || i >= n || j >= n) continue;\n    if (g[i][j] == 1) { g[i][j] = 2;  qa[last] = i;  qb[last] = j;  last++; }\n  }\n}\nruns++;  yes += through;  chance = 100 * yes / runs;",
+    "ins": [
+     "fill",
+     "runs",
+     "yes",
+     "turn",
+     "again"
+    ],
+    "outs": [
+     "g",
+     "runs",
+     "yes",
+     "through",
+     "chance"
+    ]
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "formula_node",
+   "x": 387,
+   "y": 125,
+   "w": 580,
+   "h": 400
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Filler, and what is joined to the left side (bright)",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 2,
+    "scale": false
+   },
+   "inputs": {},
+   "id": "map",
+   "kind": "intensity_graph",
+   "x": 1046,
+   "y": 87,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 440,
+    "h": 400
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "gt",
+   "x": 1057,
+   "y": 196
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.5,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "num_const",
+   "x": 659,
+   "y": 545
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "It conducts",
+   "props": {
+    "style": "led"
+   },
+   "inputs": {},
+   "id": "on",
+   "kind": "bool_indicator",
+   "x": 1412,
+   "y": 200,
+   "panel": {
+    "x": 650,
+    "y": 20,
+    "w": 200,
+    "h": 80
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Samples that conduct (%)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "chance",
+   "kind": "num_indicator",
+   "x": 1046,
+   "y": 267,
+   "panel": {
+    "x": 650,
+    "y": 116,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Samples",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "runs",
+   "kind": "num_indicator",
+   "x": 1046,
+   "y": 150,
+   "panel": {
+    "x": 650,
+    "y": 206,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 200
+   },
+   "id": "n14",
+   "kind": "wait",
+   "x": 176,
+   "y": 604
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1374.2,
+   "y": 604,
+   "panel": {
+    "x": 20,
+    "y": 346,
+    "w": 150,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "again",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "fill",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "in 0"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "in 1"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "in 2"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "i"
+   },
+   "to": {
+    "node": "n7",
+    "port": "in 3"
+   },
+   "bend": [
+    332
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n7",
+    "port": "in 4"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t0:put"
+   },
+   "bend": [
+    993,
+    129,
+    1517.2
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t1:put"
+   },
+   "bend": [
+    975,
+    239,
+    1517.2
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "map",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "out 3"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y"
+   },
+   "bend": [
+    983.5
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "result"
+   },
+   "to": {
+    "node": "on",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "out 4"
+   },
+   "to": {
+    "node": "chance",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "runs",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

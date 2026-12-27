@@ -1,0 +1,772 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: how sure is my result? (Monte Carlo errors)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "w": 1349.8,
+   "h": 799,
+   "tunnels": []
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Force (N)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 1200,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "F",
+   "kind": "num_control",
+   "x": 90,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± force",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 12,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "dF",
+   "kind": "num_control",
+   "x": 90,
+   "y": 150,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Length (mm)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 50,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "L",
+   "kind": "num_control",
+   "x": 90,
+   "y": 213,
+   "panel": {
+    "x": 20,
+    "y": 100,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± length",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0.1,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "dL",
+   "kind": "num_control",
+   "x": 90,
+   "y": 276,
+   "panel": {
+    "x": 190,
+    "y": 100,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Width (mm)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 10,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "w",
+   "kind": "num_control",
+   "x": 90,
+   "y": 339,
+   "panel": {
+    "x": 20,
+    "y": 180,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± width",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0.05,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "dw",
+   "kind": "num_control",
+   "x": 90,
+   "y": 402,
+   "panel": {
+    "x": 190,
+    "y": 180,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Thickness (mm)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 2,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "th",
+   "kind": "num_control",
+   "x": 90,
+   "y": 465,
+   "panel": {
+    "x": 20,
+    "y": 260,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± thickness",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0.05,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "dth",
+   "kind": "num_control",
+   "x": 90,
+   "y": 528,
+   "panel": {
+    "x": 190,
+    "y": 260,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stretch (mm)",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0.0143,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "ext",
+   "kind": "num_control",
+   "x": 90,
+   "y": 591,
+   "panel": {
+    "x": 20,
+    "y": 340,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± stretch",
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "value": 0.0005,
+    "min": 0,
+    "max": 1000000
+   },
+   "inputs": {},
+   "id": "dext",
+   "kind": "num_control",
+   "x": 90,
+   "y": 654,
+   "panel": {
+    "x": 190,
+    "y": 340,
+    "w": 155,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// Measure 100 000 times, each value off by its own chance error, and see\n// how the result spreads. Put your own formula in the line \"y =\".\nint32 k, j, b, m = 100000;\nfloat64 v[5], q[5], e[5], x[80], count[80], bell[80], y, sum, sq, best, lo, step;\nv[0] = F;   v[1] = L;   v[2] = w;   v[3] = th;   v[4] = ext;\ne[0] = dF;  e[1] = dL;  e[2] = dw;  e[3] = dth;  e[4] = dext;\n// The usual law of errors, for a product and quotient, in GPa\nbest = F*L / (w*th*ext) / 1000;\nfor (j = 0; j < 5; j++) law += (e[j] / v[j])**2;\nlaw = best * sqrt(law);\nlo = best - 5*law;  step = 10*law / 80;\nfor (k = 0; k < m; k++) {\n  for (j = 0; j < 5; j++) q[j] = v[j] + e[j] * sqrt(-2*ln(1 - rand())) * cos(2*pi*rand());\n  y = q[0]*q[1] / (q[2]*q[3]*q[4]) / 1000;    // Young's modulus\n  sum += y;  sq += (y - best)**2;\n  b = floor((y - lo) / step);\n  if (b >= 0 && b < 80) count[b] += 1 / (m*step);\n}\nmean = sum / m;  sd = sqrt(sq/m - (mean - best)**2);\nfor (b = 0; b < 80; b++) {\n  x[b] = lo + (b + 0.5)*step;\n  bell[b] = exp(-(x[b] - best)**2 / (2*law**2)) / (law * sqrt(2*pi));\n}",
+    "ins": [
+     "F",
+     "dF",
+     "L",
+     "dL",
+     "w",
+     "dw",
+     "th",
+     "dth",
+     "ext",
+     "dext"
+    ],
+    "outs": [
+     "x",
+     "count",
+     "bell",
+     "mean",
+     "sd",
+     "law"
+    ]
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "formula_node",
+   "x": 276,
+   "y": 246,
+   "w": 640,
+   "h": 480
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 1013,
+   "y": 173
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "bundle",
+   "x": 1013,
+   "y": 233
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "array_build",
+   "x": 1161,
+   "y": 188
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Young’s modulus",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "Simulation, Usual law of errors",
+    "xlabel": "GPa"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1244,
+   "y": 195,
+   "panel": {
+    "x": 370,
+    "y": 20,
+    "w": 560,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Mean (GPa)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "mean",
+   "kind": "num_indicator",
+   "x": 1004,
+   "y": 310,
+   "panel": {
+    "x": 370,
+    "y": 366,
+    "w": 176,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± simulated",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "sd",
+   "kind": "num_indicator",
+   "x": 1004,
+   "y": 373,
+   "panel": {
+    "x": 562,
+    "y": 366,
+    "w": 176,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "± by the usual law",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "law",
+   "kind": "num_indicator",
+   "x": 1004,
+   "y": 436,
+   "panel": {
+    "x": 754,
+    "y": 366,
+    "w": 176,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 400
+   },
+   "id": "n20",
+   "kind": "wait",
+   "x": 90,
+   "y": 763
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1231.8,
+   "y": 763,
+   "panel": {
+    "x": 20,
+    "y": 430,
+    "w": 150,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "F",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 0"
+   },
+   "bend": [
+    232
+   ],
+   "auto": true
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "dF",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 1"
+   },
+   "bend": [
+    226
+   ],
+   "auto": true
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "L",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 2"
+   },
+   "bend": [
+    220
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "dL",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 3"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "w",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 4"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "dw",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 5"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "th",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 6"
+   },
+   "bend": [
+    220
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "dth",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 7"
+   },
+   "bend": [
+    226
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "ext",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 8"
+   },
+   "bend": [
+    232
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "dext",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 9"
+   },
+   "bend": [
+    238
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   },
+   "bend": [
+    922
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "n14",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "n14",
+    "port": "element 1"
+   },
+   "bend": [
+    976
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 3"
+   },
+   "to": {
+    "node": "mean",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 4"
+   },
+   "to": {
+    "node": "sd",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 5"
+   },
+   "to": {
+    "node": "law",
+    "port": "value"
+   },
+   "bend": [
+    922
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

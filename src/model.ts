@@ -52,6 +52,11 @@ export const hasFrames = (n: { kind: string }) => n.kind === 'case' || n.kind ==
 export const isConst = (n: { kind: string }) => n.kind.endsWith('_const')
 /** Stands for a control or an indicator, with no wire to it. */
 export const isLocal = (n: { kind: string }) => n.kind.startsWith('local_')
+/** Has a text of its own, and inputs and outputs that the user names: `props.ins`, `props.outs`. */
+export const isCoded = (n: { kind: string }) => n.kind === 'formula_node' || n.kind === 'python_node'
+/** Their rows, from the top. */
+export const codeRow = 22, codeTop = 18
+const own = (n: Node, side: 'in' | 'out'): Port[] => (n.props[side === 'in' ? 'ins' : 'outs'] ?? []).map((label: string, k: number) => ({ name: `${side} ${k}`, label: label || 'no name yet', type: n.kind === 'formula_node' ? 'N' : side === 'out' ? n.props.types?.[k] ?? 'dbl' : 'any' }))
 export const frames = (n: Node): string[] => (hasFrames(n) ? n.props.frames ?? [] : [''])
 
 const named = (n: Node): Port[] => chosen(n).map((name, k) => ({ name: `element ${k}`, label: name || 'choose an element', type: 'any' }))
@@ -62,6 +67,7 @@ export function inputs(n: Node): Port[] {
   if (n.kind === 'subvi') return n.ports?.in ?? []
   const s = spec(n.kind)
   if (n.kind === 'bundle_name') return [...s.in, ...named(n)]
+  if (isCoded(n)) return [...own(n, 'in'), ...s.in]
   if (!s.grow) return s.in
   const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' ? 'any' : n.kind === 'index_bundle' ? '[any]' : 'T'
   return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `${s.grow} ${k}`, type }))
@@ -70,6 +76,7 @@ export const wireType = (n: Node, port: string, dir: 'in' | 'out') => (dir === '
 export function outputs(n: Node): Port[] {
   if (n.kind === 'subvi') return n.ports?.out ?? []
   if (n.kind === 'unbundle_name') return named(n)
+  if (isCoded(n)) return [...own(n, 'out'), ...spec(n.kind).out]
   if (n.kind === 'unbundle') return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `element ${k}`, type: `#${k}` }))
   return spec(n.kind).out
 }
@@ -83,6 +90,7 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   if (n.kind === 'cluster_const') return { w: Math.min(240, Math.max(48, inShort(n.props.type, n.props.value).length * 7.4 + 44)), h: 22 }
+  if (isCoded(n)) return { w: Math.max(180, n.w ?? 300), h: Math.max(60, n.h ?? 130, Math.max(inputs(n).length, outputs(n).length) * codeRow + 14) }
   if (isLocal(n)) return { w: Math.round(Math.min(200, (n.label || 'choose…').length * 6.8 + 32)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (rowed(n)) return { w: Math.round(Math.min(200, Math.max(56, ...chosen(n).map((t) => (t || '?').length * 6.8 + 18)))), h: Math.max(1, rows) * rowHigh }
@@ -108,7 +116,7 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
   const at = home(n)
   if (!isStructure(n)) {
     const side = (ports: Port[], dir: 'in' | 'out'): Term[] =>
-      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: Math.round(n.y + pin(h, k, ports.length, isShape(n.kind) || rowed(n))) }))
+      ports.map((p, k) => ({ node: n.id, port: p.name, name: p.label ?? p.name, dir, at, type: p.type === 'rep' ? n.props.rep : p.type === 'given' ? n.props.type : p.type, default: p.default, x: n.x + (dir === 'in' ? 0 : w), y: isCoded(n) ? n.y + codeTop + k * codeRow : Math.round(n.y + pin(h, k, ports.length, isShape(n.kind) || rowed(n))) }))
     return [...side(inputs(n), 'in'), ...side(outputs(n), 'out')]
   }
   const inside: Diagram = { parent: n.id, frame: hasFrames(n) ? frame : 0 }

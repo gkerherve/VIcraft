@@ -5,9 +5,12 @@
 //! can be compared · T any one type, [T] an array of it · rep as the node's
 //! `rep` property says · plot, curve, xy, grid, groups what the charts take. Outputs also:
 //! D, I, B as N but DBL, I32, Boolean · bundle · #k the k-th of a cluster ·
-//! @k the one with the k-th of the block's `names` · same as the input “cluster”.
+//! @k the one with the k-th of the block's `names` · same as the input “cluster” ·
+//! figures numbers in up to two dimensions · data what can be written down ·
+//! script what the text of the node says.
 use crate::compile::{Graph, Problem, Sink, Source};
-use crate::model::*;
+use crate::model::{called as called_port, *};
+use crate::script::Script;
 use crate::clusters::chosen;
 use crate::value::{Parts, Type};
 use std::collections::HashMap;
@@ -102,7 +105,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 Err(e) => bad.push(Problem {
                     node: None,
                     wire: Some(g.feed[&key].wire.clone()),
-                    message: format!("This wire carries {}, but the input “{}” takes {e}.", have.plain(), name.split(':').next().unwrap()),
+                    message: format!("This wire carries {}, but the input “{}” takes {e}.", have.plain(), called_port(n, name.split(':').next().unwrap())),
                 }),
             }
         };
@@ -197,6 +200,8 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     Type::Cluster(c) => Err(format!("a cluster of at least {} elements (this one has {})", n.num("n", 2.0), c.len())),
                     _ => Err("a cluster".into()),
                 },
+                "figures" => if h.is_num() && depth(h) < 3 { Ok(None) } else { Err("a number, or an array of numbers with one or two dimensions".into()) },
+                "data" => if written(h) { Ok(None) } else { Err("numbers, Booleans, texts, and arrays or clusters of them".into()) },
                 "[any]" => if h.item().is_some() { Ok(None) } else { Err("an array".into()) },
                 w if w.starts_with('@') => match named(g, &t, k, n, w) {
                     Some(w) => fixed(w)(h),
@@ -227,6 +232,17 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
     Types { source: t, sink: want }
 }
 
+/// Whether it can be written down and read again: no connection to a device.
+fn written(t: &Type) -> bool {
+    match t { Type::Err | Type::Serial | Type::Board => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
+}
+/// The text of a Formula Node, read for what is wired to it.
+pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, String> {
+    let n = &g.nodes[k];
+    let ins: Vec<(String, Type)> = names(n, "ins").into_iter().enumerate().map(|(q, name)| (name, g.type_at(t, k, &format!("in {q}")).filter(|t| t.is_num() && depth(t) < 3).cloned().unwrap_or(Type::Dbl))).collect();
+    Script::read(n.text("code"), &ins, &names(n, "outs"))
+}
+
 /// What T and N stand for in a node, from what reaches its inputs.
 fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Option<Type>, Option<Type>) {
     let (mut elem, mut n): (Option<Type>, Option<Type>) = (None, None);
@@ -252,8 +268,10 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
     let s = spec(&n.kind).unwrap();
     let ins = s.inputs(n);
     let (elem, num) = generic(g, t, k, &ins);
+    let script = if n.kind == "formula_node" { script(g, t, k).map(|s| s.types()).unwrap_or_default() } else { vec![] };
     let out = |p: Port| {
         let ty = match p.ty.as_str() {
+            "script" => script.get(p.name[4..].parse::<usize>().unwrap()).cloned(),
             "rep" => Some(rep(n)),
             "local" => target(g, n).and_then(|q| held(g, t, q)),
             "given" => Type::parse(n.text("type")),

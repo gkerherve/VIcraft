@@ -6,7 +6,8 @@ import { convert, fromLine, isList, listTypes, toLine } from './lists'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
 import { worded } from './art'
 import { formats } from './format'
-import { isLocal, type Node, type Wire, inputs, spec, typeName } from './model'
+import { hasFormula } from './equation'
+import { isCoded, isLocal, type Node, type Wire, inputs, spec, typeName } from './model'
 import { type MenuItem, clusterAt, edit, findPorts, get, set } from './store'
 import { isGraph, plotSettings } from './plotSettings'
 import { rename } from './subvi'
@@ -37,6 +38,20 @@ export function settings(n: Node): (MenuItem | null)[] {
   if (isLocal(n)) {
     out.push({ text: 'Stands for', note: n.label || 'nothing yet', sub: () => get().doc.nodes.filter((q) => spec(q.kind).panel && q.kind !== 'decor').map((q) => ({ text: q.label, ticked: now().props.of === q.id, do: () => give({ of: q.id }) })) },
       { text: n.kind === 'local_read' ? 'Change to write' : 'Change to read', do: () => edit((d) => { const free = E.remove(d, new Set(d.wires.filter((w) => w.from.node === n.id || w.to.node === n.id).map((w) => w.id))); return E.change(free, n.id, { kind: n.kind === 'local_read' ? 'local_write' : 'local_read' }) }) })
+  }
+  if (hasFormula(n.kind)) out.push({ text: 'Equation builder…', do: () => set({ equation: n.id }) })
+  if (isCoded(n)) {
+    const types = [...carried.filter((t) => !['err', 'board', 'serial'].includes(t)), 'dbl', 'i32', 'bool', 'str'].sort((a, b) => a.length - b.length)
+    out.push({ text: 'Add input', do: () => edit((d) => E.addName(d, n.id, 'ins')) }, { text: 'Add output', do: () => edit((d) => E.addName(d, n.id, 'outs')) })
+    for (const [side, word] of [['ins', 'Input'], ['outs', 'Output']] as const) (n.props[side] as string[]).forEach((name, k) => out.push({ text: `${word} “${name}”`, note: side === 'outs' && n.props.types ? typeName(n.props.types[k] ?? 'dbl') : undefined, sub: () => [
+      ...(side === 'outs' && n.props.types ? [...types.map((t): MenuItem => ({ text: typeName(t), ticked: (now().props.types[k] ?? 'dbl') === t, do: () => give({ types: now().props.outs.map((_: string, j: number) => (j === k ? t : now().props.types[j] ?? 'dbl')) }) })), null] : []),
+      { text: `Remove “${name}”`, do: () => edit((d) => E.dropName(d, n.id, side, k)) }] }))
+    if (n.kind === 'python_node') {
+      const found = get().ports.python ?? []
+      out.push(null, { text: 'Python to use', note: n.props.python ? '' : 'the first one found', sub: () => [{ text: 'The first one found', ticked: !now().props.python, do: () => give({ python: '' }) }, ...found.map((p): MenuItem => ({ text: p, ticked: now().props.python === p, do: () => give({ python: p }) })), null, { text: 'Another', field: { value: now().props.python, give: (v) => give({ python: v }, 'python') } }] },
+        { text: 'Folder of my own modules', field: { value: n.props.folder, give: (v) => give({ folder: v }, 'folder') } })
+      findPorts()
+    }
   }
   if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))

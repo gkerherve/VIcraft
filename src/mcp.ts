@@ -11,7 +11,7 @@ import { inApp, role, send } from './link'
 import { type Doc, type Node, type Port, frames, hasFrames, inputs, isLoop, isStructure, outputs, spec, terms, typeName } from './model'
 import { snapshot } from './picture'
 import { Stopped, askPanel, hide, onPanel, showStep, showing, stopShow } from './show'
-import { type Step, apply, brief, nodeOf, rehearse } from './steps'
+import { type Step, apply, brief, nodeOf, reach, rehearse } from './steps'
 import { openEmpty, type Live, type Problem, abort, checkNow, dirty, edit, empty, fitWindows, get, load, quietly, run, saved, set, setValue, undo } from './store'
 import { cleanUp } from './tidy'
 
@@ -86,11 +86,6 @@ function mayGo(a: Args) {
 }
 const types = async (d: Doc) => (await call<{ types: Record<string, string> }>('check', { program: d })).types
 
-/** What running it would do in the world. */
-function reach(d: Doc): string[] {
-  const all = [...d.nodes, ...Object.values(d.subs ?? {}).flatMap((p) => p.nodes)]
-  return [...new Set(all.flatMap((n) => (n.kind === 'arduino_open' || n.kind === 'serial_open') && !['Simulated', 'Loopback'].includes(n.props.port) ? [`uses the device at ${n.props.port}`] : n.kind === 'file_delete' ? ['deletes files'] : /^file_(write|row|copy|move|folder_new|config_write|config_remove|tdms_write|wav_write)/.test(n.kind) ? ['writes to files'] : []))]
-}
 async function start(a: Args) {
   if (get().running) return
   await checkNow()

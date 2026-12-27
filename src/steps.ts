@@ -299,3 +299,9 @@ export function told(d: Doc, s: Step): string {
   }
   return s.text ?? ''
 }
+
+/** What running it would do in the world. */
+export function reach(d: Doc): string[] {
+  const all = [...d.nodes, ...Object.values(d.subs ?? {}).flatMap((p) => p.nodes)]
+  return [...new Set(all.flatMap((n) => (n.kind === 'arduino_open' || n.kind === 'serial_open') && !['Simulated', 'Loopback'].includes(n.props.port) ? [`uses the device at ${n.props.port}`] : n.kind === 'python_node' ? ['runs Python'] : n.kind === 'sys_exec' ? [`runs commands on this computer${n.inputs.command ? ` (${n.inputs.command})` : ''}`] : n.kind === 'file_delete' ? ['deletes files'] : /^file_(write|row|copy|move|folder_new|config_write|config_remove|tdms_write|wav_write)/.test(n.kind) ? ['writes to files'] : []))]
+}

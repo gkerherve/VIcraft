@@ -1,0 +1,580 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: electrons shot into a solid (Monte Carlo, SEM)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 126,
+   "y": 40,
+   "w": 1450.4,
+   "h": 752,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 141,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 163,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 40,
+   "y": 170
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 40,
+   "y": 212
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "button",
+    "action": "latch",
+    "value": false,
+    "text": "Start again"
+   },
+   "inputs": {},
+   "id": "again",
+   "kind": "bool_control",
+   "x": 176,
+   "y": 234,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 44
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "bool_to_num",
+   "x": 286,
+   "y": 227
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Material",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 2,
+    "min": 0,
+    "max": 5,
+    "items": "Carbon, Aluminium, Silicon, Copper, Silver, Gold"
+   },
+   "inputs": {},
+   "id": "what",
+   "kind": "num_control",
+   "x": 277,
+   "y": 104,
+   "panel": {
+    "x": 20,
+    "y": 76,
+    "w": 150,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Beam (keV)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 20,
+    "min": 2,
+    "max": 30
+   },
+   "inputs": {},
+   "id": "E0",
+   "kind": "num_control",
+   "x": 277,
+   "y": 167,
+   "panel": {
+    "x": 20,
+    "y": 176,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// Joy's way: Rutherford scattering with screening, and Bethe's law\n// (as Joy and Luo changed it) for the energy lost between two hits.\n// Good for light elements; gold gives 0.54 back, where 0.48 is measured\n// (Mott's scattering would be better there).\nfloat64 x[6000], z[6000];\nfloat64 Z, A, rho, J, E, al, s, L, R, cp, sp, psi, u, v, w, X, Y, D, u2, v2, w2, q;\nint32 k, e, i;\nswitch (what) {\n  case 0: Z = 6;  A = 12.011; rho = 2.26; break;    // C\n  case 1: Z = 13; A = 26.982; rho = 2.70; break;    // Al\n  case 2: Z = 14; A = 28.086; rho = 2.33; break;    // Si\n  case 3: Z = 29; A = 63.546; rho = 8.96; break;    // Cu\n  case 4: Z = 47; A = 107.87; rho = 10.49; break;   // Ag\n  default: Z = 79; A = 196.97; rho = 19.3;          // Au\n}\nif (turn == 0 || again) { n = 0;  back = 0; }\nJ = (9.76*Z + 58.5 / Z**0.19) / 1000;               // keV\nfor (i = 0; i < 6000; i++) { x[i] = 0; z[i] = 0; }\nfor (e = 0; e < 200; e++) {\n  E = E0;  X = 0;  Y = 0;  D = 0;  u = 0;  v = 0;  w = 1;  n++;\n  while (E > 0.5) {\n    al = 0.0034 * Z**0.67 / E;\n    s = 5.21e-21 * (Z/E)**2 * 4*pi / (al*(1 + al)) * ((E + 511)/(E + 1024))**2;\n    L = -A / (6.022e23 * rho * s) * ln(1 - rand());  // cm\n    X += L*u;  Y += L*v;  D += L*w;\n    if (k < 5998) { x[k] = X*1e4;  z[k] = D < 0 ? 0.0 : -D*1e4;  k++; }\n    if (D < 0) { back++;  break; }\n    E -= L * 78500 * rho * Z / (A*E) * ln(1.166*(E + 0.85*J) / J);\n    R = rand();  cp = 1 - 2*al*R / (1 + al - R);  sp = sqrt(max(0, 1 - cp*cp));\n    psi = 2*pi*rand();\n    if (abs(w) > 0.99999) { u2 = sp*cos(psi);  v2 = sp*sin(psi);  w2 = cp*sign(w); }\n    else {\n      q = sqrt(1 - w*w);\n      u2 = u*cp + sp*(u*w*cos(psi) - v*sin(psi)) / q;\n      v2 = v*cp + sp*(v*w*cos(psi) + u*sin(psi)) / q;\n      w2 = w*cp - sp*q*cos(psi);\n    }\n    u = u2;  v = v2;  w = w2;\n  }\n  if (k < 5999) { x[k] = 0.0/0.0;  z[k] = 0.0/0.0;  k++;  x[k] = 0;  z[k] = 0;  k++; }\n}\neta = back / n;\nKO = 0.0276 * A * E0**1.67 / (Z**0.889 * rho);       // Kanaya and Okayama, um",
+    "ins": [
+     "what",
+     "E0",
+     "n",
+     "back",
+     "turn",
+     "again"
+    ],
+    "outs": [
+     "x",
+     "z",
+     "n",
+     "back",
+     "eta",
+     "KO"
+    ]
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "formula_node",
+   "x": 396,
+   "y": 119,
+   "w": 660,
+   "h": 560
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "bundle",
+   "x": 1144,
+   "y": 80
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Paths of some of the electrons",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "µm",
+    "ylabel": "Depth (µm)"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1334,
+   "y": 87,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 560,
+    "h": 420
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Share that comes back",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "eta",
+   "kind": "num_indicator",
+   "x": 1135,
+   "y": 220,
+   "panel": {
+    "x": 770,
+    "y": 20,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Reach, Kanaya–Okayama (µm)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "KO",
+   "kind": "num_indicator",
+   "x": 1135,
+   "y": 283,
+   "panel": {
+    "x": 770,
+    "y": 110,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Electrons",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_indicator",
+   "x": 1135,
+   "y": 157,
+   "panel": {
+    "x": 770,
+    "y": 200,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 300
+   },
+   "id": "n14",
+   "kind": "wait",
+   "x": 176,
+   "y": 716
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1418.4,
+   "y": 716,
+   "panel": {
+    "x": 20,
+    "y": 366,
+    "w": 150,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "again",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "what",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "in 0"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "E0",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "in 1"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n8",
+    "port": "in 2"
+   },
+   "bend": [
+    141,
+    197,
+    388
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n8",
+    "port": "in 3"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "i"
+   },
+   "to": {
+    "node": "n8",
+    "port": "in 4"
+   },
+   "bend": [
+    332
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n8",
+    "port": "in 5"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t0:put"
+   },
+   "bend": [
+    1094,
+    192,
+    1561.4
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 3"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t1:put"
+   },
+   "bend": [
+    1064,
+    199,
+    1555.4
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "n9",
+    "port": "element 0"
+   },
+   "bend": [
+    1062
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "n9",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 4"
+   },
+   "to": {
+    "node": "eta",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 5"
+   },
+   "to": {
+    "node": "KO",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "n",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

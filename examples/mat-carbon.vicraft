@@ -1,0 +1,766 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: carbon into steel (carburising, Fick)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n1",
+   "kind": "array_init",
+   "x": 129,
+   "y": 147
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 41,
+   "y": 141
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 151,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 40,
+   "y": 183
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop4",
+   "kind": "while",
+   "x": 221,
+   "y": 40,
+   "w": 1529.1999999999998,
+   "h": 652,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 127,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 149,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 132,
+   "y": 213
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "button",
+    "action": "latch",
+    "value": false,
+    "text": "Start again"
+   },
+   "inputs": {},
+   "id": "again",
+   "kind": "bool_control",
+   "x": 271,
+   "y": 336,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 44
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "bool_to_num",
+   "x": 381,
+   "y": 329
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Furnace (°C)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 930,
+    "min": 850,
+    "max": 1100
+   },
+   "inputs": {},
+   "id": "T",
+   "kind": "num_control",
+   "x": 372,
+   "y": 157,
+   "panel": {
+    "x": 20,
+    "y": 76,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Carbon at the surface (%)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0.4,
+    "max": 1.4
+   },
+   "inputs": {},
+   "id": "cs",
+   "kind": "num_control",
+   "x": 372,
+   "y": 220,
+   "panel": {
+    "x": 20,
+    "y": 236,
+    "w": 170,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Carbon in the steel (%)",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0.2,
+    "min": 0,
+    "max": 0.4
+   },
+   "inputs": {},
+   "id": "core",
+   "kind": "num_control",
+   "x": 372,
+   "y": 283,
+   "panel": {
+    "x": 20,
+    "y": 330,
+    "w": 170,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// Fick's second law in steps, 3 mm deep. For carbon in austenite\n// D0 = 2.3e-5 m2/s and Q = 148 kJ/mol. Each turn is 6 minutes.\nint32 n = sizeOfDim(c, 0), k, j, m;\nfloat64 z[151], theory[151], old[151], dx = 2e-5, dt, u, q;\nD = 2.3e-5 * exp(-148000 / (8.314 * (T + 273.15)));\nif (turn == 0 || again) { h = 0;  for (k = 0; k < n; k++) c[k] = core; }\nm = ceil(360 * D / (0.4 * dx**2));  dt = 360.0 / m;\nfor (j = 0; j < m; j++) {\n  c[0] = cs;\n  for (k = 0; k < n; k++) old[k] = c[k];\n  for (k = 1; k < n-1; k++) c[k] += D*dt/dx**2 * (old[k-1] - 2*old[k] + old[k+1]);\n  c[n-1] = c[n-2];\n}\nh += 0.1;\nfor (k = 0; k < n; k++) {\n  z[k] = k * dx * 1000;\n  u = z[k] / 1000 / (2 * sqrt(D * h * 3600));  q = 1 / (1 + 0.3275911*u);\n  theory[k] = cs - (cs - core) * (1 - exp(-u*u) * q*(0.254829592 + q*(-0.284496736\n     + q*(1.421413741 + q*(-1.453152027 + q*1.061405429)))));\n  if (c[k] > 0.4) depth = z[k];\n}",
+    "ins": [
+     "c",
+     "h",
+     "T",
+     "cs",
+     "core",
+     "turn",
+     "again"
+    ],
+    "outs": [
+     "c",
+     "h",
+     "z",
+     "theory",
+     "depth",
+     "D"
+    ]
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "formula_node",
+   "x": 592,
+   "y": 149,
+   "w": 620,
+   "h": 430
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "bundle",
+   "x": 1309,
+   "y": 70
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 1309,
+   "y": 193
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "array_build",
+   "x": 1496,
+   "y": 85
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Carbon in the steel",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 1.5,
+    "names": "Worked out in steps, Theory at one temperature",
+    "xlabel": "Depth (mm)",
+    "ylabel": "Carbon (%)"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1579,
+   "y": 92,
+   "panel": {
+    "x": 210,
+    "y": 20,
+    "w": 600,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Hours",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "num_indicator",
+   "x": 1300,
+   "y": 147,
+   "panel": {
+    "x": 210,
+    "y": 366,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Above 0.4 % down to (mm)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "depth",
+   "kind": "num_indicator",
+   "x": 1300,
+   "y": 270,
+   "panel": {
+    "x": 376,
+    "y": 366,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "D (m²/s)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "sci",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "D",
+   "kind": "num_indicator",
+   "x": 1300,
+   "y": 333,
+   "panel": {
+    "x": 592,
+    "y": 366,
+    "w": 218,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 60
+   },
+   "id": "n19",
+   "kind": "wait",
+   "x": 271,
+   "y": 616
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1592.1999999999998,
+   "y": 616,
+   "panel": {
+    "x": 20,
+    "y": 424,
+    "w": 150,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "array"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "again",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 0"
+   },
+   "bend": [
+    254,
+    187,
+    566
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 1"
+   },
+   "bend": [
+    242,
+    194,
+    578
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "T",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 2"
+   },
+   "bend": [
+    538
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "cs",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 3"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "core",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 4"
+   },
+   "bend": [
+    526
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "i"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 5"
+   },
+   "bend": [
+    541
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n11",
+    "port": "in 6"
+   },
+   "bend": [
+    535
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:put"
+   },
+   "bend": [
+    1220,
+    177,
+    1735.1999999999998
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t1:put"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 0"
+   },
+   "bend": [
+    1272
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "n12",
+    "port": "element 1"
+   },
+   "bend": [
+    1218
+   ],
+   "auto": true
+  },
+  {
+   "id": "w17",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 3"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n14",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "n14",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "array"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 4"
+   },
+   "to": {
+    "node": "depth",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "out 5"
+   },
+   "to": {
+    "node": "D",
+    "port": "value"
+   },
+   "bend": [
+    1218
+   ],
+   "auto": true
+  },
+  {
+   "id": "w25",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "stop"
+   }
+  }
+ ]
+}

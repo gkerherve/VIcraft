@@ -3,7 +3,7 @@ import { byName, chosen, firstNames, isCluster, parts } from './clusters'
 import { sizeOf } from './faces'
 import { isIcon } from './icon'
 import { portsOf, pruned, refresh } from './subvi'
-import { isLocal, type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
+import { isCoded, isLocal, type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, same, size, spec, terms, tunnelLow, tunnelY } from './model'
 
 let last = 0
 export function newId(prefix: string) {
@@ -229,6 +229,7 @@ export function addLocal(d: Doc, id: string, kind: 'local_read' | 'local_write')
 export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<Node> = {}): [Doc, Node] {
   const s = spec(kind)
   const n: Node = { id: newId('n'), kind, x: Math.round(x), y: Math.round(y), label: '', frame: 0, parent: null, inputs: {}, ...more, props: { ...structuredClone(s.props ?? {}), ...more.props } }
+  if (isCoded(n) && !n.w) Object.assign(n, size(n))
   if (kind === 'subvi' && doc.subs?.[n.props.sub]) n.ports = portsOf(doc.subs[n.props.sub])
   Object.assign(n, kind === 'decor' ? { parent: offDiagram } : placeAt(doc, n.x + size(n).w / 2, n.y + size(n).h / 2))
   if ((s.panel || s.group === 'Sub-VIs') && !n.label) n.label = freshLabel(doc, n)
@@ -302,6 +303,24 @@ export function addStructure(doc: Doc, kind: string, r: { x: number; y: number; 
 
 export const change = (d: Doc, id: string, f: Partial<Node> | ((n: Node) => Partial<Node>)): Doc => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, ...(typeof f === 'function' ? f(n) : f) } : n)) })
 export const setProps = (d: Doc, id: string, p: Props) => change(d, id, (n) => ({ props: { ...n.props, ...p } }))
+
+/** One more input or output of a block with a text of its own. */
+export function addName(d: Doc, id: string, side: 'ins' | 'outs'): Doc {
+  return change(d, id, (n) => {
+    const all: string[] = n.props[side] ?? [], taken = new Set([...n.props.ins ?? [], ...n.props.outs ?? []])
+    const name = (side === 'ins' ? [...'xabcdefgh'] : [...'yzuvw']).find((q) => !taken.has(q)) ?? `${side === 'ins' ? 'x' : 'y'}${all.length + 1}`
+    const from = all.length
+    return { props: { ...n.props, [side]: [...all, name], ...(side === 'outs' && n.props.types ? { types: [...n.props.types.slice(0, from), 'dbl'] } : {}) } }
+  })
+}
+/** Takes one away; the wires of those after it move up. */
+export function dropName(d: Doc, id: string, side: 'ins' | 'outs', k: number): Doc {
+  const end = side === 'ins' ? 'to' : 'from', word = side === 'ins' ? 'in' : 'out'
+  const row = (w: Wire) => (w[end].node === id && w[end].port.startsWith(`${word} `) ? +w[end].port.slice(word.length + 1) : -1)
+  const wires = d.wires.filter((w) => row(w) !== k).map((w) => (row(w) > k ? { ...w, [end]: { node: id, port: `${word} ${row(w) - 1}` } } : w))
+  const less = (l?: string[]) => l?.filter((_, j) => j !== k)
+  return tidy(change({ ...d, wires }, id, (n) => ({ props: { ...n.props, [side]: less(n.props[side]), ...(side === 'outs' && n.props.types ? { types: less(n.props.types) } : {}) } })))
+}
 
 export function addShift(d: Doc, id: string, y?: number): Doc {
   return change(d, id, (n) => ({ tunnels: [...(n.tunnels ?? []), { id: newId('s'), kind: 'shift' as const, y: free(n, y ?? 46) }] }))

@@ -4,6 +4,7 @@ use crate::board::{self, Board};
 use crate::compile::*;
 use crate::file;
 use crate::ops::{self, Fun};
+use crate::outside::Python;
 use crate::panel::{Panel, lock};
 use crate::serial::Line;
 use crate::value::*;
@@ -79,6 +80,7 @@ pub struct Run {
     at: Mutex<Option<u32>>,
     failure: Mutex<Option<Failure>>,
     devices: Mutex<Vec<DeviceSlot>>,
+    pythons: Mutex<HashMap<u32, Arc<Mutex<Option<Python>>>>>,
     /// What the program asks, and the answer.
     question: Mutex<Option<(Json, Option<Json>)>>,
     asked: AtomicU64,
@@ -121,6 +123,7 @@ impl Run {
             over: AtomicBool::new(false),
             failure: Mutex::new(None),
             devices: Mutex::new(vec![]),
+            pythons: Mutex::default(),
             start: Instant::now(),
             took: Mutex::default(),
             cpu: processor_time(),
@@ -136,6 +139,7 @@ impl Run {
                 r.fail(None, "VIcraft's engine failed. This is a fault in VIcraft, not in the program.".into());
             }
             lock(&r.devices).clear(); // lets go of the ports
+            lock(&r.pythons).clear();
             let took = r.work();
             *lock(&r.took) = Some(took);
             r.over.store(true, Relaxed);
@@ -649,6 +653,12 @@ impl Run {
                 self.happened("user", v(0).str(), vec![("value".into(), Value::Num(v(1).num())), ("text".into(), v(2).clone())]);
                 v(3).clone()
             }
+            Op::Script(k) => {
+                let x: Vec<&Value> = st.ins.iter().map(|&i| &s[i as usize]).collect();
+                let got = self.program.scripts[k as usize].run(&x, &self.halt).map_err(|e| self.fail(Some(st.node), e))?;
+                for (o, v) in st.out.iter().zip(got) { s[*o as usize] = v }
+                return Ok(());
+            }
             Op::Loop(k) => return self.turns(k, s),
             Op::Case(k) => return self.case(&self.program.cases[k as usize], s),
             Op::Dev(d) => return self.device_step(d, st, s),
@@ -705,7 +715,7 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_));
+        let opens = matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
             s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
@@ -764,6 +774,17 @@ impl Run {
         }
     }
 
+    /// Each node has a Python of its own, for as long as the program runs.
+    fn python(&self, k: u32, x: &[Value]) -> Result<Vec<Value>, String> {
+        let own = lock(&self.pythons).entry(k).or_default().clone();
+        let mut own = lock(&own);
+        if own.is_none() { *own = Some(Python::start(&self.program.pythons[k as usize].python, &self.halt)?) }
+        let got = own.as_mut().unwrap().run(&self.program.pythons[k as usize], x, &self.halt);
+        // One that was stopped in the middle, or ended, is of no more use.
+        if got.as_ref().is_err_and(|e| e.starts_with("Python ended") || self.halt.load(Relaxed)) { *own = None }
+        got
+    }
+
     fn device(&self, d: Dev, x: &[Value]) -> Result<Vec<Value>, String> {
         match d {
             Dev::FileWrite => return file::write(x[0].str(), x[1].str(), x[2].flag()).map(|_| vec![]),
@@ -771,6 +792,8 @@ impl Run {
             Dev::FileRow => return file::row(x[0].str(), &x[1].floats(), x[2].str()).map(|_| vec![]),
             Dev::FileTable => return Ok(vec![file::table(x[0].str())?]),
             Dev::File(k) => return crate::files::ALL[k as usize].1(x),
+            Dev::Exec => return crate::outside::exec(x, &self.halt),
+            Dev::Python(k) => return self.python(k, x),
             Dev::Ask(k) => return self.ask(ASKS[k as usize], x),
             Dev::FileVamas => return file::vamas(x[0].str(), x[1].int() == 0),
             _ => {}

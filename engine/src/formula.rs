@@ -23,7 +23,7 @@ struct Reader<'a> {
 }
 
 const TRUE: fn(bool) -> f64 = |b| if b { 1.0 } else { 0.0 };
-fn one(name: &str) -> Option<fn(f64) -> f64> {
+pub(crate) fn one(name: &str) -> Option<fn(f64) -> f64> {
     Some(match name {
         "sin" => f64::sin, "cos" => f64::cos, "tan" => f64::tan, "asin" => f64::asin, "acos" => f64::acos, "atan" => f64::atan,
         "sinh" => f64::sinh, "cosh" => f64::cosh, "tanh" => f64::tanh, "asinh" => f64::asinh, "acosh" => f64::acosh, "atanh" => f64::atanh,
@@ -34,7 +34,7 @@ fn one(name: &str) -> Option<fn(f64) -> f64> {
         _ => return None,
     })
 }
-fn two(name: &str) -> Option<fn(f64, f64) -> f64> {
+pub(crate) fn two(name: &str) -> Option<fn(f64, f64) -> f64> {
     Some(match name {
         "atan2" => f64::atan2, "min" => f64::min, "max" => f64::max, "mod" => |a, b| a - b * (a / b).floor(), "pow" => f64::powf, "hypot" => f64::hypot, "logb" => |x, b| x.ln() / b.ln(),
         _ => return None,

@@ -427,6 +427,6 @@ p.w("two", "r2.number>c2.value", "read.value>two.stop", "read.value>two.v:a")
 p.n("both", "and", 600, 300); p.n("up", "not", 690, 300); p.n("write", "local_write", 780, 309, None, "Stop", dict(of="stop"))
 p.w(None, "one.v:b>both.x", "two.v:b>both.y", "both.result>up.x", "up.not x>write.value"); p.save()
 
-import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples  # noqa: they write theirs when read
+import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples, code_examples, materials_examples  # noqa: they write theirs when read
 import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft")))); data_examples.made.append(os.path.join(HERE, "local-stop.vicraft"))
 data_examples.neat()

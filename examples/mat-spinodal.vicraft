@@ -1,0 +1,640 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: an alloy that comes apart (Cahn–Hilliard)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n1",
+   "kind": "array_init",
+   "x": 126,
+   "y": 143
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 40,
+   "y": 137
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 96,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 40,
+   "y": 179
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "array_init",
+   "x": 218,
+   "y": 158
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 96,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 129,
+   "y": 209
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop6",
+   "kind": "while",
+   "x": 310,
+   "y": 40,
+   "w": 1277,
+   "h": 633,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 138,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 160,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "num_const",
+   "x": 221,
+   "y": 234
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "button",
+    "action": "latch",
+    "value": false,
+    "text": "Quench again"
+   },
+   "inputs": {},
+   "id": "again",
+   "kind": "bool_control",
+   "x": 360,
+   "y": 284,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 44
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "bool_to_num",
+   "x": 470,
+   "y": 277
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Composition",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0,
+    "min": -0.6,
+    "max": 0.6
+   },
+   "inputs": {},
+   "id": "mean",
+   "kind": "num_control",
+   "x": 461,
+   "y": 168,
+   "panel": {
+    "x": 20,
+    "y": 76,
+    "w": 150,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Width of the boundary",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0.5,
+    "max": 1
+   },
+   "inputs": {},
+   "id": "k",
+   "kind": "num_control",
+   "x": 461,
+   "y": 231,
+   "panel": {
+    "x": 20,
+    "y": 176,
+    "w": 150,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// The free energy (c^2-1)^2/4 has two hollows: rich (1) and poor (-1).\n// dc/dt is the Laplacian of (c^3 - c - k * Laplacian of c).\nint32 n = sizeOfDim(c, 0), a, b, s;\nfloat64 mu[96][96];\nif (turn == 0 || again) {\n  t = 0;\n  for (a = 0; a < n; a++) for (b = 0; b < n; b++) c[a][b] = mean + 0.1*(rand() - 0.5);\n}\nfor (s = 0; s < 20; s++) {\n  for (a = 0; a < n; a++) for (b = 0; b < n; b++)\n    mu[a][b] = c[a][b]**3 - c[a][b] - k*(c[(a+1)%n][b] + c[(a+n-1)%n][b]\n             + c[a][(b+1)%n] + c[a][(b+n-1)%n] - 4*c[a][b]);\n  for (a = 0; a < n; a++) for (b = 0; b < n; b++)\n    c[a][b] += 0.02*(mu[(a+1)%n][b] + mu[(a+n-1)%n][b]\n             + mu[a][(b+1)%n] + mu[a][(b+n-1)%n] - 4*mu[a][b]);\n}\nt += 0.4;\nfor (a = 0; a < n; a++) for (b = 0; b < n; b++) kept += c[a][b] / (n*n);",
+    "ins": [
+     "c",
+     "t",
+     "mean",
+     "k",
+     "turn",
+     "again"
+    ],
+    "outs": [
+     "c",
+     "t",
+     "kept"
+    ]
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "formula_node",
+   "x": 646,
+   "y": 160,
+   "w": 580,
+   "h": 400
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Composition: rich and poor",
+   "props": {
+    "auto": false,
+    "min": -1,
+    "max": 1,
+    "map": "split"
+   },
+   "inputs": {},
+   "id": "map",
+   "kind": "intensity_graph",
+   "x": 1287,
+   "y": 87,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 440,
+    "h": 400
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "The same, as a surface: drag to turn it",
+   "props": {
+    "auto": false,
+    "min": -1.2,
+    "max": 1.2,
+    "view": "surface",
+    "map": "split"
+   },
+   "inputs": {},
+   "id": "solid",
+   "kind": "intensity_graph",
+   "x": 1287,
+   "y": 150,
+   "panel": {
+    "x": 650,
+    "y": 20,
+    "w": 440,
+    "h": 400
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Time",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "t",
+   "kind": "num_indicator",
+   "x": 1287,
+   "y": 213,
+   "panel": {
+    "x": 20,
+    "y": 276,
+    "w": 150,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Mean (must stay)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 4
+   },
+   "inputs": {},
+   "id": "kept",
+   "kind": "num_indicator",
+   "x": 1287,
+   "y": 276,
+   "panel": {
+    "x": 20,
+    "y": 354,
+    "w": 150,
+    "h": 64
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 20
+   },
+   "id": "n17",
+   "kind": "wait",
+   "x": 360,
+   "y": 597
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1429,
+   "y": 597,
+   "panel": {
+    "x": 20,
+    "y": 432,
+    "w": 150,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "array"
+   },
+   "to": {
+    "node": "n4",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "array"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "again",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 0"
+   },
+   "bend": [
+    325,
+    147,
+    638
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 1"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "mean",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 2"
+   },
+   "bend": [
+    603
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "k",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 3"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "i"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 4"
+   },
+   "bend": [
+    348
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 5"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:put"
+   },
+   "bend": [
+    1258,
+    180,
+    1572
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t1:put"
+   },
+   "bend": [
+    1258,
+    192,
+    1572
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "map",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "solid",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "t",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "kept",
+    "port": "value"
+   },
+   "bend": [
+    1232
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "stop"
+   }
+  }
+ ]
+}

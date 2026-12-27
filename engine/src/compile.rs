@@ -39,6 +39,8 @@ pub enum Op {
     Wait, Metronome, Tick, Time,
     /// Generate User Event.
     Send,
+    /// A Formula Node: one of `Compiled::scripts`.
+    Script(u32),
     ReadNum(u32), ReadInt(u32), ReadBool(u32), Latch(u32), ReadVal(u32),
     ShowNum(u32), ShowBool(u32), ShowVal(u32), Chart(u32),
     Dev(Dev),
@@ -54,6 +56,8 @@ pub enum Dev {
     FileWrite, FileRead, FileRow, FileTable, FileVamas,
     /// One of `files::ALL`, and one of `ASKS`.
     File(u16), Ask(u16),
+    /// One of `Compiled::pythons`; System Exec.
+    Python(u32), Exec,
 }
 
 /// The questions a program can put to whoever sits before it.
@@ -190,6 +194,8 @@ pub struct Compiled {
     pub wired: HashSet<String>,
     pub ports: Vec<crate::serial::Settings>,
     pub panel: PanelSpec,
+    pub scripts: Vec<crate::script::Script>,
+    pub pythons: Vec<crate::outside::Text>,
     /// Nodes with a breakpoint.
     pub stops: Vec<u32>,
     /// Nodes that are in a sub-VI, and its name.
@@ -554,7 +560,7 @@ impl Builder<'_> {
                     return Step { op: Op::ToDbl, ins: [b.slot(Value::Empty, u32::MAX, None)].into(), out: [b.slot(Value::Empty, u32::MAX, None)].into(), blank: [].into(), node: k as u32, caught: false, heavy: false };
                 }
                 (None, None) => {
-                    self.bad.push(at(n, format!("The input “{}” is not wired.", port.name)));
+                    self.bad.push(at(n, format!("The input “{}” is not wired.", called(n, &port.name))));
                     0
                 }
             };
@@ -647,6 +653,29 @@ impl Builder<'_> {
         match n.kind.as_str() {
             "wait" => Op::Wait,
             "event_send" => Op::Send,
+            "sys_exec" => Op::Dev(Dev::Exec),
+            "python_node" => {
+                let (ins, outs) = (names(n, "ins"), names(n, "outs"));
+                // What Python takes for a name, less a few words of its own that it will tell itself.
+                let good = |s: &String| s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || c == '_');
+                if let Some(s) = ins.iter().chain(&outs).find(|s| !good(s)) {
+                    self.bad.push(at(n, if s.is_empty() { "Give each input and output a name.".into() } else { format!("“{s}” cannot be the name of an input or output. Use letters, digits and _.") }));
+                }
+                if let Some(s) = ins.iter().enumerate().find(|(k, s)| ins[..*k].contains(s)).or(outs.iter().enumerate().find(|(k, s)| outs[..*k].contains(s))) {
+                    self.bad.push(at(n, format!("There are two of the name “{}”.", s.1)));
+                }
+                let types = names(n, "types");
+                let outs = outs.into_iter().enumerate().map(|(k, s)| (s, types.get(k).and_then(|t| Type::parse(t)).unwrap_or(Type::Dbl))).collect();
+                self.done.pythons.push(crate::outside::Text { code: n.text("code").into(), ins, outs, python: n.text("python").into(), folder: n.text("folder").into() });
+                Op::Dev(Dev::Python(self.done.pythons.len() as u32 - 1))
+            }
+            "formula_node" => {
+                match types::script(self.g, &self.types.source, k) {
+                    Ok(s) => self.done.scripts.push(s),
+                    Err(e) => self.bad.push(at(n, e)),
+                }
+                Op::Script(self.done.scripts.len().max(1) as u32 - 1)
+            }
             "metronome" => Op::Metronome,
             "tick" => Op::Tick,
             "time" => Op::Time,

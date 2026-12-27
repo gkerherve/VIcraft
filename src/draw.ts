@@ -521,9 +521,11 @@ function grid(c: Ctx, v: Grid | undefined): Seen {
 /** A surface seen from the side, or its rows one behind the other. */
 function solid(c: Ctx, z: Nums[], lo: number, hi: number, css: (v: number) => string, view: string, xs: [number, number], ys: [number, number]) {
   const { g, W, H, p, t, l, size } = c, rows = z.length, cols = z[0].length
-  const { a, b } = l.spin, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), S = Math.min(W * 0.62, H * 0.78), tall = 0.62
+  const { a, b } = l.spin, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), tall = 0.62
+  // Its corners stay in the frame, with room for the names, however it is turned.
+  const S = Math.max(20, Math.min((W - 96) / 1.42, (H - 64) / (1.42 * Math.abs(sb) + tall * Math.abs(cb))))
   // x and y from -½ to ½, up from 0 to 1.
-  const at = (x: number, y: number, u: number): [number, number] => { const q = x * sa + y * ca; return [W / 2 + (x * ca - y * sa) * S, H * 0.55 - (q * sb + (u - 0.5) * tall * cb) * S] }
+  const at = (x: number, y: number, u: number): [number, number] => { const q = x * sa + y * ca; return [W / 2 + (x * ca - y * sa) * S, H / 2 - 8 - (q * sb + (u - 0.5) * tall * cb) * S] }
   const far = (x: number, y: number) => x * sa + y * ca
   const px = (k: number) => (cols > 1 ? k / (cols - 1) - 0.5 : 0), py = (j: number) => (rows > 1 ? j / (rows - 1) - 0.5 : 0), up = (v: number) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)))
   // The floor and the two walls behind.
@@ -541,8 +543,10 @@ function solid(c: Ctx, z: Nums[], lo: number, hi: number, css: (v: number) => st
   g.fillStyle = t.text
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  const out = (x: number, y: number, text: string) => { const [a, b] = at(x * 1.13, y * 1.13, 0); g.fillText(text, a, b + size * 0.5) }
-  for (const f of [0, 0.5, 1]) { out(f - 0.5, -by, tag(+(xs[0] + (xs[1] - xs[0]) * f).toPrecision(3))); out(-bx, f - 0.5, tag(+(ys[0] + (ys[1] - ys[0]) * f).toPrecision(3))) }
+  // Each edge has its numbers on its own side, so that they do not meet at the corner in front.
+  const out = (x: number, y: number, text: string, mid: [number, number]) => { const [a, b] = at(x, y, 0), side = Math.sign(mid[0] - W / 2) || 1; g.textAlign = side < 0 ? 'right' : 'left'; g.fillText(text, a + side * 7, b + size * 0.8) }
+  for (const f of [0, 0.5, 1]) { out(f - 0.5, -by, tag(+(xs[0] + (xs[1] - xs[0]) * f).toPrecision(3)), at(0, -by, 0)); out(-bx, f - 0.5, tag(+(ys[0] + (ys[1] - ys[0]) * f).toPrecision(3)), at(-bx, 0, 0)) }
+  g.textAlign = 'center'
   if (p.xlabel) { const [x, y] = at(0, -by * 1.32, 0); g.fillText(p.xlabel, x, y + size) }
   if (p.ylabel) { const [x, y] = at(-bx * 1.36, 0, 0); g.fillText(p.ylabel, x, y + size) }
   for (const v of ticks(lo, hi, 4)) { const [x, y] = at(bx, -by, up(v)); g.textAlign = x < W / 2 ? 'right' : 'left'; g.fillText(tag(v), x + (x < W / 2 ? -5 : 5), y) }

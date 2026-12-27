@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { DiagramView, copySelected, deleteSelected } from './Diagram'
 import { Ask } from './Ask'
+import { EquationBuilder } from './EquationBuilder'
 import { BuildForm, plain } from './BuildForm'
 import { newProject, pickProject } from './projects'
 import * as E from './edit'
@@ -206,6 +207,7 @@ export function App() {
       <MenuView />
       <IconEditor />
       <Building />
+      <EquationBuilder />
       <Tip />
     </>
   )

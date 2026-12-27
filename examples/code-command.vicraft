@@ -1,0 +1,123 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Code: run a command of this computer",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Command",
+   "props": {
+    "style": "line",
+    "value": "echo Hello from the command line"
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "str_control",
+   "x": 40,
+   "y": 76,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "sys_exec",
+   "x": 141,
+   "y": 83
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Its output",
+   "props": {
+    "style": "terminal"
+   },
+   "inputs": {},
+   "id": "out",
+   "kind": "str_indicator",
+   "x": 243,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 98,
+    "w": 560,
+    "h": 190
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Return code",
+   "props": {
+    "style": "digital",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "code",
+   "kind": "num_indicator",
+   "x": 243,
+   "y": 120,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 120,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "command"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "output"
+   },
+   "to": {
+    "node": "out",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "return code"
+   },
+   "to": {
+    "node": "code",
+    "port": "value"
+   }
+  }
+ ]
+}

@@ -192,6 +192,25 @@ pub struct Spec {
     grow: Option<String>,
 }
 
+/// Blocks with a text of their own and the inputs and outputs the user gave
+/// them: `props.ins` and `props.outs` are lists of names, `props.types` says
+/// what the outputs are where the text does not.
+pub fn is_coded(kind: &str) -> bool {
+    matches!(kind, "formula_node" | "python_node")
+}
+pub fn names(n: &Node, which: &str) -> Vec<String> {
+    n.props.get(which).and_then(|v| v.as_array()).into_iter().flatten().take(64).map(|v| v.as_str().unwrap_or("").to_string()).collect()
+}
+/// What a port is called, where that is not its own name.
+pub fn called(n: &Node, port: &str) -> String {
+    let own = || {
+        if !is_coded(&n.kind) { return None }
+        let (side, k) = port.split_once(' ')?;
+        names(n, if side == "in" { "ins" } else { "outs" }).get(k.parse::<usize>().ok()?).cloned()
+    };
+    own().unwrap_or_else(|| port.to_string())
+}
+
 fn by_name(n: &Node) -> Vec<Port> {
     (0..crate::clusters::chosen(n).len()).map(|k| Port { name: format!("element {k}"), ty: format!("@{k}"), default: None }).collect()
 }
@@ -203,11 +222,16 @@ impl Spec {
                 let ty = match n.kind.as_str() { "str_concat" => "str", "bundle" => "any", "index_bundle" => "[any]", _ => "T" };
                 (0..n.num("n", 2.0).clamp(1.0, 64.0) as usize).map(|k| Port { name: format!("{name} {k}"), ty: ty.into(), default: None }).collect()
             }
+            None if is_coded(&n.kind) => (0..names(n, "ins").len()).map(|k| Port { name: format!("in {k}"), ty: if n.kind == "formula_node" { "figures" } else { "data" }.into(), default: None }).chain(self.inputs.iter().cloned()).collect(),
             None if n.kind == "bundle_name" => self.inputs.iter().cloned().chain(by_name(n)).collect(),
             None => self.inputs.clone(),
         }
     }
     pub fn outputs(&self, n: &Node) -> Vec<Port> {
+        if is_coded(&n.kind) {
+            let types = names(n, "types");
+            return (0..names(n, "outs").len()).map(|k| Port { name: format!("out {k}"), ty: if n.kind == "formula_node" { "script".into() } else { types.get(k).cloned().unwrap_or("dbl".into()) }, default: None }).chain(self.outputs.iter().cloned()).collect();
+        }
         if n.kind == "unbundle_name" {
             return by_name(n);
         }

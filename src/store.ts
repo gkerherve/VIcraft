@@ -72,6 +72,8 @@ interface State {
   help: boolean
   /** An application is being built from this program. */
   building: boolean
+  /** The block whose formula is in the equation builder. */
+  equation: string | null
   /** Its id. */
   theme: string
   /** What the mouse does on the diagram. */
@@ -105,7 +107,7 @@ interface State {
   /** A structure to be drawn. */
   drawing: string | null
   wiring: Term | null
-  ports: { serial: string[]; board: string[] }
+  ports: { serial: string[]; board: string[]; /** The Pythons on this computer. */ python?: string[] }
 }
 
 const gridKey = `klab-grid-${role}`
@@ -115,7 +117,7 @@ const paletteKey = `klab-palette-${inApp ? 'window-open' : 'open'}-${role}`
 const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
-  theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
+  equation: null, theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
   probes: [], running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()

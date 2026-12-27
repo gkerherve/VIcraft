@@ -1,0 +1,599 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Materials: atoms that melt (molecular dynamics)",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n1",
+   "kind": "array_init",
+   "x": 129,
+   "y": 74
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 41,
+   "y": 68
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 144,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "num_const",
+   "x": 40,
+   "y": 110
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "array_init",
+   "x": 221,
+   "y": 89
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 4,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 132,
+   "y": 140
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop6",
+   "kind": "while",
+   "x": 304,
+   "y": 40,
+   "w": 1372.4,
+   "h": 724,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 69,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "style": "button",
+    "action": "latch",
+    "value": false,
+    "text": "Start again"
+   },
+   "inputs": {},
+   "id": "again",
+   "kind": "bool_control",
+   "x": 354,
+   "y": 200,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 44
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "bool_to_num",
+   "x": 507,
+   "y": 193
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Temperature (ε/k)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 0.2,
+    "min": 0.05,
+    "max": 1.5
+   },
+   "inputs": {},
+   "id": "T",
+   "kind": "num_control",
+   "x": 498,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 76,
+    "w": 150,
+    "h": 150
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Hold temperature",
+   "props": {
+    "style": "switch",
+    "action": "switch",
+    "value": true
+   },
+   "inputs": {},
+   "id": "bath",
+   "kind": "bool_control",
+   "x": 354,
+   "y": 140,
+   "panel": {
+    "x": 20,
+    "y": 236,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "bool_to_num",
+   "x": 507,
+   "y": 133
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "code": "// 144 atoms with Lennard-Jones forces in a box without walls (velocity\n// Verlet). Rows of s: x, y, and the speeds along them.\nint32 n = sizeOfDim(s, 1), i, j, k;\nfloat64 fx[144], fy[144], x[144], y[144], box = 15, dt = 0.005, dx, dy, r2, w, f, pot, kin, mx, my;\nif (turn == 0 || again) {\n  for (i = 0; i < n; i++) {\n    s[0][i] = (i % 12 + 0.5*(floor(i/12) % 2)) * 1.12 + 0.5;\n    s[1][i] = floor(i/12) * 0.97 + 1.5;\n    s[2][i] = sqrt(-2*T*ln(1 - rand())) * cos(2*pi*rand());\n    s[3][i] = sqrt(-2*T*ln(1 - rand())) * cos(2*pi*rand());\n    mx += s[2][i] / n;  my += s[3][i] / n;\n  }\n  for (i = 0; i < n; i++) { s[2][i] -= mx;  s[3][i] -= my; }\n}\nfor (k = 0; k <= 20; k++) {\n  if (k > 0) for (i = 0; i < n; i++) { s[0][i] += dt*s[2][i];  s[1][i] += dt*s[3][i]; }\n  pot = 0;\n  for (i = 0; i < n; i++) { fx[i] = 0;  fy[i] = 0; }\n  for (i = 0; i < n; i++) for (j = i+1; j < n; j++) {\n    dx = s[0][i] - s[0][j];  dx -= box * floor(dx/box + 0.5);\n    dy = s[1][i] - s[1][j];  dy -= box * floor(dy/box + 0.5);\n    r2 = dx*dx + dy*dy;\n    if (r2 > 9) continue;\n    w = 1 / (r2*r2*r2);  f = 24*w*(2*w - 1) / r2;\n    fx[i] += f*dx;  fx[j] -= f*dx;  fy[i] += f*dy;  fy[j] -= f*dy;\n    pot += 4*w*(w - 1) + 0.005479;                  // 0 where it is cut off\n  }\n  // Half a push at the first and the last step, whole ones between.\n  f = k == 0 || k == 20 ? dt/2 : dt;  kin = 0;\n  for (i = 0; i < n; i++) {\n    s[2][i] += f*fx[i];  s[3][i] += f*fy[i];\n    kin += (s[2][i]**2 + s[3][i]**2) / 2;\n  }\n}\ntemp = kin / n;  E = (kin + pot) / n;\nfor (i = 0; i < n; i++) {\n  if (bath) { f = sqrt(1 + 0.1*(T/temp - 1));  s[2][i] *= f;  s[3][i] *= f; }\n  x[i] = mod(s[0][i], box);  y[i] = mod(s[1][i], box);\n}",
+    "ins": [
+     "s",
+     "T",
+     "bath",
+     "turn",
+     "again"
+    ],
+    "outs": [
+     "s",
+     "x",
+     "y",
+     "temp",
+     "E"
+    ]
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "formula_node",
+   "x": 658,
+   "y": 91,
+   "w": 660,
+   "h": 560
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 1397,
+   "y": 82
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "The atoms",
+   "props": {
+    "auto": false,
+    "min": 0,
+    "max": 15,
+    "curves": [
+     {
+      "look": "points",
+      "size": 17
+     }
+    ],
+    "xauto": false,
+    "xmin": 0,
+    "xmax": 15
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1568,
+   "y": 89,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 430,
+    "h": 420
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Temperature",
+   "props": {
+    "history": 600,
+    "auto": true,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "temp",
+   "kind": "chart",
+   "x": 1388,
+   "y": 159,
+   "panel": {
+    "x": 640,
+    "y": 20,
+    "w": 380,
+    "h": 200
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Energy of each atom (ε)",
+   "props": {
+    "history": 600,
+    "auto": true,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "E",
+   "kind": "chart",
+   "x": 1388,
+   "y": 222,
+   "panel": {
+    "x": 640,
+    "y": 240,
+    "w": 380,
+    "h": 200
+   }
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 20
+   },
+   "id": "n17",
+   "kind": "wait",
+   "x": 354,
+   "y": 688
+  },
+  {
+   "parent": "loop6",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1518.4,
+   "y": 688,
+   "panel": {
+    "x": 20,
+    "y": 366,
+    "w": 150,
+    "h": 74
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "array"
+   },
+   "to": {
+    "node": "n4",
+    "port": "element"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "size"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "array"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "again",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "bath",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 0"
+   },
+   "bend": [
+    319,
+    117,
+    650
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "T",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 1"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 2"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "loop6",
+    "port": "i"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 3"
+   },
+   "bend": [
+    552
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "0, 1"
+   },
+   "to": {
+    "node": "n12",
+    "port": "in 4"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 0"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "t0:put"
+   },
+   "bend": [
+    1332,
+    126,
+    1661.4
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 1"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   },
+   "bend": [
+    1324
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 2"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 3"
+   },
+   "to": {
+    "node": "temp",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "out 4"
+   },
+   "to": {
+    "node": "E",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop6",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop6",
+    "port": "stop"
+   }
+  }
+ ]
+}
