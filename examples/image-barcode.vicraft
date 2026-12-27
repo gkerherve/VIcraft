@@ -1,0 +1,429 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: make and read a barcode",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Text",
+   "props": {
+    "style": "line",
+    "value": "SAMPLE-0042"
+   },
+   "inputs": {},
+   "id": "t",
+   "kind": "str_control",
+   "x": 40,
+   "y": 140,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 141,
+   "y": 40,
+   "w": 582.4,
+   "h": 369,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 113,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Turn it (°)",
+   "props": {
+    "style": "dial",
+    "rep": "dbl",
+    "value": 12,
+    "min": -180,
+    "max": 180
+   },
+   "inputs": {},
+   "id": "turn",
+   "kind": "num_control",
+   "x": 191,
+   "y": 225,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 180,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Noise",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 12,
+    "min": 0,
+    "max": 60
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_control",
+   "x": 303,
+   "y": 270,
+   "panel": {
+    "x": 460,
+    "y": 224,
+    "w": 180,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width of a line": 2,
+    "height": 90
+   },
+   "id": "n5",
+   "kind": "img_barcode",
+   "x": 200,
+   "y": 148
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "keep all": true,
+    "ground": 255
+   },
+   "id": "n6",
+   "kind": "img_rotate",
+   "x": 312,
+   "y": 163
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "img_noise",
+   "x": 413,
+   "y": 178
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "img_read_barcode",
+   "x": 505,
+   "y": 143
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Barcode",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "view",
+   "kind": "img_view",
+   "x": 496,
+   "y": 220,
+   "panel": {
+    "x": 20,
+    "y": 94,
+    "w": 420,
+    "h": 300
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Read",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "o",
+   "kind": "str_indicator",
+   "x": 615,
+   "y": 150,
+   "panel": {
+    "x": 20,
+    "y": 408,
+    "w": 200,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Kind",
+   "props": {
+    "style": "line"
+   },
+   "inputs": {},
+   "id": "k",
+   "kind": "str_indicator",
+   "x": 615,
+   "y": 213,
+   "panel": {
+    "x": 240,
+    "y": 408,
+    "w": 110,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Found",
+   "props": {
+    "style": "square"
+   },
+   "inputs": {},
+   "id": "ok",
+   "kind": "bool_indicator",
+   "x": 615,
+   "y": 87,
+   "panel": {
+    "x": 360,
+    "y": 408,
+    "w": 80,
+    "h": 70
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 120
+   },
+   "id": "n13",
+   "kind": "wait",
+   "x": 191,
+   "y": 333
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 565.4,
+   "y": 333,
+   "panel": {
+    "x": 500,
+    "y": 404,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "t",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n5",
+    "port": "text"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "image"
+   },
+   "to": {
+    "node": "n6",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "turn",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "angle"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n7",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "spread"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n7",
+    "port": "seed"
+   },
+   "bend": [
+    395
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n8",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image out"
+   },
+   "to": {
+    "node": "view",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "text"
+   },
+   "to": {
+    "node": "o",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "kind"
+   },
+   "to": {
+    "node": "k",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "found"
+   },
+   "to": {
+    "node": "ok",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  }
+ ]
+}

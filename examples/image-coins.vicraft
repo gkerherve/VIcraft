@@ -1,0 +1,479 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: coins that touch each other",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Another picture",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 1,
+    "min": 1,
+    "max": 99
+   },
+   "inputs": {},
+   "id": "seed",
+   "kind": "num_control",
+   "x": 40,
+   "y": 155,
+   "panel": {
+    "x": 860,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 1
+   },
+   "id": "n2",
+   "kind": "img_sample",
+   "x": 169,
+   "y": 133
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "sigma": 1.5
+   },
+   "id": "n3",
+   "kind": "img_blur",
+   "x": 252,
+   "y": 148
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "img_auto_threshold",
+   "x": 344,
+   "y": 182
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "img_split",
+   "x": 476,
+   "y": 176
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "smallest": 100
+   },
+   "id": "n6",
+   "kind": "img_particles",
+   "x": 775,
+   "y": 115
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "1. The picture",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v1",
+   "kind": "img_view",
+   "x": 335,
+   "y": 136,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 400,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "2. Bright or dark: the best level by itself",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v2",
+   "kind": "img_view",
+   "x": 467,
+   "y": 130,
+   "panel": {
+    "x": 440,
+    "y": 20,
+    "w": 400,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "3. Cut where they touch",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v3",
+   "kind": "img_view",
+   "x": 796,
+   "y": 252,
+   "panel": {
+    "x": 20,
+    "y": 340,
+    "w": 400,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width": 12,
+    "height": 12
+   },
+   "id": "n10",
+   "kind": "img_mark",
+   "x": 982,
+   "y": 103
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "4. Counted",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v4",
+   "kind": "img_view",
+   "x": 1130,
+   "y": 130,
+   "panel": {
+    "x": 440,
+    "y": 340,
+    "w": 400,
+    "h": 300
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Coins",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_indicator",
+   "x": 993,
+   "y": 57,
+   "panel": {
+    "x": 860,
+    "y": 104,
+    "w": 150,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Level",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "lev",
+   "kind": "num_indicator",
+   "x": 467,
+   "y": 253,
+   "panel": {
+    "x": 860,
+    "y": 174,
+    "w": 150,
+    "h": 60
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Diameters (pixels)",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "histogram",
+    "bins": 15
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "stat_graph",
+   "x": 993,
+   "y": 220,
+   "panel": {
+    "x": 860,
+    "y": 340,
+    "w": 300,
+    "h": 300
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "seed",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "seed"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n3",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n4",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "black and white"
+   },
+   "to": {
+    "node": "n5",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n6",
+    "port": "image"
+   },
+   "bend": [
+    750
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "black and white"
+   },
+   "to": {
+    "node": "v2",
+    "port": "value"
+   },
+   "bend": [
+    430
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v3",
+    "port": "value"
+   },
+   "bend": [
+    750
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n10",
+    "port": "image"
+   },
+   "bend": [
+    324,
+    107,
+    974
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   },
+   "bend": [
+    935
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v4",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "count"
+   },
+   "to": {
+    "node": "n",
+    "port": "value"
+   },
+   "bend": [
+    881
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "level"
+   },
+   "to": {
+    "node": "lev",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "diameter"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   },
+   "bend": [
+    953
+   ],
+   "auto": true
+  }
+ ]
+}

@@ -8,14 +8,18 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 h3, h4 { margin: 0; font-size: 12px; font-weight: 650; }
 
-header { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 6px; background: var(--paper, light-dark(#fff, #1d1f23)); border-bottom: 1px solid var(--line); flex: none; }
+header { position: relative; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 6px; background: var(--paper, light-dark(#fff, #1d1f23)); border-bottom: 1px solid var(--line); flex: none; }
 header hr { width: 1px; height: 20px; border: 0; margin: 0 5px; background: var(--line); }
 header .brand { font-size: 16px; margin-right: 10px; }
 header button, header select { height: 26px; min-width: 30px; border: 1px solid transparent; border-radius: 6px; background: none; padding: 0 7px; }
 header button:hover:not(:disabled), header select:hover { background: var(--soft, light-dark(#eaeef3, #2a2e33)); }
 header button { display: inline-grid; place-items: center; }
 header .pause.on { color: light-dark(#a85b00, #eba047); background: light-dark(#fdebd0, #5c4522); border-color: light-dark(#edc48a, #e3c294); }
-header .run.on:disabled { opacity: 1; background: var(--soft, light-dark(#ddf3e4, #2f3a33)); border-color: light-dark(#9ed6b1, #a4d0b3); }
+header .run.on:disabled { opacity: 1; color: #fff; background: #1a9a47; border-color: #0f7a34; } .run .dash { animation: dash .7s linear infinite; }
+@keyframes dash { from { transform: translateX(-1.500px); } 60% { transform: translateX(1.200px); } to { transform: translateX(-1.500px); } }
+/* A strip that moves along under the toolbar for as long as the program runs. */
+.working { position: absolute; inset: auto 0 -3px; height: 3px; overflow: hidden; background: light-dark(#bfe8cd, #1d4a2d); pointer-events: none; z-index: 5; } .working i { position: absolute; inset: 0 -56px 0 -56px; background: repeating-linear-gradient(100deg, #1fae52 0 28px, transparent 28px 56px); animation: working .8s linear infinite; } .working.held i { animation: none; background: repeating-linear-gradient(100deg, #eba047 0 28px, transparent 28px 56px); }
+@keyframes working { to { transform: translateX(56px); } } @media (prefers-reduced-motion: reduce) { .working i, .run .dash, .loop-going svg { animation: none !important; } }
 header button:disabled { opacity: .35; cursor: default; }
 header button.on { background: var(--pick, light-dark(#dcebfa, #2d3237)); border-color: var(--pick, light-dark(#a9cdf0, #314d67)); }
 header .run { font-size: 18px; line-height: 1; color: light-dark(#138a3c, #5bd786); }
@@ -180,6 +184,9 @@ input.const { cursor: text; text-align: center; outline: none; z-index: 5; }
 .loop-stop { width: 22px; height: 22px; border: 2px solid light-dark(#138a3c, #5bd786); background: var(--paper, light-dark(#fff, #1d1f23)); display: grid; place-items: center; padding: 0; z-index: 2; } .loop-stop:hover { background: var(--soft, light-dark(#e4f5e9, #2c352f)); }
 .loop-stop span { width: 10px; height: 10px; border-radius: 50%; background: light-dark(#cc2f2f, #cc6666); }
 .turns { font-size: 10.5px; color: var(--dim, light-dark(#5b6573, #a2a9b3)); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+/* A loop at work: a green frame and a turning arrow. */
+.structure.going { border-color: #1fae52; --metal: #25b95c; --rim: #1fae52; } .structure.for.going { border-color: #1fae52; }
+.loop-going { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #1a9a47; box-shadow: 0 0 0 2px #1fae5255; pointer-events: none; } .loop-going svg { width: 15px; height: 15px; animation: turning 1.2s linear infinite; } .loop-going.held { background: #c77a12; } .loop-going.held svg { animation: none; } .turns.going { color: light-dark(#0f7a34, #59d985); font-weight: 700; }
 .selector { width: 16px; height: 16px; display: grid; place-items: center; font: 700 11px/1 system-ui; border: 2px solid light-dark(#138a3c, #5bd786); color: light-dark(#138a3c, #5bd786); background: var(--paper, light-dark(#fff, #1d1f23)); pointer-events: none; }
 .frame-bar { display: flex; transform: translateX(-50%); background: var(--paper, light-dark(#fff, #1d1f23)); border: 1.5px solid var(--dim, light-dark(#6e7989, #939ba7)); border-radius: 5px; height: 24px; z-index: 4; }
 .frame-bar button { border: 0; background: none; padding: 0 8px; font-weight: 700; }
@@ -506,7 +513,7 @@ output.number.when { max-width: none; white-space: nowrap; font-size: 13px; widt
 /* Structures as raised frames, lit from the upper left, in each theme that is not drawn in plain lines. Each kind has its colour (--metal), a little of the theme's in it. */
 .structure { --up: 72%; --down: 38%; --deep: 58%; --metal: light-dark(#8d98a5, #66717d); --fill: var(--paper, light-dark(#fff, #1d1f23)); --tint: color-mix(in oklab, var(--metal), var(--rim, var(--metal)) 45%); --hi: color-mix(in oklab, var(--tint), #fff var(--up)); --lo: color-mix(in oklab, var(--tint), #000 var(--down)); --edge: color-mix(in oklab, var(--tint), #000 var(--deep)); }
 .dark .structure { --up: 48%; --down: 52%; --deep: 78%; }
-.structure.for { --metal: light-dark(#7f9cc0, #55708f); } .structure.case { --metal: light-dark(#83a894, #557563); } .structure.sequence { --metal: light-dark(#a39a8c, #746c60); } .structure.event { --metal: light-dark(#9a86c8, #75639f); } .structure.wrong { --metal: light-dark(#e07a7a, #b85a5a); --rim: var(--metal); }
+.structure.for { --metal: light-dark(#7f9cc0, #55708f); } .structure.case { --metal: light-dark(#83a894, #557563); } .structure.sequence { --metal: light-dark(#a39a8c, #746c60); } .structure.event { --metal: light-dark(#9a86c8, #75639f); } .structure.wrong { --metal: light-dark(#e07a7a, #b85a5a); --rim: var(--metal); } .structure.going { --metal: #25b95c; --rim: #1fae52; }
 .t-glass .structure { --fill: #f5f4fe; }
 :root:not(.t-mono, .t-blueprint, .t-contrast, .t-phosphor) .structure { border: 8px solid transparent; border-radius: 10px; background: linear-gradient(var(--fill), var(--fill)) padding-box, linear-gradient(135deg, var(--hi), var(--tint) 45%, var(--lo)) border-box; }
 :root:not(.t-mono, .t-blueprint, .t-contrast, .t-phosphor) .structure:not(.lit, .at) { box-shadow: 0 0 0 1px var(--edge), inset 0 0 0 1px var(--edge), inset 3px 4px 7px light-dark(#0000003d, #000000a0), inset -1px -1px 0 1px light-dark(#fff, #ffffff1f), 2px 4px 3px #0005, 5px 10px 18px #0005; }

@@ -197,6 +197,9 @@ fn snapshot(r: &Run, args: &Value) -> Value {
             panel::Draw::Plain | panel::Draw::Look | panel::Draw::Unseen => v.to_json(),
             panel::Draw::Curves => panel::curves(&v, width(&n.0)),
             panel::Draw::Grid => panel::grid(&v),
+            // The diagram's window shows none.
+            panel::Draw::Picture if args["charts"] == false => continue,
+            panel::Draw::Picture => panel::picture(&v, args["widths"][&n.0].as_u64().unwrap_or(800) as usize, args["have"][&n.0].as_u64().unwrap_or(0)),
             // Here the panel says how many bins.
             panel::Draw::Groups => panel::groups(&v, args["widths"][&n.0].as_u64().unwrap_or(20) as usize),
         });
@@ -208,8 +211,9 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         .collect();
     let loops: Map<String, Value> =
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
+    let going: Vec<&String> = s.loops.iter().enumerate().filter(|(k, _)| running && r.panel.at_work(*k as u32)).map(|(_, id)| id).collect();
     let (time, cpu) = r.work();
-    let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops });
+    let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops, "going": going });
     if !looks.is_empty() {
         all["looks"] = looks.into();
     }

@@ -16,6 +16,8 @@ pub enum Draw {
     Grid,
     /// An array or several, by what they add up to.
     Groups,
+    /// A picture, sent only when it is a new one.
+    Picture,
     /// A property of something else on the panel; one that is only read.
     Look,
     Unseen,
@@ -62,6 +64,7 @@ pub struct Panel {
     vals: Vec<Mutex<Value>>,
     charts: Vec<Mutex<Chart>>,
     loops: Vec<AtomicU64>,
+    going: Vec<AtomicU64>,
 }
 
 pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -76,6 +79,7 @@ impl Panel {
             vals: s.vals.iter().map(|n| Mutex::new(n.1.clone())).collect(),
             charts: s.charts.iter().map(|c| Mutex::new(Chart { plots: vec![], room: c.1, total: 0 })).collect(),
             loops: s.loops.iter().map(|_| AtomicU64::new(0)).collect(),
+            going: s.loops.iter().map(|_| AtomicU64::new(0)).collect(),
         }
     }
     pub fn num(&self, k: u32) -> f64 {
@@ -116,6 +120,11 @@ impl Panel {
     pub fn turns(&self, k: u32) -> u64 {
         self.loops[k as usize].load(Relaxed)
     }
+    /// Loops at work now; in a sub-VI that several call, more than once.
+    pub fn going(&self, k: u32, on: bool) {
+        if on { self.going[k as usize].fetch_add(1, Relaxed); } else { self.going[k as usize].fetch_sub(1, Relaxed); }
+    }
+    pub fn at_work(&self, k: u32) -> bool { self.going[k as usize].load(Relaxed) > 0 }
     pub fn set_turns(&self, k: u32, n: u64) {
         self.loops[k as usize].store(n, Relaxed)
     }
@@ -209,6 +218,25 @@ pub fn curves(v: &Value, width: usize) -> serde_json::Value {
     }
     let plots = if let Value::List(l) = &y { l.to_vec() } else { vec![y] };
     json!({ "x0": x0, "dx": dx, "plots": plots.iter().map(|p| Trace::new(0, &p.floats(), width)).collect::<Vec<_>>() })
+}
+
+/// A picture as bytes in base 64. `have` is the number of the one the panel
+/// shows already.
+pub fn picture(v: &Value, width: usize, have: u64) -> serde_json::Value {
+    let Value::Img(m) = v else { return serde_json::Value::Null };
+    if m.id == have { return json!({ "id": m.id }) }
+    let (w, h, px) = m.small(width.clamp(64, 2048));
+    let (lo, hi) = m.range();
+    json!({ "id": m.id, "w": m.w, "h": m.h, "sw": w, "sh": h, "n": m.n, "lo": lo, "hi": hi, "px": base64(&px) })
+}
+pub fn base64(b: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = Vec::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let v = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for k in 0..4 { out.push(if k > c.len() { b'=' } else { ABC[(v >> (18 - 6 * k) & 63) as usize] }) }
+    }
+    String::from_utf8(out).unwrap()
 }
 
 fn range<'a>(v: impl Iterator<Item = &'a f64>) -> (f64, f64) {

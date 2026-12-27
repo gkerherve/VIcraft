@@ -1,0 +1,587 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: a drifting sample, held still",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 3
+   },
+   "id": "n1",
+   "kind": "img_camera",
+   "x": 117,
+   "y": 189
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 40,
+   "y": 183
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 200,
+   "y": 40,
+   "w": 938.7,
+   "h": 417,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 154,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "mul",
+   "x": 330,
+   "y": 234
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.1,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 250,
+   "y": 249
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 3,
+    "noise": 6
+   },
+   "id": "n6",
+   "kind": "img_camera",
+   "x": 409,
+   "y": 246
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "img_drift",
+   "x": 501,
+   "y": 189
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "What the microscope sees",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v1",
+   "kind": "img_view",
+   "x": 492,
+   "y": 266,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 400,
+    "h": 300
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "neg",
+   "x": 698,
+   "y": 70
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "neg",
+   "x": 698,
+   "y": 247
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "img_move",
+   "x": 850,
+   "y": 235
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Moved back by the drift",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v2",
+   "kind": "img_view",
+   "x": 942,
+   "y": 242,
+   "panel": {
+    "x": 440,
+    "y": 20,
+    "w": 400,
+    "h": 300
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "bundle",
+   "x": 696,
+   "y": 187
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Drift",
+   "props": {
+    "history": 400,
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "names": "x, y",
+    "ylabel": "Pixels"
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "chart",
+   "x": 841,
+   "y": 189,
+   "panel": {
+    "x": 20,
+    "y": 334,
+    "w": 540,
+    "h": 230
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Drift x (pixels)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "x",
+   "kind": "num_indicator",
+   "x": 687,
+   "y": 141,
+   "panel": {
+    "x": 580,
+    "y": 334,
+    "w": 120,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Drift y (pixels)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "y",
+   "kind": "num_indicator",
+   "x": 687,
+   "y": 318,
+   "panel": {
+    "x": 720,
+    "y": 334,
+    "w": 120,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 60
+   },
+   "id": "n17",
+   "kind": "wait",
+   "x": 250,
+   "y": 381
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 980.7,
+   "y": 381,
+   "panel": {
+    "x": 700,
+    "y": 494,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "time s"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "image"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "i"
+   },
+   "to": {
+    "node": "n4",
+    "port": "x"
+   },
+   "bend": [
+    238
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n6",
+    "port": "time s"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n7",
+    "port": "first"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "image"
+   },
+   "to": {
+    "node": "n7",
+    "port": "now"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "image"
+   },
+   "to": {
+    "node": "v1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "dx"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   },
+   "bend": [
+    619
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "dy"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   },
+   "bend": [
+    655
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "image"
+   },
+   "to": {
+    "node": "n11",
+    "port": "image"
+   },
+   "bend": [
+    475
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "−x"
+   },
+   "to": {
+    "node": "n11",
+    "port": "dx"
+   },
+   "bend": [
+    800
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "−x"
+   },
+   "to": {
+    "node": "n11",
+    "port": "dy"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "dx"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "dy"
+   },
+   "to": {
+    "node": "n13",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "dx"
+   },
+   "to": {
+    "node": "x",
+    "port": "value"
+   },
+   "bend": [
+    619
+   ],
+   "auto": true
+  },
+  {
+   "id": "w19",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "dy"
+   },
+   "to": {
+    "node": "y",
+    "port": "value"
+   },
+   "bend": [
+    655
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

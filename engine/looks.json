@@ -3,5 +3,6 @@
  ["label", "str", "Label"], ["tip", "str", "Tip"], ["colour", "i32", "Colour"],
  ["texts", "[str]", "Button texts (off, on)"], ["items", "[str]", "Items"],
  ["min", "dbl", "Scale: minimum"], ["max", "dbl", "Scale: maximum"], ["xmin", "dbl", "X axis: minimum"], ["xmax", "dbl", "X axis: maximum"],
- ["ylabel", "str", "Y axis: title"], ["xlabel", "str", "X axis: title"], ["names", "[str]", "Names of the curves"]
+ ["ylabel", "str", "Y axis: title"], ["xlabel", "str", "X axis: title"], ["names", "[str]", "Names of the curves"],
+ ["region", "[dbl]", "Region drawn on it (x, y, width, height)"]
 ]

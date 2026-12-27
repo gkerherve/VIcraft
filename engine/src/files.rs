@@ -15,6 +15,8 @@ type Done = Result<Vec<Value>, String>;
 type File = fn(&[Value]) -> Done;
 
 pub const ALL: &[(&str, File)] = &[
+    ("img_read", crate::vision::open),
+    ("img_write", crate::vision::save),
     ("file_lines", |x| {
         let t = read(x[0].str())?;
         let all: Vec<&str> = t.lines().collect();

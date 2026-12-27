@@ -49,7 +49,7 @@ export function StatusBar() {
       <i className="gap" />
       {chosen > 1 && <span>{chosen} selected</span>}
       {role === 'diagram' && tool !== 'auto' && <span>Tool: {tools.find((t) => t[0] === tool)![2]}</span>}
-      {wrong > 0 ? <button onClick={() => set({ showProblems: true })}>{wrong} problem{wrong > 1 ? 's' : ''}</button> : <span>Ready to run</span>}
+      {wrong > 0 ? <button onClick={() => set({ showProblems: true })}>{wrong} problem{wrong > 1 ? 's' : ''}</button> : !running && <span>Ready to run</span>}
       <button className="theme" aria-haspopup="menu" onClick={(e) => openMenu(e, menu(theme.id))} data-tip="Theme|Light, dark, 3D, night and others." aria-label={`Theme: ${theme.name}`}><Icon name={theme.dark ? 'moon' : 'sun'} />{theme.name}</button>
     </footer>
   )

@@ -3646,6 +3646,7 @@ dependencies = [
  "libc",
  "libloading 0.8.9",
  "miniz_oxide 0.8.9",
+ "png",
  "rustfft",
  "serde",
  "serde_json",

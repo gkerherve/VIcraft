@@ -12,7 +12,7 @@ const item = (t: string) => (t.startsWith('[') ? t.slice(1, -1) : undefined)
 const leaf = (t: string) => t.slice(depth(t), t.length - depth(t))
 const isNum = (t: string) => ['dbl', 'i32'].includes(leaf(t))
 /** A connection, not a value. */
-const isLink = (t: string) => ['err', 'serial', 'board', 'task'].includes(leaf(t))
+const isLink = (t: string) => ['err', 'serial', 'board', 'task', 'img'].includes(leaf(t))
 const reshaped = (t: string, to: string) => '['.repeat(depth(t)) + to + ']'.repeat(depth(t))
 /** Numbers turn into each other, also in arrays of the same shape. */
 const alike = (a: string, b: string): boolean => a === b || (isNum(a) && isNum(b) && depth(a) === depth(b)) || (parts(a).length > 0 && parts(a).length === parts(b).length && parts(a).every((p, k) => alike(p.type, parts(b)[k].type)))
@@ -45,7 +45,7 @@ function gives(out: string, want: string, have: string): string | null {
   if (out === '[T]') return one === undefined ? null : `[${one}]`
   if (out === 'same') return want === 'cluster' ? have : null
   if (['N', 'L', 'D', 'I', 'B'].includes(out)) return ['N', 'L', 'E'].includes(want) ? (out === 'N' || out === 'L' ? have : reshaped(have, { D: 'dbl', I: 'i32', B: 'bool' }[out]!)) : null
-  return /^[[{]*(dbl|i32|bool|str|err|serial|board|task)\b/.test(out) || parts(out).length ? out : null
+  return /^[[{]*(dbl|i32|bool|str|err|serial|board|task|img)\b/.test(out) || parts(out).length ? out : null
 }
 
 /** A block as it would be put down. */
@@ -62,7 +62,7 @@ export function way(e: Entry, type: string, d: Doc): Way | null {
   if (!ins.length || (e.kind === 'cluster_to_array' && !parts(type).every((p) => alike(p.type, parts(type)[0].type)))) return null
   // Into the wire goes only what works on the value itself: not a block that has it as a pin number, a
   // place or a setting beside something else.
-  const all = inputs(n), about = isLink(type) || n.kind === 'select' || (!all.some((p) => ['board', 'serial', 'task'].includes(own(p))) && all.every((p) => 'default' in p || takes(own(p), type)))
+  const all = inputs(n), about = isLink(type) || n.kind === 'select' || (!all.some((p) => ['board', 'serial', 'task', 'img'].includes(own(p))) && all.every((p) => 'default' in p || takes(own(p), type)))
   if (about) for (const i of ins) for (const o of outputs(n)) { const g = gives(own(o), own(i), type); if (g && alike(g, type)) return { in: i.name, out: o.name } }
   return { in: ins[0].name }
 }

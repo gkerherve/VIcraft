@@ -1,0 +1,408 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: brightness, contrast and gamma",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Picture",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 6,
+    "min": 0,
+    "max": 6,
+    "items": "Letters, Coins, Grains, Particles, Atoms, Colours, Greys and lines"
+   },
+   "inputs": {},
+   "id": "which",
+   "kind": "num_control",
+   "x": 40,
+   "y": 115,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 200,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "img_sample",
+   "x": 141,
+   "y": 123
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 224,
+   "y": 40,
+   "w": 559,
+   "h": 312,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 103,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Brightness",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 0,
+    "min": -255,
+    "max": 255
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "num_control",
+   "x": 274,
+   "y": 87,
+   "panel": {
+    "x": 460,
+    "y": 98,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Contrast",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "b",
+   "kind": "num_control",
+   "x": 274,
+   "y": 150,
+   "panel": {
+    "x": 460,
+    "y": 194,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Gamma",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0.2,
+    "max": 4
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "num_control",
+   "x": 274,
+   "y": 213,
+   "panel": {
+    "x": 460,
+    "y": 290,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "img_adjust",
+   "x": 393,
+   "y": 138
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Picture",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "view",
+   "kind": "img_view",
+   "x": 476,
+   "y": 126,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "bins": 128
+   },
+   "id": "n9",
+   "kind": "img_histogram",
+   "x": 485,
+   "y": 172
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "bundle",
+   "x": 586,
+   "y": 172
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Its shades",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "look": "area"
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "xy_graph",
+   "x": 669,
+   "y": 179,
+   "panel": {
+    "x": 20,
+    "y": 364,
+    "w": 420,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 60
+   },
+   "id": "n12",
+   "kind": "wait",
+   "x": 274,
+   "y": 276
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 625,
+   "y": 276,
+   "panel": {
+    "x": 520,
+    "y": 484,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "which",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "picture"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n7",
+    "port": "image"
+   },
+   "bend": [
+    237,
+    129,
+    385
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "brightness"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "b",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "contrast"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "c",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "gamma"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image out"
+   },
+   "to": {
+    "node": "view",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n9",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "shade"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "count"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

@@ -17,7 +17,7 @@ import { rename } from './subvi'
 
 const show = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
 const read = (s: string) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
-const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial', 'task']
+const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial', 'task', 'img']
 const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p === 'Loopback' ? 'Loopback (for testing)' : p.replace(/^\/dev\/(cu\.)?/, ''))
 
 /** All of the front panel in one look. */
@@ -45,7 +45,7 @@ export function settings(n: Node): (MenuItem | null)[] {
   }
   if (hasFormula(n.kind)) out.push({ text: 'Equation builder…', do: () => set({ equation: n.id }) })
   if (isCoded(n)) {
-    const types = [...carried.filter((t) => !['err', 'board', 'serial', 'task'].includes(t)), 'dbl', 'i32', 'bool', 'str'].sort((a, b) => a.length - b.length)
+    const types = [...carried.filter((t) => !['err', 'board', 'serial', 'task', 'img'].includes(t)), 'dbl', 'i32', 'bool', 'str'].sort((a, b) => a.length - b.length)
     out.push({ text: 'Add input', do: () => edit((d) => E.addName(d, n.id, 'ins')) }, { text: 'Add output', do: () => edit((d) => E.addName(d, n.id, 'outs')) })
     for (const [side, word] of [['ins', 'Input'], ['outs', 'Output']] as const) (n.props[side] as string[]).forEach((name, k) => out.push({ text: `${word} “${name}”`, note: side === 'outs' && n.props.types ? typeName(n.props.types[k] ?? 'dbl') : undefined, sub: () => [
       ...(side === 'outs' && n.props.types ? [...types.map((t): MenuItem => ({ text: typeName(t), ticked: (now().props.types[k] ?? 'dbl') === t, do: () => give({ types: now().props.outs.map((_: string, j: number) => (j === k ? t : now().props.types[j] ?? 'dbl')) }) })), null] : []),

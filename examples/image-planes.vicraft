@@ -1,0 +1,500 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: red, green and blue",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Another picture",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 1,
+    "min": 1,
+    "max": 99
+   },
+   "inputs": {},
+   "id": "seed",
+   "kind": "num_control",
+   "x": 40,
+   "y": 263,
+   "panel": {
+    "x": 860,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 5
+   },
+   "id": "n2",
+   "kind": "img_sample",
+   "x": 169,
+   "y": 241
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Picture",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v0",
+   "kind": "img_view",
+   "x": 252,
+   "y": 57,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 0
+   },
+   "id": "n4",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 103
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Grey",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v1",
+   "kind": "img_view",
+   "x": 407,
+   "y": 101,
+   "panel": {
+    "x": 300,
+    "y": 20,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 1
+   },
+   "id": "n6",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 163
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Red",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v2",
+   "kind": "img_view",
+   "x": 407,
+   "y": 164,
+   "panel": {
+    "x": 580,
+    "y": 20,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 2
+   },
+   "id": "n8",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 223
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Green",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v3",
+   "kind": "img_view",
+   "x": 407,
+   "y": 227,
+   "panel": {
+    "x": 20,
+    "y": 250,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 3
+   },
+   "id": "n10",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 283
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Blue",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v4",
+   "kind": "img_view",
+   "x": 407,
+   "y": 290,
+   "panel": {
+    "x": 300,
+    "y": 250,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 4
+   },
+   "id": "n12",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 343
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Hue",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v5",
+   "kind": "img_view",
+   "x": 407,
+   "y": 353,
+   "panel": {
+    "x": 580,
+    "y": 250,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 5
+   },
+   "id": "n14",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 403
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Saturation",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v6",
+   "kind": "img_view",
+   "x": 407,
+   "y": 416,
+   "panel": {
+    "x": 20,
+    "y": 480,
+    "w": 270,
+    "h": 210
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "plane": 6
+   },
+   "id": "n16",
+   "kind": "img_plane",
+   "x": 261,
+   "y": 463
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Brightness",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "v7",
+   "kind": "img_view",
+   "x": 407,
+   "y": 479,
+   "panel": {
+    "x": 300,
+    "y": 480,
+    "w": 270,
+    "h": 210
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "seed",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "seed"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "v0",
+    "port": "value"
+   },
+   "bend": [
+    235
+   ],
+   "auto": true
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n4",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v1",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n6",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v2",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n8",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v3",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n10",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v4",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n12",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v5",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n14",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v6",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "n16",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "image out"
+   },
+   "to": {
+    "node": "v7",
+    "port": "value"
+   }
+  }
+ ]
+}

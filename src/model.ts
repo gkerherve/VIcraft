@@ -151,10 +151,10 @@ export const tunnelLow = (q: Tunnel) => (q.when ? 14 : 18 * (q.more ?? 0))
 export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14 - tunnelLow(q), q.y))
 
 export const colours: Record<string, string> = {
-  dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12',
+  dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12', img: '#3a4a9c',
 }
 export const words: Record<string, string> = {
-  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino', task: 'DAQmx task',
+  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino', task: 'DAQmx task', img: 'image',
   N: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
 }
 /** A type as the engine writes it ("[dbl]") in words. */

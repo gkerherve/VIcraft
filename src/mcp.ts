@@ -105,7 +105,7 @@ async function read(ids?: string[]) {
     values: want.map((n) => {
       const c = l.charts[n.id]
       // Each step of a curve by its middle.
-      return { id: n.id, label: n.label, value: c ? c.map((t) => ({ points: t.count, values: short(t.lo.map((v, k) => (t.hi[k] != null && v != null ? (v + t.hi[k]!) / 2 : v))) })) : n.id in l.values ? short(l.values[n.id]) : short(n.props.value) }
+      return { id: n.id, label: n.label, value: c ? c.map((t) => ({ points: t.count, values: short(t.lo.map((v, k) => (t.hi[k] != null && v != null ? (v + t.hi[k]!) / 2 : v))) })) : n.kind === 'img_view' && l.values[n.id]?.w ? `a picture of ${l.values[n.id].w} × ${l.values[n.id].h} pixels` : n.id in l.values ? short(l.values[n.id]) : short(n.props.value) }
     }),
   }
 }

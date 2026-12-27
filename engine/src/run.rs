@@ -442,6 +442,12 @@ impl Run {
     }
 
     fn turns(&self, k: u32, s: &mut [Value]) -> Result<(), Halt> {
+        self.panel.going(k, true);
+        let end = self.turn_by_turn(k, s);
+        self.panel.going(k, false);
+        end
+    }
+    fn turn_by_turn(&self, k: u32, s: &mut [Value]) -> Result<(), Halt> {
         let l = &self.program.loops[k as usize];
         let mut inner = lock(&self.slots[l.body]);
         let t = &mut inner[..];

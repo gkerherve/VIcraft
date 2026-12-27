@@ -312,6 +312,7 @@ export const visibleText = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g,
 function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: string, how?: 'size') => void; children: React.ReactNode }) {
   const st = useNodeState(n.id)
   const turns = useLive((l) => l.loops[n.id])
+  const going = useLive((l) => l.running && !!l.going?.includes(n.id)), held = use((s) => s.paused)
   const { w, h } = size(n)
   const menu = (e: React.MouseEvent) => {
     const y = toWorld(e.clientX, e.clientY).y - n.y
@@ -333,13 +334,14 @@ function Structure({ n, grab, children }: { n: Node; grab: (e: RPointer, id: str
   const show = (k: number) => quietly((d) => E.change(d, n.id, { show: (k + list.length) % list.length }))
   return (
     <>
-      <div className={`structure ${n.kind} ${st.className}`} style={{ left: n.x - 4, top: n.y - 4, width: w + 8, height: h + 8 }} title={st.wrong} />
+      <div className={`structure ${n.kind} ${st.className} ${going ? 'going' : ''}`} style={{ left: n.x - 4, top: n.y - 4, width: w + 8, height: h + 8 }} title={st.wrong} />
       {edge({ left: n.x - 5, top: n.y - 5, width: w + 10, height: 12 }, 't')}
       {edge({ left: n.x - 5, top: n.y + h - 7, width: w + 10, height: 12 }, 'b')}
       {edge({ left: n.x - 5, top: n.y, width: 12, height: h }, 'l')}
       {edge({ left: n.x + w - 7, top: n.y, width: 12, height: h }, 'r')}
       {isLoop(n) && <div className="loop-i" style={{ left: n.x + 10, top: n.y + h - 31 }} title={turns === undefined ? 'Iteration' : `${turns} turns`}>i</div>}
-      {isLoop(n) && turns !== undefined && <div className="turns" style={{ left: n.x + 12, top: n.y + h + 7 }}>{turns.toLocaleString('en')} turns</div>}
+      {going && <div className={`loop-going ${held ? 'held' : ''}`} style={{ left: n.x + 40, top: n.y + h - 31 }} title={held ? 'Paused' : 'This loop is running'}><Icon name="round" /></div>}
+      {isLoop(n) && turns !== undefined && <div className={`turns ${going ? 'going' : ''}`} style={{ left: n.x + 12, top: n.y + h + 7 }}>{turns.toLocaleString('en')} turns</div>}
       {n.kind === 'for' && <div className="loop-n" style={{ left: n.x + 10, top: n.y + 9 }}>N</div>}
       {n.kind === 'while' && <button className={`loop-stop ${n.props.go_on ? 'on' : ''}`} style={{ left: n.x + w - 32, top: n.y + h - 31 }} data-tip={n.props.go_on ? 'Continue if true|Click to change to: stop if true' : 'Stop if true|Click to change to: continue if true'} aria-label={n.props.go_on ? 'Continue if true' : 'Stop if true'}
         onPointerDown={(e) => { if (!get().wiring && !get().placing && !get().drawing) e.stopPropagation() }} onClick={turn} onContextMenu={(e) => openMenu(e, [{ text: 'Stop if true', ticked: !n.props.go_on, do: () => n.props.go_on && turn() }, { text: 'Continue if true', ticked: !!n.props.go_on, do: () => n.props.go_on || turn() }])}>

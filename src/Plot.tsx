@@ -36,7 +36,7 @@ export function Plot({ n }: { n: Node }) {
     // The engine thins curves out to the picture's width: more when zoomed.
     // Of a histogram it wants to know the bins.
     const want = n.kind === 'stat_graph' ? Math.max(1, Math.min(1000, n.props.bins ?? 20)) : Math.max(50, Math.round(Math.min(4e5, s.pw * dpr * s.fine)))
-    if (widths[n.id] !== want) { widths[n.id] = want; if (n.kind === 'stat_graph') requestAnimationFrame(refresh) }
+    if (widths[n.id] !== want) { widths[n.id] = want; if (n.kind === 'stat_graph') requestAnimationFrame(() => refresh()) }
   }, [chart, val, w, h, n.props, n.kind, n.id, zoom, mouse, from, spin, theme])
   // Other axes make the old piece meaningless.
   const { xlog, ylog, view } = n.props
@@ -47,7 +47,7 @@ export function Plot({ n }: { n: Node }) {
     const r = canvas.current!.getBoundingClientRect(), s = canvas.current!.clientWidth / r.width
     return { x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * s }
   }
-  const look = (b: Box | null) => { setZoom(b); requestAnimationFrame(refresh) }
+  const look = (b: Box | null) => { setZoom(b); requestAnimationFrame(() => refresh()) }
   /** The piece between two spots, in the axes' own numbers. */
   const piece = (a: Spot, b: Spot): Box | null => {
     const s = seen.current

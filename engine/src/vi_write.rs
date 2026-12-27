@@ -167,6 +167,8 @@ impl Types {
             }
             Type::Board => self.put(0x32, &[0xff; 4], name),
             Type::Serial => self.put(0x70, b"\0\x0e\x05Instr\0\0\x12\0\x80\x04\0\0\0\x01\0\x04\0\0\0\x01\0\0\0\0\0\0", name),
+            // LabVIEW has pictures only with its Vision module.
+            Type::Img => self.of(&Type::Str, name),
             Type::Task => self.put(0x70, b"\0\x15\x04Task\0\0\x01\0\x01\x05NIDAQ", name),
         }
     }

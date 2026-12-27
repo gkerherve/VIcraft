@@ -1,0 +1,350 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: find edges",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Picture",
+   "props": {
+    "style": "ring",
+    "rep": "i32",
+    "value": 1,
+    "min": 0,
+    "max": 3,
+    "items": "Letters, Coins, Grains, Particles"
+   },
+   "inputs": {},
+   "id": "which",
+   "kind": "num_control",
+   "x": 40,
+   "y": 81,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 200,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "img_sample",
+   "x": 141,
+   "y": 89
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 224,
+   "y": 40,
+   "w": 559,
+   "h": 273,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 69,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Smooth first by",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 1.5,
+    "min": 0,
+    "max": 5
+   },
+   "inputs": {},
+   "id": "s",
+   "kind": "num_control",
+   "x": 274,
+   "y": 111,
+   "panel": {
+    "x": 460,
+    "y": 98,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Least step",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 6,
+    "min": 1,
+    "max": 40
+   },
+   "inputs": {},
+   "id": "t",
+   "kind": "num_control",
+   "x": 274,
+   "y": 174,
+   "panel": {
+    "x": 460,
+    "y": 194,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "img_edges",
+   "x": 412,
+   "y": 104
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "colour": 16719904,
+    "strength": 1
+   },
+   "id": "n7",
+   "kind": "img_overlay",
+   "x": 513,
+   "y": 133
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Edges on the picture",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "view",
+   "kind": "img_view",
+   "x": 605,
+   "y": 140,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "How steep",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "sl",
+   "kind": "img_view",
+   "x": 504,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 364,
+    "w": 420,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 80
+   },
+   "id": "n10",
+   "kind": "wait",
+   "x": 274,
+   "y": 237
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 625,
+   "y": 237,
+   "panel": {
+    "x": 520,
+    "y": 294,
+    "w": 140,
+    "h": 60
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "which",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "picture"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n6",
+    "port": "image"
+   },
+   "bend": [
+    237,
+    88,
+    404
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "s",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "sigma"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "t",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "least"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n7",
+    "port": "image"
+   },
+   "bend": [
+    237,
+    88,
+    499
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "edges"
+   },
+   "to": {
+    "node": "n7",
+    "port": "where"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image out"
+   },
+   "to": {
+    "node": "view",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "slope"
+   },
+   "to": {
+    "node": "sl",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

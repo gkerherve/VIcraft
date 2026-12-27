@@ -1,0 +1,449 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: find circles",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Another picture",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 1,
+    "min": 1,
+    "max": 99
+   },
+   "inputs": {},
+   "id": "seed",
+   "kind": "num_control",
+   "x": 40,
+   "y": 145,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 200,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 1
+   },
+   "id": "n2",
+   "kind": "img_sample",
+   "x": 169,
+   "y": 123
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 252,
+   "y": 40,
+   "w": 622,
+   "h": 349,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 103,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Smallest radius",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 14,
+    "min": 5,
+    "max": 40
+   },
+   "inputs": {},
+   "id": "lo",
+   "kind": "num_control",
+   "x": 302,
+   "y": 165,
+   "panel": {
+    "x": 460,
+    "y": 104,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Largest radius",
+   "props": {
+    "style": "slider",
+    "rep": "dbl",
+    "value": 32,
+    "min": 5,
+    "max": 60
+   },
+   "inputs": {},
+   "id": "hi",
+   "kind": "num_control",
+   "x": 302,
+   "y": 228,
+   "panel": {
+    "x": 460,
+    "y": 200,
+    "w": 200,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "maxmin",
+   "x": 440,
+   "y": 173
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "img_circles",
+   "x": 523,
+   "y": 153
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width": 14,
+    "height": 14,
+    "colour": 51283,
+    "numbers": true,
+    "round": true
+   },
+   "id": "n8",
+   "kind": "img_mark",
+   "x": 643,
+   "y": 133
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Circles",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "view",
+   "kind": "img_view",
+   "x": 766,
+   "y": 160,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "How many",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_indicator",
+   "x": 654,
+   "y": 87,
+   "panel": {
+    "x": 460,
+    "y": 296,
+    "w": 200,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Radii",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "view": "histogram",
+    "bins": 20,
+    "xlabel": "Pixels"
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "stat_graph",
+   "x": 654,
+   "y": 250,
+   "panel": {
+    "x": 20,
+    "y": 364,
+    "w": 420,
+    "h": 200
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 200
+   },
+   "id": "n12",
+   "kind": "wait",
+   "x": 302,
+   "y": 313
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 716,
+   "y": 313,
+   "panel": {
+    "x": 520,
+    "y": 494,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "seed",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "seed"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "image"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "lo",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "hi",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n7",
+    "port": "image"
+   },
+   "bend": [
+    407
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "lo",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "smallest radius"
+   },
+   "bend": [
+    432
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "max"
+   },
+   "to": {
+    "node": "n7",
+    "port": "largest radius"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n8",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   },
+   "bend": [
+    615
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "image out"
+   },
+   "to": {
+    "node": "view",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "count"
+   },
+   "to": {
+    "node": "n",
+    "port": "value"
+   },
+   "bend": [
+    579
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "radius"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  }
+ ]
+}

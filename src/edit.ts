@@ -260,7 +260,7 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
 }
 export function freshLabel(d: Doc, n: Node) {
   const own = ({ stamp: 'Time', stamped: 'Time', hands: 'Clock', colour: 'Colour', swatch: 'Colour', enum: 'Choice', pathshown: 'Path', table: 'Table', lights: 'LEDs', columns: 'Bars', lines: 'List' } as Record<string, string>)[n.props.style]
-  const base = own ?? ({ wire_in: 'Input', wire_out: 'Output', num_control: 'Numeric', bool_control: String(n.props.style).startsWith('stop') ? 'Stop' : 'Boolean', str_control: ['path', 'folder'].includes(n.props.style) ? (n.props.style === 'path' ? 'File' : 'Folder') : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', decor: 'Decoration', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', cluster_control: 'Cluster', cluster_indicator: 'Cluster', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
+  const base = own ?? ({ wire_in: 'Input', wire_out: 'Output', img_view: 'Image', num_control: 'Numeric', bool_control: String(n.props.style).startsWith('stop') ? 'Stop' : 'Boolean', str_control: ['path', 'folder'].includes(n.props.style) ? (n.props.style === 'path' ? 'File' : 'Folder') : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', decor: 'Decoration', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', cluster_control: 'Cluster', cluster_indicator: 'Cluster', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
   if (!used.has(base)) return base
   let k = 2
@@ -269,6 +269,7 @@ export function freshLabel(d: Doc, n: Node) {
 }
 export function panelSize(n: Node): { w: number; h: number } {
   if (n.kind === 'chart' || n.kind.endsWith('graph')) return { w: 420, h: 240 }
+  if (n.kind === 'img_view') return { w: 420, h: 340 }
   if (n.kind === 'array_control') return { w: 130, h: 170 }
   if (n.kind.startsWith('cluster_')) return { w: 230, h: 40 + 34 * Math.max(3, parts(n.props.type).length) }
   const shape = sizeOf(n.kind, n.props.style ?? 'shown')
@@ -504,8 +505,8 @@ export function read(text: string): Doc {
   if (!['vicraft', 'klab'].includes(v?.format) || !Array.isArray(v.nodes) || !Array.isArray(v.wires)) throw new Error('This is not a VIcraft program.')
   if (v.version > 1) throw new Error('This program was made by a newer VIcraft.')
   const part = (p: any): Part => ({ name: p.name ?? 'Untitled', wires: p.wires, ...(isIcon(p.icon) ? { icon: p.icon } : {}), nodes: p.nodes.map((n: Partial<Node>) => ({ parent: null, frame: 0, label: '', props: {}, inputs: {}, ...n })) })
-  if (!v.subs) return part(v)
-  return refresh({ ...part(v), subs: Object.fromEntries(Object.entries(v.subs).map(([k, p]) => [k, part(p)])) })
+  if (!v.subs) return named(part(v))
+  return named(refresh({ ...part(v), subs: Object.fromEntries(Object.entries(v.subs).map(([k, p]) => [k, part(p)])) }))
 }
 
 /** A tunnel at nearly the height of what it is wired to goes there. */

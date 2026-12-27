@@ -11,7 +11,7 @@ pub fn is_input(kind: &str) -> bool {
     kind.ends_with("_control") || kind == "wire_in"
 }
 pub fn is_output(kind: &str) -> bool {
-    kind.ends_with("_indicator") || matches!(kind, "chart" | "graph" | "xy_graph" | "intensity_graph" | "stat_graph" | "wire_out")
+    kind.ends_with("_indicator") || matches!(kind, "chart" | "graph" | "xy_graph" | "intensity_graph" | "stat_graph" | "img_view" | "wire_out")
 }
 /// The node in the program as the user sees it.
 pub fn seen_as(id: &str) -> &str {

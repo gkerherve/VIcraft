@@ -12,6 +12,8 @@ pub enum Type {
     Board,
     /// A task of NI-DAQmx.
     Task,
+    /// A picture.
+    Img,
     Arr(Box<Type>),
     Cluster(Parts),
 }
@@ -95,6 +97,7 @@ impl Type {
             "serial" => Type::Serial,
             "board" => Type::Board,
             "task" => Type::Task,
+            "img" => Type::Img,
             _ if s.starts_with('{') => {
                 let (s, mut deep, mut from, mut parts, mut names) = (s.strip_prefix('{')?.strip_suffix('}')?, 0, 0, vec![], vec![]);
                 for (k, c) in s.char_indices().chain([(s.len(), ',')]) {
@@ -124,7 +127,7 @@ impl Type {
             Type::Bool => Value::Bool(false),
             Type::Str => Value::text(""),
             Type::Err => Value::Err(None),
-            Type::Serial | Type::Board | Type::Task => Value::Empty,
+            Type::Serial | Type::Board | Type::Task | Type::Img => Value::Empty,
             Type::Arr(t) => Value::array(t, vec![]),
             Type::Cluster(t) => Value::Group(Arc::new(t.iter().map(|t| t.blank()).collect())),
         }
@@ -139,6 +142,7 @@ impl Type {
             Type::Serial => "a serial port".into(),
             Type::Board => "an Arduino".into(),
             Type::Task => "a DAQmx task".into(),
+            Type::Img => "a picture".into(),
             Type::Arr(t) if t.item().is_some() => "a 2D array".into(),
             Type::Arr(t) => format!("an array of {}s", t.plain().split_once(' ').map_or("item", |s| s.1.split(" (").next().unwrap())),
             Type::Cluster(_) => "a cluster".into(),
@@ -158,6 +162,7 @@ impl fmt::Display for Type {
             Type::Serial => f.write_str("serial"),
             Type::Board => f.write_str("board"),
             Type::Task => f.write_str("task"),
+            Type::Img => f.write_str("img"),
             Type::Arr(t) => write!(f, "[{t}]"),
             Type::Cluster(p) => {
                 f.write_str("{")?;
@@ -194,6 +199,7 @@ pub enum Value {
     Ints(Arc<Vec<i32>>),
     List(Arc<Vec<Value>>),
     Group(Arc<Vec<Value>>),
+    Img(Arc<crate::image::Image>),
     Empty,
 }
 
@@ -307,7 +313,8 @@ impl Value {
             Value::Err(None) => json!("no error"),
             Value::Err(Some(e)) => json!(e.message),
             Value::Dev(k) => json!(format!("connection {}", k + 1)),
-            Value::Empty => json!("not a connection"),
+            Value::Img(m) => json!(format!("{} × {} pixels{}", m.w, m.h, if m.n == 3 { ", colour" } else { "" })),
+            Value::Empty => json!("nothing yet"),
             v => json!((0..v.len().min(200)).map(|k| v.item(k).unwrap().to_json()).collect::<Vec<_>>()),
         }
     }

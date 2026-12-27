@@ -5,6 +5,7 @@ import { type Opened, choose, pickProgram, readFile, call, openFile, saveFile, s
 import { ofExample, remember } from './startLink'
 import { named, read, tidy, write } from './edit'
 import { layWires } from './tidy'
+import { have, kept as keptPictures } from './images'
 import { findOther, inApp, listen, playing, role, send, subKey, windows } from './link'
 import { closeWindow, hearSubs, openWindow, showWindow, tellSubs } from './subLink'
 import { chain, insideKey, keyNow, partAt, putAt } from './subPlace'
@@ -32,6 +33,8 @@ export interface Live {
   values: Record<string, any>
   charts: Record<string, Trace[]>
   loops: Record<string, number>
+  /** Loops at work now. */
+  going?: string[]
   wires?: Record<string, any>
   lit?: string[]
   /** What Property Nodes have changed: control, property. */
@@ -173,7 +176,7 @@ export async function connectWindows(act: (name: string) => void) {
         return
       }
       case 'doc': taken = m.n; return m.join === 'quiet' ? quietly(() => m.doc) : edit(() => m.doc, m.join)
-      case 'value': taken = m.n; return keep(m.id, m.value)
+      case 'value': taken = m.n; return keep(m.id, m.value, m.prop)
       case 'select': return set({ selected: new Set(m.ids) })
       case 'message': return set({ message: m.text })
       case 'ask': case 'told': return void dispatchEvent(new CustomEvent(`klab-${m.t}`, { detail: m }))
@@ -318,8 +321,8 @@ export function quietly(f: (d: Doc) => Doc) {
   }
   set({ doc })
 }
-const keep = (id: string, value: any) =>
-  quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) }))
+const keep = (id: string, value: any, prop = 'value') =>
+  quietly((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, [prop]: value } } : n)) }))
 export function undo() {
   const doc = whole(state.past.at(-1))
   if (!doc) return
@@ -445,6 +448,12 @@ export function setProbes(probes: string[]) {
   set({ probes })
   call('watch', { level: level() }).catch(say)
 }
+/** The region drawn on a picture while the program runs. */
+export function setRegion(id: string, region: number[]) {
+  if (live.looks?.[id]?.region) setLive({ ...live, looks: { ...live.looks, [id]: { ...live.looks[id], region } } })
+  call('set', { id: `${id}\u001fregion`, value: region }).catch(say)
+  used(id, region, 'region')
+}
 /** A control was used. */
 export function setValue(id: string, value: any, latch = false) {
   if (state.running) {
@@ -452,10 +461,13 @@ export function setValue(id: string, value: any, latch = false) {
     call('set', { id, value }).catch(say)
   }
   if (latch) return
+  used(id, value)
+}
+function used(id: string, value: any, prop?: 'region') {
   if (role === 'panel') {
-    take({ doc: { ...state.doc, nodes: state.doc.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, value } } : n)) } })
-    send({ t: 'value', n: ++sent, id, value })
-  } else keep(id, value)
+    take({ doc: { ...state.doc, nodes: state.doc.nodes.map((n) => (n.id === id ? { ...n, props: { ...n.props, [prop ?? 'value']: value } } : n)) } })
+    send({ t: 'value', n: ++sent, id, value, prop })
+  } else keep(id, value, prop)
 }
 
 /** At the next picture; a covered window gets none, so then a little later. */
@@ -483,10 +495,14 @@ function film(flow: [string, any][]) {
 }
 /** The last value that set out from this output. */
 export const useShot = (at: string) => useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => shots.get(at))
+/** Pictures wanted once more, finer than before. */
+const again = new Set<string>()
 async function poll() {
   try {
-    const l = await call<Live | null>('snapshot', role === 'panel' || playing ? { widths, watch: false } : { charts: false })
+    const l = await call<Live | null>('snapshot', role === 'panel' || playing ? { widths, watch: false, have: have(live.values, again) } : { charts: false })
+    again.clear()
     if (l) {
+      l.values = keptPictures(live.values, l.values)
       if (role === 'diagram' && l.lit) l.lit = shine(l.lit)
       if (l.flow?.length) film(l.flow)
       setLive(l)
@@ -677,6 +693,7 @@ export async function findPorts() {
 }
 
 /** Asks once more for what the panel shows, as when a graph is zoomed. */
-export function refresh() {
+export function refresh(id?: string) {
+  if (id && live.values[id]) again.add(id)
   if (!state.running && Object.keys(live.values).length) poll()
 }

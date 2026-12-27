@@ -438,6 +438,6 @@ p.n("clock", "elapsed", 560, 400, "loop", inputs={"time target": 10}); p.n("stop
 p.n("sec", "num_indicator", 660, 455, "loop", "Seconds", dict(digits=1), panel=(460, 120, 130, 60)); p.n("w", "wait", 100, 420, "loop", inputs=dict(milliseconds=20))
 p.w("loop", "t.seconds>sin.x", "sin.sin x>sum.x", "chance.number>sum.y", "sum.x+y>diff.x", "old.value>diff.y", "diff.x−y>part.x", "share.value>part.y", "part.x×y>new.x", "old.value>new.y", "new.x+y>old.new value", "sum.x+y>both.element 0", "new.x+y>both.element 1", "both.cluster>g.value", "clock.time has elapsed>or.y", "stop.value>or.x", "or.result>loop.stop", "clock.elapsed time>sec.value"); p.save()
 
-import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples, code_examples, materials_examples  # noqa: they write theirs when read
+import data_examples, more_examples, maths_examples, signal_examples, cluster_examples, file_examples, code_examples, materials_examples, image_examples  # noqa: they write theirs when read
 import glob; data_examples.made.extend(sorted(glob.glob(os.path.join(HERE, "events-*.vicraft")))); data_examples.made.extend(os.path.join(HERE, f"{q}.vicraft") for q in ("local-stop", "feedback-smooth"))
 data_examples.neat()

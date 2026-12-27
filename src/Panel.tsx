@@ -16,6 +16,7 @@ import { flags, pulled, scales } from './art'
 import { type Carry, type Entry, palette } from './Toolbars'
 import { Picture } from './pictures'
 import { ticks } from './draw'
+import { ImageView } from './ImageView'
 import { Plot } from './Plot'
 import { edit, findPorts, get, set, setValue, toggleGrid, use, useLive, clusterAt } from './store'
 import { blank, isCluster, parts } from './clusters'
@@ -339,6 +340,8 @@ function Face({ n }: { n: Node }) {
     case 'cluster_control':
     case 'cluster_indicator':
       return <Cluster n={n} value={v} />
+    case 'img_view':
+      return <ImageView n={n} />
     default:
       return <Plot n={n} />
   }

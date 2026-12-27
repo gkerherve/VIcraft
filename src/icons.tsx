@@ -1,6 +1,8 @@
 // The small drawings on the buttons.
 const paths: Record<string, React.ReactNode> = {
   run: <path d="M3 6.2h6V3l6 5-6 5V9.8H3z" fill="currentColor" stroke="none" />,
+  running: <g className="dash" stroke="none" fill="currentColor"><path d="M6.500 5.700h3V2.500l6 5.500-6 5.500V10.300h-3z" /><path d="M4 5.700h1.600v4.600H4zM1.800 5.700H3.100v4.600H1.800zM.2 5.700H.9v4.600H.2z" /></g>,
+  round: <path d="M13.500 8A5.500 5.500 0 1 1 11.600 3.800M14 1.500V5h-3.500" strokeWidth="2" />,
   broken: <><path d="M1 6H5.800L4.600 7.700 6 8.600 4.800 10H1z" fill="currentColor" stroke="none" /><path d="M8 5H9.500V1.800L15.500 7 9.500 12.200V9H7L8.200 7.600 6.800 6.700z" transform="translate(0 1.200)" fill="currentColor" stroke="none" /></>,
   pause: <path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor" stroke="none" />,
   stop: <path d="M5.4 2h5.2L14 5.4v5.2L10.6 14H5.4L2 10.6V5.4z" fill="currentColor" stroke="none" />,

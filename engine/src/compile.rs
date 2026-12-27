@@ -642,6 +642,7 @@ impl Builder<'_> {
                 let draw = match kind {
                     "graph" | "xy_graph" => Draw::Curves,
                     "intensity_graph" => Draw::Grid,
+                    "img_view" => Draw::Picture,
                     "stat_graph" => Draw::Groups,
                     _ => Draw::Plain,
                 };
@@ -688,6 +689,8 @@ impl Builder<'_> {
             None => "Right-click this Property Node and choose which control or indicator it belongs to.",
             Some(_) if crate::looks::type_of(n).is_none() => "Right-click this Property Node and choose a property.",
             Some(k) => {
+                // The region is drawn with the mouse while the program runs.
+                if n.text("prop") == "region" { let key = crate::looks::key(n); if !self.done.panel.lists.iter().any(|l| l.0 == key) { self.done.panel.lists.push((key, Type::Dbl.arr())) } }
                 let s = self.done.panel.val(&crate::looks::key(n), crate::looks::start(&self.g.nodes[k], n.text("prop")), crate::looks::draw(self.g, n));
                 return if n.kind == "prop_get" { Op::ReadVal(s) } else { Op::ShowVal(s) };
             }

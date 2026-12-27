@@ -7,13 +7,14 @@ import { get, showOther, toggleGrid, togglePalette, use } from './store'
 
 export function RunBar({ act, step }: { act: (name: string) => void; step?: boolean }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
-  const start = broken && !running ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}|Click to go to what is wrong.` : paused ? 'Go on|Goes on from where it was paused.' : 'Start|Runs the program. Ctrl+R'
+  const start = broken && !running ? `Cannot run: ${broken} problem${broken > 1 ? 's' : ''}|Click to go to what is wrong.` : paused ? 'Go on|Goes on from where it was paused.' : running ? 'Running|The program is at work. The red button ends it.' : 'Start|Runs the program. Ctrl+R'
   return (
     <>
-      <button className={`run ${broken && !running ? 'broken' : ''} ${running && !paused ? 'on' : ''}`} disabled={running && !paused} onClick={() => act(paused ? 'pause' : 'run')} data-tip={start} aria-label={start.split('|')[0]}><Icon name={broken && !running ? 'broken' : 'run'} /></button>
+      <button className={`run ${broken && !running ? 'broken' : ''} ${running && !paused ? 'on' : ''}`} disabled={running && !paused} onClick={() => act(paused ? 'pause' : 'run')} data-tip={start} aria-label={start.split('|')[0]}><Icon name={broken && !running ? 'broken' : running && !paused ? 'running' : 'run'} /></button>
       <button className={`pause ${paused ? 'on' : ''}`} aria-pressed={paused} disabled={!running} onClick={() => act('pause')} data-tip="Pause|Holds the program where it is. Outputs stay as they are. Click again to go on." aria-label="Pause"><Icon name="pause" /></button>
       {step && <button className="step" disabled={!paused} onClick={() => act('step')} data-tip="Step|While paused: runs one block, then pauses again. F10" aria-label="Step"><Icon name="step" /></button>}
       <button className="abort" disabled={!running} onClick={() => act('abort')} data-tip="Stop|Ends the program at once. Ctrl+." aria-label="Stop"><Icon name="stop" /></button>
+      {running && <div className={`working ${paused ? 'held' : ''}`} aria-hidden="true"><i /></div>}
     </>
   )
 }

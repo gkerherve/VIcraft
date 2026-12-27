@@ -1,0 +1,768 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Images: follow many particles",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 2,
+    "noise": 4
+   },
+   "id": "n1",
+   "kind": "img_camera",
+   "x": 117,
+   "y": 138
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n2",
+   "kind": "num_const",
+   "x": 40,
+   "y": 132
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "diameter": 9,
+    "least": 15
+   },
+   "id": "n3",
+   "kind": "img_spots",
+   "x": 200,
+   "y": 137
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop4",
+   "kind": "while",
+   "x": 302,
+   "y": 40,
+   "w": 959.2,
+   "h": 369,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 112,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 128,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "mul",
+   "x": 439,
+   "y": 147
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.03,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "num_const",
+   "x": 352,
+   "y": 162
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "picture": 2,
+    "noise": 4
+   },
+   "id": "n7",
+   "kind": "img_camera",
+   "x": 518,
+   "y": 159
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "diameter": 9,
+    "least": 15
+   },
+   "id": "n8",
+   "kind": "img_spots",
+   "x": 601,
+   "y": 158
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "reach": 10
+   },
+   "id": "n9",
+   "kind": "img_link",
+   "x": 727,
+   "y": 146
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "width": 13,
+    "height": 13,
+    "colour": 51283,
+    "numbers": false,
+    "round": true
+   },
+   "id": "n10",
+   "kind": "img_mark",
+   "x": 712,
+   "y": 216
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "times": 6,
+    "colour": 16742912
+   },
+   "id": "n11",
+   "kind": "img_arrows",
+   "x": 862,
+   "y": 140
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Each particle and where it goes",
+   "props": {
+    "region": []
+   },
+   "inputs": {},
+   "id": "view",
+   "kind": "img_view",
+   "x": 1013,
+   "y": 162,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 420,
+    "h": 330
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Particles",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_indicator",
+   "x": 723,
+   "y": 100,
+   "panel": {
+    "x": 460,
+    "y": 20,
+    "w": 180,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Known from before",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "m",
+   "kind": "num_indicator",
+   "x": 868,
+   "y": 247,
+   "panel": {
+    "x": 460,
+    "y": 90,
+    "w": 180,
+    "h": 60
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "bundle",
+   "x": 877,
+   "y": 80
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Steps since the last picture",
+   "props": {
+    "auto": false,
+    "min": -4,
+    "max": 4,
+    "looks": "points",
+    "look": "points",
+    "xauto": false,
+    "xmin": -4,
+    "xmax": 4,
+    "xlabel": "Pixels",
+    "ylabel": "Pixels"
+   },
+   "inputs": {},
+   "id": "g",
+   "kind": "xy_graph",
+   "x": 1013,
+   "y": 87,
+   "panel": {
+    "x": 460,
+    "y": 164,
+    "w": 300,
+    "h": 280
+   }
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n17",
+   "kind": "wait",
+   "x": 352,
+   "y": 333
+  },
+  {
+   "parent": "loop4",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1103.2,
+   "y": 333,
+   "panel": {
+    "x": 20,
+    "y": 374,
+    "w": 140,
+    "h": 70
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "value"
+   },
+   "to": {
+    "node": "n1",
+    "port": "time s"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "image"
+   },
+   "to": {
+    "node": "n3",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "x"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "y"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "i"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   },
+   "bend": [
+    340
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n7",
+    "port": "time s"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image"
+   },
+   "to": {
+    "node": "n8",
+    "port": "image"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t0:put"
+   },
+   "bend": [
+    689,
+    64,
+    1246.2
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "y"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "t1:put"
+   },
+   "bend": [
+    671,
+    300,
+    1246.2
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x before"
+   },
+   "bend": [
+    317,
+    136,
+    719
+   ],
+   "auto": true
+  },
+  {
+   "id": "w12",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "loop4",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y before"
+   },
+   "bend": [
+    323,
+    130,
+    713
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x now"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y now"
+   },
+   "bend": [
+    699
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "image"
+   },
+   "to": {
+    "node": "n10",
+    "port": "image"
+   },
+   "bend": [
+    594
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   },
+   "bend": [
+    699
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "image out"
+   },
+   "to": {
+    "node": "n11",
+    "port": "image"
+   },
+   "bend": [
+    840
+   ],
+   "auto": true
+  },
+  {
+   "id": "w19",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   },
+   "bend": [
+    689,
+    142,
+    854
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "y"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   },
+   "bend": [
+    689,
+    200,
+    854
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "dx"
+   },
+   "to": {
+    "node": "n11",
+    "port": "dx"
+   },
+   "bend": [
+    831
+   ],
+   "auto": true
+  },
+  {
+   "id": "w22",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "dy"
+   },
+   "to": {
+    "node": "n11",
+    "port": "dy"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "image out"
+   },
+   "to": {
+    "node": "view",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "count"
+   },
+   "to": {
+    "node": "n",
+    "port": "value"
+   },
+   "bend": [
+    657
+   ],
+   "auto": true
+  },
+  {
+   "id": "w25",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "count"
+   },
+   "to": {
+    "node": "m",
+    "port": "value"
+   },
+   "bend": [
+    801
+   ],
+   "auto": true
+  },
+  {
+   "id": "w26",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "dx"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 0"
+   },
+   "bend": [
+    819
+   ],
+   "auto": true
+  },
+  {
+   "id": "w27",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "dy"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 1"
+   },
+   "bend": [
+    825
+   ],
+   "auto": true
+  },
+  {
+   "id": "w28",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "g",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w29",
+   "parent": "loop4",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop4",
+    "port": "stop"
+   }
+  }
+ ]
+}

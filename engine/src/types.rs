@@ -243,7 +243,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
 
 /// Whether it can be written down and read again: no connection to a device.
 fn written(t: &Type) -> bool {
-    match t { Type::Err | Type::Serial | Type::Board | Type::Task => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
+    match t { Type::Err | Type::Serial | Type::Board | Type::Task | Type::Img => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
 }
 /// The text of a Formula Node, read for what is wired to it.
 pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, String> {

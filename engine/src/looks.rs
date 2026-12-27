@@ -33,6 +33,7 @@ pub fn start(of: &Node, prop: &str) -> Value {
     let words = |s: &str| Value::array(&Type::Str, s.split(',').map(|t| Value::text(t.trim().to_string())).filter(|t| !t.str().is_empty()).collect());
     match prop {
         "visible" => Value::Bool(true),
+        "region" => Value::from_json(&Type::Dbl.arr(), of.props.get("region").unwrap_or(&serde_json::Value::Null)),
         "blink" => Value::Bool(false),
         "disabled" => Value::Int(0),
         "colour" => Value::Int(i32::from_str_radix(of.text("tone").trim_start_matches('#'), 16).unwrap_or(0)),
