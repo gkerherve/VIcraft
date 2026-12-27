@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { role } from './link'
-import { get, toggleGrid, togglePalette, use } from './store'
+import { get, showOther, toggleGrid, togglePalette, use } from './store'
 
 export function RunBar({ act, step }: { act: (name: string) => void; step?: boolean }) {
   const running = use((s) => s.running), paused = use((s) => s.paused), broken = use((s) => s.problems.length)
@@ -16,6 +16,12 @@ export function RunBar({ act, step }: { act: (name: string) => void; step?: bool
       <button className="abort" disabled={!running} onClick={() => act('abort')} data-tip="Stop|Ends the program at once. Ctrl+." aria-label="Stop"><Icon name="stop" /></button>
     </>
   )
+}
+
+/** Brings the other window of the program to the front: first in both bars. */
+export function OtherButton() {
+  const name = role === 'panel' ? 'Block Diagram' : 'Front Panel'
+  return <button onClick={() => void showOther()} data-tip={`Show the ${name}|Ctrl+E`} aria-label={name}><Icon name={role === 'panel' ? 'diagram' : 'panel'} /></button>
 }
 
 /** Each window has its own grid. Alt moves freely while it is on. */

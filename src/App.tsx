@@ -17,7 +17,7 @@ import { PanelView, Shades } from './Panel'
 import { Icon } from './icons'
 import { Probes } from './Probes'
 import { cleanUp } from './tidy'
-import { GridButton, PaletteButton, RunBar, Tip } from './RunBar'
+import { GridButton, PaletteButton, RunBar, Tip, OtherButton } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
 import { toolsWindow } from './toolsLink'
@@ -32,6 +32,8 @@ function Toolbar() {
   const name = use((s) => s.doc.name), changed = use(dirty), past = use((s) => s.past.length), future = use((s) => s.future.length)
   return (
     <header>
+      <OtherButton />
+      <hr />
       <RunBar act={act} step />
       <button className={highlight ? 'on bulb' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} data-tip="Highlight execution|Runs slowly, and shows each value travel along its wire. The lamp is lit while it is on." aria-label="Highlight execution"><Icon name="light" /></button>
       <hr />
@@ -48,7 +50,6 @@ function Toolbar() {
       {!subKey && <select value="" aria-label="Examples" onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>}
       <IconButton />
       <span className="name"><b>{product}</b> · {name}{changed ? ' *' : ''}{subKey && of && <small> in {of}</small>}</span>
-      <button onClick={() => showOther()} data-tip="Show the Front Panel|Ctrl+E" aria-label="Front Panel"><Icon name="panel" /></button>
       <button onClick={() => fitWindows()} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
   )
@@ -192,7 +193,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView /><Ask /><Building />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><OtherButton /><hr /><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /></header><Shades /><PanelView /><Ask /><Building />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />
