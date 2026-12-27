@@ -92,7 +92,10 @@ fn commands() {
     assert_eq!(exec("echo hello", json!({}), None).unwrap(), json!(["hello\n", "", 0.0]));
     assert_eq!(exec("exit 3", json!({}), None).unwrap()[2], json!(3.0));
     assert!(exec("", json!({}), None).unwrap_err().contains("no command"));
-    assert!(exec("echo a", json!({"folder": "/no/such/folder"}), None).unwrap_err().contains("no folder"));
+    // On Windows a whole path begins with a drive.
+    let nowhere = if cfg!(windows) { "C:\\no\\such\\folder" } else { "/no/such/folder" };
+    let e = exec("echo a", json!({"folder": nowhere}), None).unwrap_err();
+    assert!(e.contains("no folder"), "{e}");
     assert_eq!(exec("sort", json!({"standard input": "b\na\n"}), None).unwrap()[0], json!("a\nb\n"));
     let from = Instant::now();
     let long = if cfg!(windows) { "ping -n 30 127.0.0.1" } else { "sleep 30; echo x" };
