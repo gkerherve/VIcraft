@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 87, title: 'Menus that reach beyond the window', points: ['A right-click menu with no room in its window, such as the properties of a Property Node in a small window, now opens as a menu of the system, which may go beyond the window. Menus with fields, colours or icons stay as they were.'] },
   { version: 86, title: 'LabVIEW through and through, and NI Vision blocks', points: [
     'The LabVIEW theme now goes all the way. On the front panel a control stands on the grey panel itself, with no card behind it: white fields with their arrows on the left, grey indicators, grey buttons, dark green lamps, black graphs with white, red and green curves. On the block diagram nodes are flat with a thin black line, terminals are white with a thick line for a control and a thin one for an indicator, Boolean wires are dotted, and every structure is grey.',
     'VIs that use NI Vision open further: IMAQ Extract, Find Edge, Match Pattern, Lines Intersection and RGB to Color have blocks of their own, and the ROI of an image display is the region drawn on it.',

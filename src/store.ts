@@ -45,7 +45,7 @@ export interface Live {
   /** Values that have just set out along their wires ("node:port"). */
   flow?: [string, any][]
 }
-export interface Menu { x: number; y: number; items: (MenuItem | null)[] }
+export interface Menu { x: number; y: number; items: (MenuItem | null)[]; /** Drawn in the window even without room: the system's menu could not be shown. */ inside?: boolean }
 export interface MenuItem {
   text: string
   do?: () => void

@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type MenuItem, set, use } from './store'
 import { Sign, signOf } from './signs'
 import { Face, Icons, among } from './Toolbars'
+import { inApp } from './link'
+import { fits, plain, popup } from './nativeMenu'
 
 const close = () => set({ menu: null })
 type Spot = { x: number; y: number; /** Where it ends instead, if there is no room to the right. */ left?: number }
@@ -115,6 +117,13 @@ function List({ items, at, title, enter }: { items: (MenuItem | null)[]; at: Spo
 
 export function MenuView() {
   const m = use((s) => s.menu)
-  if (!m) return null
+  // With no room in the window it is the system's own menu, which may reach beyond it.
+  const out = !!m && inApp && !m.inside && plain(m.items) && !fits(m.items, (i) => !!signOf(i), innerWidth, innerHeight)
+  useEffect(() => {
+    if (!out || !m) return
+    close()
+    popup(m.items).catch(() => set({ menu: { ...m, inside: true } }))
+  }, [out, m])
+  if (!m || out) return null
   return <div className="shade" onPointerDown={close} onContextMenu={(e) => (e.preventDefault(), close())}><List key={`${m.x},${m.y}`} items={m.items} at={m} /></div>
 }
