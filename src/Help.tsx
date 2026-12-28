@@ -4,7 +4,7 @@ import { type PointerEvent as RPointer, useEffect, useLayoutEffect, useRef, useS
 import { brief, fitting } from './Diagram'
 import { about } from './describe'
 import { Icon } from './icons'
-import { inApp, role } from './link'
+import { inApp, onMac, role } from './link'
 import { type Node, type Port, inputs, look, outputs, pin, spec, typeName } from './model'
 import { Picture, hasPicture, isShape } from './pictures'
 import { toggleHelp, use, useLive } from './store'
@@ -130,6 +130,10 @@ export function Help() {
   )
 }
 export function HelpButton() {
+  if (onMac) return null
+  return <HelpButtonHere />
+}
+function HelpButtonHere() {
   const on = use((s) => s.help)
   return <button className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggleHelp()} data-tip="Help window|Tells what you point at, with its inputs and outputs. Ctrl+H" aria-label="Help window"><Icon name="help" /></button>
 }

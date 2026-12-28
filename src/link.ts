@@ -5,6 +5,8 @@ import type { Problem } from './store'
 
 export const role: 'panel' | 'diagram' = (new URLSearchParams(location.search).has('panel') || new URLSearchParams(location.search).get('palette') === 'panel') ? 'panel' : 'diagram'
 export const inApp = '__TAURI_INTERNALS__' in window
+/** On a Mac the app has Help in the title bar of each window. */
+export const onMac = inApp && /Mac/.test(navigator.userAgent)
 /** This window is for a sub-VI: its key (see subLink.ts). "" in the program's own windows. */
 export const subKey = new URLSearchParams(location.search).get('sub') ?? ''
 /** An application built from a program: only its front panel, to be used and not changed. */

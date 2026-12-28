@@ -49,7 +49,7 @@ function Toolbar() {
       <button onClick={() => act('save')} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
       {!subKey && <select value="" aria-label="Examples" onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>}
       <IconButton />
-      <span className="name"><b>{product}</b> · {name}{changed ? ' *' : ''}{subKey && of && <small> in {of}</small>}</span>
+      {/* In the app the window's title says it. */}<span className="name">{!inApp && <><b>{product}</b> · {name}{changed ? ' *' : ''}{subKey && of && <small> in {of}</small>}</>}</span>
       <OtherButton />
       <button onClick={() => fitWindows()} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
     </header>
@@ -191,7 +191,7 @@ export function App() {
     if (!inApp) addEventListener('beforeunload', leave)
     return () => { removeEventListener('keydown', keys); removeEventListener('beforeunload', leave) }
   }, [])
-  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name"><b>{product}</b> · {name}</span><HelpButton /><PaletteButton /><GridButton /><OtherButton /></header><Shades /><PanelView /><Ask /><Building />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
+  if (role === 'panel') return <><header className="plain"><RunBar act={act} /><span className="name">{!inApp && <><b>{product}</b> · {name}</>}</span><HelpButton /><PaletteButton /><OtherButton /></header><Shades /><PanelView /><Ask /><Building />{inApp ? <PaletteLink /> : palette && <Palette />}{help && <Help />}<StatusBar /><Problems /><MenuView /><Tip /></>
   return (
     <>
       <Toolbar />

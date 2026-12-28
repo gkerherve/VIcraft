@@ -3,6 +3,7 @@
 
 mod picture;
 mod tools;
+mod titlebar;
 
 use vicraft_engine::api::App;
 use serde_json::Value;
@@ -460,7 +461,14 @@ fn main() {
                         _ => Ok(()),
                     };
                 }
-                WindowEvent::Focused(on) => tools::focused(w.app_handle(), w.label(), *on),
+                WindowEvent::Focused(on) => {
+                    // Help in the title bar of a program's windows, on a Mac.
+                    #[cfg(target_os = "macos")]
+                    if *on && (matches!(w.label(), "main" | "panel") || w.label().starts_with("sub")) && let Some(q) = w.app_handle().get_webview_window(w.label()) {
+                        let _ = w.app_handle().run_on_main_thread(move || titlebar::add(&q));
+                    }
+                    tools::focused(w.app_handle(), w.label(), *on)
+                }
                 WindowEvent::Moved(_) => tools::moved(w.app_handle(), w.label()),
                 _ => {}
             }
