@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 89, title: 'The palette comes to the pointer', points: ['In the app a right click on an empty place of the front panel or the block diagram brings the palette itself to the pointer, as in LabVIEW. It is a window of its own, so it and its groups may reach beyond the window you work in. Pick something, click elsewhere or press Escape and it goes back to where it was. Shift and a right click gives the menu inside the window, as before.'] },
   { version: 88, title: 'A slimmer toolbar', points: ['The name and version are no longer in the toolbar: the title of the window says them. On a Mac, Help is a button at the right of the title bar. Snap to Grid has left the toolbar of the front panel; it is in the View menu (Ctrl+G).'] },
   { version: 87, title: 'Menus that reach beyond the window', points: ['A right-click menu with no room in its window, such as the properties of a Property Node in a small window, now opens as a menu of the system, which may go beyond the window. Menus with fields, colours or icons stay as they were.'] },
   { version: 86, title: 'LabVIEW through and through, and NI Vision blocks', points: [

@@ -8,6 +8,7 @@ import { addOnPanel, toGrid } from './edit'
 import { pickPath } from './api'
 import { fromLine, isList, many, one, toLine } from './lists'
 import { findOther, inApp, playing } from './link'
+import { toolsWindow } from './toolsLink'
 import { format, parse } from './format'
 import { dressed, type Looks } from './looks'
 import { looksMenu, settings, localMenu, turnMenu } from './settings'
@@ -454,6 +455,7 @@ export function PanelView() {
         if (get().running || playing) return e.preventDefault()
         const box = e.currentTarget, r = box.getBoundingClientRect(), x = e.clientX - r.left + box.scrollLeft, y = e.clientY - r.top + box.scrollTop
         const [px, py] = get().grid ? [x + toGrid(x, 0), y + toGrid(y, 0)] : [x, y].map(Math.round)
+        if (inApp && !e.shiftKey) { e.preventDefault(); return void toolsWindow('summon') }
         openMenu(e, [...palette(true, (q) => edit((d) => { const [next, n] = addOnPanel(d, q.kind, q.props, px, py); set({ selected: new Set([n.id]) }); return next })), null, looksMenu(), { text: 'Snap to grid', ticked: grid, do: toggleGrid }])
       }}>
       {shown.map((n) => <Widget key={`${name}/${n.id}`} n={n} />)}

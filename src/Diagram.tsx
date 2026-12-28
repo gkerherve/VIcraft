@@ -4,7 +4,8 @@ import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
 import { type Doc, isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
 import { blank, chosen, inShort, isCluster, parts } from './clusters'
-import { findOther } from './link'
+import { findOther, inApp } from './link'
+import { toolsWindow } from './toolsLink'
 import { Icon } from './icons'
 import { Picture, hasPicture, isShape } from './pictures'
 import { layWires } from './tidy'
@@ -663,6 +664,8 @@ export function DiagramView() {
             null, { text: 'Let go of the wire', do: () => set({ wiring: null }) },
           ])
         }
+        // In the app the palette itself comes to the pointer, as a window that may reach beyond this one. With Shift: the menu, here.
+        if (inApp && !e.shiftKey) { e.preventDefault(); return void toolsWindow('summon') }
         openMenu(e, [
           ...palette(false, (q) => { if (!isStructure({ kind: q.kind })) return put(q, at); edit((d) => { const [next, n] = E.addStructure(d, q.kind, { x: at.x, y: at.y, w: 320, h: 220 }); set({ selected: new Set([n.id]) }); return next }) }), null,
           { text: 'Create sub-VI from selection', off: !get().selected.size, do: createSub }, { text: 'Select all', do: () => set({ selected: new Set(get().doc.nodes.map((n) => n.id)) }) },

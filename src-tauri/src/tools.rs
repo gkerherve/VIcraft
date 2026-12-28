@@ -28,6 +28,8 @@ struct Win {
     lifted: Option<f64>,
     /// A group that stays when another is opened.
     pinned: bool,
+    /// Called to the pointer by a right click: whether it was open before, and where.
+    summoned: Option<(bool, Option<(f64, f64)>)>,
 }
 #[derive(Default)]
 struct Now {
@@ -373,6 +375,36 @@ pub async fn palette(app: AppHandle, window: WebviewWindow, what: String, x: f64
             now(&app, |n| n.of(HELP).open = what == "help-show");
             sync(&app);
             Ok(())
+        }
+        // As in LabVIEW: a right click on an empty place brings the palette to the pointer, where it may reach beyond the window.
+        "summon" => (|| {
+            let (c, f) = (app.cursor_position()?, own.scale_factor()?);
+            let (mut px, mut py) = (c.x / f + 2.0, c.y / f + 2.0);
+            if let Ok(Some(m)) = app.monitor_from_point(c.x, c.y) {
+                let (at, size): (LogicalPosition<f64>, LogicalSize<f64>) = (m.position().to_logical(m.scale_factor()), m.size().to_logical(m.scale_factor()));
+                let high = own.outer_size().map(|s| s.to_logical::<f64>(f).height).unwrap_or(300.0);
+                px = px.min(at.x + size.width - WIDTH - 4.0).max(at.x);
+                py = py.min(at.y + size.height - high - 8.0).max(at.y);
+            }
+            let back = place(&own).map(|p| (p.x, p.y));
+            now(&app, |n| {
+                let w = n.of(&first(k));
+                if w.summoned.is_none() { w.summoned = Some((w.open, back)); }
+                w.open = true;
+            });
+            own.set_position(LogicalPosition::new(px, py))?;
+            sync(&app);
+            Ok(())
+        })(),
+        // Something was picked, or the click went elsewhere: back to where it was, or away.
+        "dismiss" => {
+            let Some((open, back)) = now(&app, |n| n.of(&first(k)).summoned.take()) else { return Ok(()) };
+            now(&app, |n| {
+                n.of(&first(k)).open = open;
+                if !open { n.loose(k).iter().for_each(|l| n.of(l).open = false); }
+            });
+            sync(&app);
+            match back { Some((x, y)) => own.set_position(LogicalPosition::new(x, y)), None => Ok(()) }
         }
         "front" => key(&app, &owner),
         "group" => {

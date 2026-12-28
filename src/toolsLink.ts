@@ -52,6 +52,12 @@ export async function hearTold(f: (m: Told) => void) {
   if (inApp) await (await import('@tauri-apps/api/webviewWindow')).getCurrentWebviewWindow().listen<Told>('told', (e) => f(e.payload))
 }
 /** What only the app can do for the palette's window. */
-export async function toolsWindow(what: 'show' | 'hide' | 'find' | 'front' | 'grab' | 'move' | 'size' | 'drag' | 'drop' | 'group' | 'pin' | 'shut' | 'help-show' | 'help-hide', x = 0, y = 0, tool?: Tool | { group: string; n: number }) {
+export async function toolsWindow(what: 'show' | 'hide' | 'summon' | 'dismiss' | 'find' | 'front' | 'grab' | 'move' | 'size' | 'drag' | 'drop' | 'group' | 'pin' | 'shut' | 'help-show' | 'help-hide', x = 0, y = 0, tool?: Tool | { group: string; n: number }) {
   if (inApp) await (await import('@tauri-apps/api/core')).invoke('palette', { what, x, y, tool })
+}
+
+// A palette called to the pointer by a right click goes back when the click goes elsewhere, or with Escape.
+if (inApp && !alone) {
+  addEventListener('pointerdown', (e) => { if (e.button === 0) void toolsWindow('dismiss') }, true)
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') void toolsWindow('dismiss') }, true)
 }

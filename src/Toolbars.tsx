@@ -180,7 +180,7 @@ export function Palette({ out, pointed = '', only }: { out?: Shown; pointed?: st
     el.onpointerup = () => { el.onpointermove = null; el.onpointerup = null; setAt((p) => (localStorage.setItem(placeKey, JSON.stringify(p)), p)) }
   }
   const ok = (e: Entry) => fits(e, panel)
-  const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('front')) : pick(e))
+  const place = (e: Entry) => (out ? (tellTools({ do: 'pick', tool: toolOf(e) }), toolsWindow('dismiss'), toolsWindow('front')) : pick(e))
   const some = use((s) => s.selected.size > 0) || !!out?.some, running = use((s) => s.running) || !!out?.running
   const doc = use((s) => s.doc), within = use((s) => s.within)
   const mine = panel ? [] : out ? out.subs.map(([k, name, icon]) => subEntry(k, name, icon)) : ownSubs(doc, within)
