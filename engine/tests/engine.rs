@@ -985,3 +985,14 @@ fn a_sub_vi_remembers_between_calls() {
     // A new run starts afresh.
     assert_eq!(finish(main)["values"]["o3"], 7.0);
 }
+
+#[test]
+fn arithmetic_on_clusters_of_numbers() {
+    // As in LabVIEW: a cluster plus a cluster goes element by element, and a number is taken from each.
+    let v = values(&[
+        ("a", "cluster_const", "", json!({"type": "{x:dbl,y:dbl}", "value": [1, 2]})), ("b", "cluster_const", "", json!({"type": "{x:dbl,y:dbl}", "value": [10, 20]})),
+        ("one", "num_const", "", n(1.0)), ("add", "add", "", none()), ("sub", "sub", "", none()), ("u", "unbundle", "", json!({"n": 2})),
+        ("ox", "num_indicator", "", none()), ("oy", "num_indicator", "", none()),
+    ], &["a.value>add.x", "b.value>add.y", "add.x+y>sub.x", "one.value>sub.y", "sub.x−y>u.cluster", "u.element 0>ox.value", "u.element 1>oy.value"]);
+    assert_eq!((v["ox"].as_f64(), v["oy"].as_f64()), (Some(10.0), Some(21.0)));
+}

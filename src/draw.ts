@@ -18,12 +18,14 @@ const themes = {
   dark: { back: '#10151c', grid: '#26303c', text: '#a3b2c3', strong: '#eef3f8' },
   light: { back: '#ffffff', grid: '#e4e7ea', text: '#5c6570', strong: '#191919' },
 }
-export type PlotColours = typeof themes.dark
+/** `lines`: the colours of the curves, where the theme has its own. */
+export type PlotColours = typeof themes.dark & { lines?: string[] }
 let around: 'dark' | 'light' = 'light', own: PlotColours | undefined
 /** The theme of the whole program, which plots without one of their own follow. */
 export const plotsIn = (dark: boolean, colours?: PlotColours) => { around = dark ? 'dark' : 'light'; own = colours }
 export const mode = (p: Props): 'dark' | 'light' => (p.theme === 'light' || p.theme === 'dark' ? p.theme : around)
-export const swatches = (p: Props) => inks[mode(p)]
+/** The colours curves take in turn: the theme's own, unless the graph has chosen light or dark for itself. */
+export const swatches = (p: Props) => (p.theme === 'light' || p.theme === 'dark' ? undefined : own?.lines) ?? inks[mode(p)]
 
 export interface Curve { name?: string; look?: string; colour?: string; width?: number; dash?: string; marker?: string; size?: number; right?: boolean; hide?: boolean }
 const list = (s: unknown) => String(s ?? '').split(',').map((q) => q.trim())
@@ -32,7 +34,7 @@ export function curve(p: Props, k: number): Required<Omit<Curve, 'name'>> & { na
   const own: Curve = p.curves?.[k] ?? {}, names = list(p.names), all = list(p.looks)
   let look = own.look ?? p.look ?? all[k] ?? all[all.length - 1] ?? ''
   if (!looks.some((l) => l[0] === look)) look = look.includes('bar') ? 'bars' : look.includes('point') ? 'points' : 'line'
-  return { name: own.name || names[k] || '', look, colour: own.colour || inks[mode(p)][k % 8], width: own.width ?? 1.6, dash: own.dash ?? 'solid', marker: own.marker ?? 'circle', size: own.size ?? 7, right: !!own.right, hide: !!own.hide }
+  return { name: own.name || names[k] || '', look, colour: own.colour || swatches(p)[k % swatches(p).length], width: own.width ?? 1.6, dash: own.dash ?? 'solid', marker: own.marker ?? 'circle', size: own.size ?? 7, right: !!own.right, hide: !!own.hide }
 }
 
 /** Round steps for an axis. */

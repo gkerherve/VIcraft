@@ -883,3 +883,103 @@ fn ring(mut m: Image, x: f64, y: f64, r: f64, c: [f32; 3]) -> Image {
     for q in clip(y - r - 2.0, m.h)..clip(y + r + 3.0, m.h) { for p in clip(x - r - 2.0, m.w)..clip(x + r + 3.0, m.w) { let part = 1.2 - ((p as f64 - x).hypot(q as f64 - y) - r).abs(); if part > 0.0 { dot(&mut m, p, q, c, part.min(1.0) as f32) } } }
     m
 }
+
+// ---- As NI Vision gives them, for VIs that came from LabVIEW ----
+
+fn group(v: Vec<Value>) -> Value { Value::Group(Arc::new(v)) }
+fn point(x: f64, y: f64) -> Value { group(vec![n(x), n(y)]) }
+fn xy(v: &Value) -> (f64, f64) { let q = v.items(); (q.first().map_or(f64::NAN, Value::num), q.get(1).map_or(f64::NAN, Value::num)) }
+/// Left, top, right and bottom of an ROI (its first element) or of a plain rectangle.
+fn rect(v: &Value) -> Option<[f64; 4]> {
+    let r = match v { Value::Group(g) => g.first().map(|q| q.floats().into_owned()).unwrap_or_default(), v => v.floats().into_owned() };
+    (r.len() >= 4 && r[2] > r[0] && r[3] > r[1]).then(|| [r[0], r[1], r[2], r[3]])
+}
+fn part(m: &Image, v: &Value) -> (usize, usize, usize, usize) {
+    let Some([l, t, r, b]) = rect(v) else { return (0, 0, m.w, m.h) };
+    let (x, y) = ((l.max(0.0) as usize).min(m.w.saturating_sub(1)), (t.max(0.0) as usize).min(m.h.saturating_sub(1)));
+    (x, y, (r as usize).min(m.w).saturating_sub(x).max(1), (b as usize).min(m.h).saturating_sub(y).max(1))
+}
+/// The straight edge in a part of a picture: where each row (or column) steps most, and the line through those places.
+fn straight(m: &Image, (x0, y0, w, h): (usize, usize, usize, usize)) -> Option<([f64; 4], f64, f64)> {
+    let g = m.grey();
+    let at = |x: usize, y: usize| g[y * m.w + x] as f64;
+    // Along rows an upright edge is found, along columns a lying one.
+    let search = |rows: bool| -> Option<([f64; 4], f64, f64)> {
+        let (across, along) = if rows { (w, h) } else { (h, w) };
+        if across < 3 || along < 2 { return None }
+        let mut found = vec![];
+        for k in 0..along {
+            let v = |q: usize| if rows { at(x0 + q, y0 + k) } else { at(x0 + k, y0 + q) };
+            let (mut best, mut where_) = (0.0, 0.0);
+            for q in 1..across - 1 {
+                let step = (v(q + 1) - v(q - 1)).abs();
+                if step > best {
+                    // To a part of a pixel, by the steps on either side.
+                    let (a, c) = (if q > 1 { (v(q) - v(q - 2)).abs() } else { 0.0 }, if q + 2 < across { (v(q + 2) - v(q)).abs() } else { 0.0 });
+                    let d = a - 2.0 * step + c;
+                    (best, where_) = (step, q as f64 + if d < 0.0 { (0.5 * (a - c) / d).clamp(-0.5, 0.5) } else { 0.0 });
+                }
+            }
+            found.push((k as f64, where_, best));
+        }
+        let mut strong: Vec<f64> = found.iter().map(|f| f.2).collect();
+        strong.sort_by(f64::total_cmp);
+        let least = strong[strong.len() / 2] * 0.5;
+        if strong[strong.len() / 2] < 2.0 { return None }
+        let kept: Vec<&(f64, f64, f64)> = found.iter().filter(|f| f.2 >= least).collect();
+        let count = kept.len() as f64;
+        let (sk, sq) = (kept.iter().map(|f| f.0).sum::<f64>() / count, kept.iter().map(|f| f.1).sum::<f64>() / count);
+        let (up, down) = (kept.iter().map(|f| (f.0 - sk) * (f.1 - sq)).sum::<f64>(), kept.iter().map(|f| (f.0 - sk).powi(2)).sum::<f64>());
+        let slope = if down > 0.0 { up / down } else { 0.0 };
+        let line = |k: f64| sq + slope * (k - sk);
+        let off = (kept.iter().map(|f| (f.1 - line(f.0)).powi(2)).sum::<f64>() / count).sqrt();
+        let (a, b) = (0.0, (along - 1) as f64);
+        let ends = if rows { [x0 as f64 + line(a), y0 as f64 + a, x0 as f64 + line(b), y0 as f64 + b] } else { [x0 as f64 + a, y0 as f64 + line(a), x0 as f64 + b, y0 as f64 + line(b)] };
+        Some((ends, off, kept.iter().map(|f| f.2).sum::<f64>() / count))
+    };
+    // The one whose places lie best on a line; of two as good, the stronger.
+    match (search(true), search(false)) {
+        (Some(a), Some(b)) => Some(if (a.1 - b.1).abs() < 0.25 { if a.2 >= b.2 { a } else { b } } else if a.1 < b.1 { a } else { b }),
+        (a, b) => a.or(b),
+    }
+}
+pub const LABVIEW: &[(&str, Rule)] = &[
+    ("imaq_roi", Do(|x| {
+        let r = x[0].floats();
+        if r.len() < 4 || r[2] == 0.0 || r[3] == 0.0 || r.iter().any(|v| !v.is_finite()) { return Ok(vec![group(vec![Value::Ints(Arc::new(vec![])), Value::List(Arc::new(vec![]))])]) }
+        let (l, t) = (r[0].min(r[0] + r[2]), r[1].min(r[1] + r[3]));
+        let q: Vec<i32> = [l, t, l + r[2].abs(), t + r[3].abs()].iter().map(|v| v.round() as i32).collect();
+        Ok(vec![group(vec![Value::Ints(Arc::new(q.clone())), Value::List(Arc::new(vec![group(vec![n(0.0), n(3.0), Value::Ints(Arc::new(q))])]))])])
+    })),
+    ("imaq_roi_region", Do(|x| Ok(vec![match rect(x[0]) { Some([l, t, r, b]) => arr(vec![l, t, r - l, b - t]), None => arr(vec![]) }]))),
+    ("imaq_extract", Do(|x| { let m = pic(x[0])?; Ok(vec![Value::Img(Arc::new(cut(m, part(m, x[1]))))]) })),
+    ("imaq_find_edge", Do(|x| {
+        let m = pic(x[0])?;
+        let edges = match straight(m, part(m, x[1])) {
+            Some((e, off, _)) => {
+                let (a, b) = (point(e[0], e[1]), point(e[2], e[3]));
+                let angle = (-(e[3] - e[1])).atan2(e[2] - e[0]).to_degrees();
+                vec![group(vec![a.clone(), b.clone(), a, b, n(angle), n(angle), n((1000.0 * (1.0 - off / 5.0)).clamp(0.0, 1000.0)), n(off), n(0.0), Value::Bool(false)])]
+            }
+            None => vec![],
+        };
+        Ok(vec![Value::List(Arc::new(edges)), x[0].clone()])
+    })),
+    ("imaq_match", Do(|x| {
+        let (m, p) = (pic(x[0])?, pic(x[1])?);
+        let f = seek::find(&shades(m), &shades(p), &seek::Ask { least: x[3].num().clamp(0.0, 1000.0) / 1000.0, most: x[2].int().clamp(1, 1000) as usize, turn: 0.0 })?;
+        let (w, h) = (p.w as f64 / 2.0, p.h as f64 / 2.0);
+        let all = f.iter().map(|f| group(vec![point(f.x, f.y), n(f.angle), n(100.0), n(f.score * 1000.0), Value::List(Arc::new(vec![point(f.x - w, f.y - h), point(f.x + w, f.y - h), point(f.x + w, f.y + h), point(f.x - w, f.y + h)]))])).collect();
+        Ok(vec![Value::List(Arc::new(all)), i(f.len())])
+    })),
+    ("imaq_intersect", Do(|x| {
+        let ends = |v: &Value| { let q = v.items(); (q.first().map_or((f64::NAN, f64::NAN), xy), q.get(1).map_or((f64::NAN, f64::NAN), xy)) };
+        let ((a, b), (c, d)) = (ends(x[0]), ends(x[1]));
+        let (r, s) = ((b.0 - a.0, b.1 - a.1), (d.0 - c.0, d.1 - c.1));
+        let cross = r.0 * s.1 - r.1 * s.0;
+        let t = ((c.0 - a.0) * s.1 - (c.1 - a.1) * s.0) / cross;
+        let angle = (cross.atan2(r.0 * s.0 + r.1 * s.1)).to_degrees().abs();
+        Ok(vec![if cross == 0.0 { point(f64::NAN, f64::NAN) } else { point(a.0 + t * r.0, a.1 + t * r.1) }, n(if angle.is_finite() { angle } else { 0.0 })])
+    })),
+    ("rgb_to_color", Do(|x| Ok(vec![Value::Int((x[0].int().clamp(0, 255) << 16) | (x[1].int().clamp(0, 255) << 8) | x[2].int().clamp(0, 255))]))),
+];

@@ -811,7 +811,11 @@ impl Import<'_, '_> {
             Some((k, _)) => k.clone(),
             None => {
                 let key = format!("lv{}", self.shared.subs.len() + 1);
-                self.shared.subs.insert(key.clone(), json!({ "name": title, "nodes": inner, "wires": [], "sign": sign }));
+                // An error handler hands its error on.
+                let is = |n: &Value, kind: &str| n["kind"] == kind && n["props"]["type"] == "err";
+                let from = inner.iter().find(|n| is(n, "wire_in")).filter(|_| !needed).map(|n| n["id"].clone());
+                let wires: Vec<Value> = from.iter().flat_map(|from| inner.iter().filter(|n| is(n, "wire_out")).map(move |n| json!({ "id": format!("w{}", n["id"].as_str().unwrap_or("")), "from": { "node": from, "port": "value" }, "to": { "node": n["id"], "port": "value" } }))).collect();
+                self.shared.subs.insert(key.clone(), json!({ "name": title, "nodes": inner, "wires": wires, "sign": sign }));
                 key
             }
         };
@@ -1810,7 +1814,14 @@ impl Import<'_, '_> {
             "IMAQdx Grab" | "IMAQdx Grab2" | "IMAQdx Snap" | "IMAQdx Snap2" | "IMAQdx Get Image" | "IMAQdx Get Image2" => Some("img_live"),
             "IMAQdx Close Camera" => Some("img_live_close"),
             n if n.starts_with("IMAQdx Open Camera") || n.starts_with("IMAQdx Configure") || n.starts_with("IMAQdx Unconfigure") || n.starts_with("IMAQdx Start Acquisition") || n.starts_with("IMAQdx Stop Acquisition") => Some(""),
-            n if n == "IMAQ Cast Image" || n.starts_with("IMAQ Overlay") || n == "IMAQ Clear Overlay" || n == "IMAQ Merge Overlay" => Some("="),
+            n if n == "IMAQ Cast Image" || n.starts_with("IMAQ Overlay") || n == "IMAQ Clear Overlay" || n == "IMAQ Merge Overlay" || n.starts_with("IMAQ Learn Pattern") || n == "IMAQ Write String" => Some("="),
+            "IMAQ Extract" | "IMAQ Extract 2" => Some("imaq_extract"),
+            "IMAQ Find Edge" => Some("imaq_find_edge"),
+            n if n.starts_with("IMAQ Match Pattern") => Some("imaq_match"),
+            "IMAQ Lines Intersection" => Some("imaq_intersect"),
+            n if n.starts_with("IMAQ Setup Learn Pattern") || n.starts_with("IMAQ Setup Match Pattern") => Some("str_const"),
+            n if n.starts_with("IMAQ Write Image And Vision Info") || n.starts_with("IMAQ Write File") => Some("img_write"),
+            "RGB to Color" => Some("rgb_to_color"),
             _ => None,
         };
         if let Some(kind) = vision {
@@ -1818,37 +1829,67 @@ impl Import<'_, '_> {
             let ty = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
             let (errors, block) = (format!("{id}e"), !matches!(kind, "" | "-" | "="));
             if block {
-                self.put(at, id, kind, place[0], place[1], "", json!({}));
+                self.put(at, id, kind, place[0], place[1], "", if kind == "str_const" { json!({ "value": "" }) } else { json!({}) });
                 if kind == "img_live" && !self.nodes.iter().any(|n| n["kind"] == "img_live" && n["id"] != id) {
                     self.say("the IMAQdx camera is this computer's camera here: the first one, unless you give Camera a name.".into());
                 }
             } else {
                 self.pass.insert(id.to_string());
-                if kind == "=" && bare != "IMAQ Cast Image" && !self.overlays {
+                if kind == "=" && bare.contains("Overlay") && !self.overlays {
                     self.overlays = true;
                     self.say("IMAQ overlays are not drawn: the image goes through as it is. Draw On Image and Mark Places draw on a picture.".into());
                 }
             }
-            if matches!(kind, "img_new") { self.pass.insert(errors.clone()); }
+            // Blocks without error terminals let the error go by.
+            let aside = matches!(kind, "img_new" | "imaq_extract" | "imaq_find_edge" | "imaq_match" | "imaq_intersect" | "str_const" | "rgb_to_color");
+            if aside { self.pass.insert(errors.clone()); }
             let mut image_in = false;
+            // Of several images in, LabVIEW's last terminal is the source and the one before it the template.
+            let pictures: Vec<usize> = terms.iter().rev().copied().filter(|&q| self.wired.contains(&q) && self.is_input(q) && ty(self, q) == Some(Ty::Image)).collect();
             for q in used {
                 let (input, t, n) = (self.is_input(q), ty(self, q), called(self, q).to_lowercase());
                 let port: Option<String> = match (&t, input) {
                     (Some(Ty::Cluster(_)), _) if t.as_ref().is_some_and(is_error) => Some(match (kind, input) {
-                        ("img_new", true) | ("" | "-" | "=", true) => "error in".into(),
-                        ("img_new", false) | ("" | "-" | "=", false) => ">error in".into(),
+                        (_, true) if aside || matches!(kind, "" | "-" | "=") => "error in".into(),
+                        (_, false) if aside || matches!(kind, "" | "-" | "=") => ">error in".into(),
                         (_, true) => "error in".into(),
                         (_, false) => "error out".into(),
                     }),
-                    (Some(Ty::Image), false) => match kind { "img_new" | "img_live" => Some("image".into()), "=" => Some(">img".into()), _ => None },
-                    (Some(Ty::Image), true) if kind == "=" && !image_in => { image_in = true; Some("img".into()) }
                     (Some(Ty::Camera), true) if kind.is_empty() => Some("cam".into()),
                     (Some(Ty::Camera), false) if kind.is_empty() => Some(">cam".into()),
-                    (_, false) if kind == "img_live" && n.starts_with("buffer number") => Some("number".into()),
-                    _ => None,
+                    (Some(Ty::Image), false) => match kind { "img_new" | "img_live" => Some("image".into()), "=" => Some(">img".into()), "imaq_extract" | "imaq_find_edge" => Some("image out".into()), _ => None },
+                    (Some(Ty::Image), true) if kind == "=" && !image_in => { image_in = true; Some("img".into()) }
+                    (Some(Ty::Image), true) if matches!(kind, "imaq_extract" | "imaq_find_edge" | "imaq_match" | "img_write") && pictures.first() == Some(&q) => Some("image".into()),
+                    (Some(Ty::Image), true) if kind == "imaq_match" && pictures.get(1) == Some(&q) => Some("template".into()),
+                    (Some(Ty::Str), false) if kind == "str_const" => Some("value".into()),
+                    // The picture as the bytes of a file: not made here.
+                    (Some(Ty::Str), false) if kind == "=" && n == "filestring" => {
+                        let text = format!("{id}s");
+                        self.put(at, &text, "str_const", place[0], place[1] + 50.0, "", json!({ "value": "" }));
+                        self.end(q, &text, "value");
+                        self.say("IMAQ Write String gives no bytes here: use Write Image File to save a picture.".into());
+                        continue;
+                    }
+                    (_, input) => match (kind, n.split(" (").next().unwrap_or(""), input) {
+                        ("imaq_extract", "optional rectangle", true) => Some("rectangle".into()),
+                        ("imaq_find_edge", "roi descriptor", true) => Some("roi".into()),
+                        ("imaq_find_edge", "straight edges", false) => Some("straight edges".into()),
+                        ("imaq_match", "matches", false) => Some("matches".into()),
+                        ("imaq_match", "number of matches", false) => Some("number".into()),
+                        ("imaq_match", "number of matches requested", true) => Some("number requested".into()),
+                        ("imaq_match", "minimum match score", true) => Some("minimum score".into()),
+                        ("imaq_intersect", l @ ("line 1" | "line 2"), true) => Some(l.into()),
+                        ("imaq_intersect", "intersection point", false) => Some("point".into()),
+                        ("imaq_intersect", "angle", false) => Some("angle".into()),
+                        ("rgb_to_color", c @ ("r" | "g" | "b"), true) => Some(c.to_uppercase()),
+                        ("rgb_to_color", "color", false) => Some("colour".into()),
+                        ("img_write", "file path", true) => Some("path".into()),
+                        ("img_live", b, false) if b.starts_with("buffer number") => Some("number".into()),
+                        _ => None,
+                    },
                 };
                 match port {
-                    Some(p) if kind == "img_new" && p.ends_with("error in") => self.end(q, &errors, p),
+                    Some(p) if aside && p.ends_with("error in") => self.end(q, &errors, p),
                     Some(p) => self.end(q, id, p),
                     None => { self.mute.insert(q); }
                 }
@@ -2034,6 +2075,38 @@ impl Import<'_, '_> {
         }
         // VISA: how long it waits is said at the Read block, how much came has a block.
         let (names, codes): (Vec<_>, Vec<_>) = rows.iter().map(|&q| path(self, q)).unzip();
+        // An image display's ROI is the region drawn on it; which tool draws it is VIcraft's own business.
+        let passing = |s: &mut Self, id: &str| {
+            s.pass.insert(id.to_string());
+            for &q in &others {
+                if !on(s, q) { continue }
+                let t = s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
+                match (t.as_ref().is_some_and(is_error), s.is_input(q)) {
+                    (true, true) => s.end(q, id, "error in"), (true, false) => s.end(q, id, ">error in"),
+                    (false, true) => s.end(q, id, "ref"), (false, false) => s.end(q, id, ">ref"),
+                }
+            }
+        };
+        if class.starts_with("ImageControl") && rows.len() == 1 && names[0].trim_start_matches('=') == "ROI" && let Some(of) = of.clone().filter(|_| !by_wire) {
+            let (q, turn) = (rows[0], format!("{id}c"));
+            let wire = |s: &mut Self, from: (&str, &str), to: (&str, &str)| s.wires.push(json!({ "id": format!("{id}w"), "parent": at.parent, "frame": at.frame, "from": { "node": from.0, "port": from.1 }, "to": { "node": to.0, "port": to.1 } }));
+            if read(self, q) {
+                self.put(at, id, "prop_get", place[0], place[1], "", json!({ "of": of, "prop": "region" }));
+                self.put(at, &turn, "imaq_roi", place[0] + 45.0, place[1], "", json!({}));
+                wire(self, (id, "value"), (&turn, "region"));
+                self.end(q, &turn, "roi");
+            } else {
+                self.put(at, &turn, "imaq_roi_region", place[0] - 45.0, place[1], "", json!({}));
+                self.put(at, id, "prop_set", place[0], place[1], "", json!({ "of": of, "prop": "region" }));
+                wire(self, (&turn, "region"), (id, "value"));
+                self.end(q, &turn, "roi");
+            }
+            return errors(self, id);
+        }
+        if (class.starts_with("ImageControl") && names.iter().all(|n| n.contains("ROI Tool")) || class.starts_with("IMAQdx")) && rows.iter().all(|&q| !read(self, q)) {
+            for &q in &rows { self.mute.insert(q); }
+            return passing(self, id);
+        }
         let port = |s: &mut Self, id: &str, to: &str| for &q in &others {
             if on(s, q) && s.dco(q).and_then(|d| s.type_of(d)).is_some_and(|t| t.0 == Ty::Visa) { s.end(q, id, if s.is_input(q) { "port" } else { to }) }
         };

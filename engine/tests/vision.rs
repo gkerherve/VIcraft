@@ -15,12 +15,12 @@ fn run(kind: &str, given: &[(&str, Value)]) -> Result<Vec<Value>, String> {
     let s = spec(kind);
     for (name, _) in given { assert!(s["in"].as_array().unwrap().iter().any(|p| p["name"] == *name), "{kind} has no {name}") }
     let ins: Vec<Value> = s["in"].as_array().unwrap().iter().map(|p| given.iter().find(|g| p["name"] == g.0).map_or_else(|| { assert!(!p["default"].is_null(), "{kind}: {p}"); Value::from_json(&Type::parse(p["type"].as_str().unwrap()).unwrap(), &p["default"]) }, |g| g.1.clone())).collect();
-    let f = vision::ALL.iter().chain(vision::more::ALL).find(|f| f.0 == kind).unwrap_or_else(|| panic!("{kind}"));
+    let f = vision::ALL.iter().chain(vision::more::ALL).chain(vision::LABVIEW).find(|f| f.0 == kind).unwrap_or_else(|| panic!("{kind}"));
     let Rule::Do(f) = f.1 else { panic!() };
     let out = f(&ins.iter().collect::<Vec<_>>())?;
     assert_eq!(out.len(), s["out"].as_array().unwrap().len(), "{kind}");
     for (v, p) in out.iter().zip(s["out"].as_array().unwrap()) {
-        let good = match p["type"].as_str().unwrap() { "img" => matches!(v, Value::Img(_)), "dbl" => matches!(v, Value::Num(_)), "i32" => matches!(v, Value::Int(_)), "bool" => matches!(v, Value::Bool(_)), "str" => matches!(v, Value::Str(_)), "[dbl]" => matches!(v, Value::Nums(_)), "[i32]" => matches!(v, Value::Ints(_)), _ => matches!(v, Value::List(_)) };
+        let good = match p["type"].as_str().unwrap() { "img" => matches!(v, Value::Img(_)), "dbl" => matches!(v, Value::Num(_)), "i32" => matches!(v, Value::Int(_)), "bool" => matches!(v, Value::Bool(_)), "str" => matches!(v, Value::Str(_)), "[dbl]" => matches!(v, Value::Nums(_)), "[i32]" => matches!(v, Value::Ints(_)), t if t.starts_with('{') => matches!(v, Value::Group(_)), _ => matches!(v, Value::List(_)) };
         assert!(good, "{kind} {p}: {v:?}");
     }
     Ok(out)
@@ -373,4 +373,42 @@ fn pictures_of_other_programs() {
         }
     }
     assert!(n > 15 && bad.is_empty(), "{n} {bad:#?}");
+}
+
+#[test]
+fn the_blocks_of_ni_vision() {
+    let items = |v: &Value| v.items();
+    // A dark half to the left of a line that leans: x = 60 + y / 10.
+    let m = grey(200, 100, |x, y| if x < 60.0 + y / 10.0 { 20.0 } else { 220.0 });
+    let ints = |v: &[i32]| Value::Ints(Arc::new(v.to_vec()));
+    // The region drawn on a display, as LabVIEW's ROI, and back.
+    let roi = do_("imaq_roi", &[("region", a(&[20.0, 10.0, 120.0, 80.0]))]).remove(0);
+    assert_eq!(items(&roi)[0].floats().to_vec(), [20.0, 10.0, 140.0, 90.0]);
+    assert_eq!(do_("imaq_roi_region", &[("roi", roi.clone())])[0].floats().to_vec(), [20.0, 10.0, 120.0, 80.0]);
+    // Its edge, with both ends on the line.
+    let edges = do_("imaq_find_edge", &[("image", m.clone()), ("roi", roi)]).remove(0);
+    let e = items(&items(&edges)[0]);
+    let (p, q) = (items(&e[0]), items(&e[1]));
+    near(p[1].num(), 10.0, 0.01); near(p[0].num(), 61.0, 1.0);
+    near(q[1].num(), 89.0, 0.01); near(q[0].num(), 68.9, 1.0);
+    assert!(e[6].num() > 800.0, "score {}", e[6].num());
+    // Nothing to find on bare ground.
+    assert!(items(&do_("imaq_find_edge", &[("image", grey(50, 50, |_, _| 90.0)), ("roi", Value::Empty)])[0]).is_empty());
+    // A piece cut out by left, top, right and bottom; no rectangle, the whole.
+    let piece = do_("imaq_extract", &[("image", m.clone()), ("rectangle", ints(&[10, 20, 70, 50]))]).remove(0);
+    assert_eq!((pic(&piece).w, pic(&piece).h), (60, 30));
+    assert_eq!(pic(&do_("imaq_extract", &[("image", m.clone())])[0]).w, 200);
+    // Two lines cross at right angles.
+    let line = |x1: f64, y1: f64, x2: f64, y2: f64| Value::Group(Arc::new(vec![Value::Group(Arc::new(vec![n(x1), n(y1)])), Value::Group(Arc::new(vec![n(x2), n(y2)]))]));
+    let at = do_("imaq_intersect", &[("line 1", line(0.0, 5.0, 10.0, 5.0)), ("line 2", line(3.0, 0.0, 3.0, 9.0))]);
+    assert_eq!((items(&at[0])[0].num(), items(&at[0])[1].num(), at[1].num()), (3.0, 5.0, 90.0));
+    // A pattern found where it was cut out.
+    let dots = grey(160, 120, |x, y| 128.0 + 100.0 * ((x * 0.37).sin() * (y * 0.23).cos() * ((x + 2.0 * y) * 0.05).sin()));
+    let cut = do_("imaq_extract", &[("image", dots.clone()), ("rectangle", ints(&[50, 40, 90, 70]))]).remove(0);
+    let found = do_("imaq_match", &[("image", dots), ("template", cut)]);
+    assert_eq!(found[1], i(1));
+    let first = items(&items(&found[0])[0]);
+    near(items(&first[0])[0].num(), 70.0, 1.0); near(items(&first[0])[1].num(), 55.0, 1.0);
+    assert_eq!(items(&first[4]).len(), 4);
+    assert_eq!(do_("rgb_to_color", &[("R", i(255)), ("G", i(128)), ("B", i(1))])[0], i(0xff8001));
 }

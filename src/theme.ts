@@ -3,6 +3,7 @@
 // colour is the one of the plain light or dark theme.
 import { type PlotColours, plotsIn } from './draw'
 import { inApp } from './link'
+import { paint } from './model'
 
 export interface Theme {
   id: string
@@ -13,12 +14,14 @@ export interface Theme {
   /** The look of controls that have none of their own. */
   skin?: string
   plot?: PlotColours
+  /** Its own colours of wires and terminals, by type. */
+  wires?: Record<string, string>
   /** In the menu. */
   dot: string
 }
 export const themes: Theme[] = [
   // The first is what a new user sees: grey panel, white diagram, square corners, black graphs, as in LabVIEW.
-  { id: 'labview', name: 'LabVIEW', skin: 'modern', dot: 'linear-gradient(135deg, #ffd24a 50%, #b3b3b3 50%)', plot: { back: '#000000', grid: '#3c3c3c', text: '#d6d6d6', strong: '#ffffff' } },
+  { id: 'labview', name: 'LabVIEW', skin: 'modern', dot: 'linear-gradient(135deg, #ffd24a 50%, #b3b3b3 50%)', plot: { back: '#000000', grid: '#3c3c3c', text: '#d6d6d6', strong: '#ffffff', lines: ['#ffffff', '#ff0000', '#00ff00', '#4d7dff', '#ffff00', '#ff00ff', '#00ffff', '#ff8000'] }, wires: { dbl: '#f57a00', i32: '#0000ff', bool: '#008c00', str: '#f000f0', err: '#a89a00' } },
   { id: 'light', name: 'Plain light', dot: '#ffffff' },
   { id: 'dark', name: 'Plain dark', dark: true, dot: '#2b3036' },
   { id: 'light3d', name: '3D light', deep: true, skin: 'solid', dot: 'linear-gradient(145deg, #fff, #9aa4ae)' },
@@ -48,6 +51,7 @@ export function wear(id: string) {
   c.toggle('deep', !!t.deep)
   for (const q of themes) c.toggle(`t-${q.id}`, q === t)
   plotsIn(!!t.dark, t.plot)
+  paint(t.wires)
 }
 /** The title bars, which are the system's. */
 export async function bars(id: string) {

@@ -25,6 +25,10 @@ fn widest(a: &Type, b: &Type) -> Type {
     let shape = if depth(a) >= depth(b) { a } else { b };
     if *a.leaf() == Type::I32 && *b.leaf() == Type::I32 { shape.clone() } else { shape.reshaped(Type::Dbl) }
 }
+/// Numbers, arrays of them, or clusters of nothing but those: what LabVIEW's arithmetic takes.
+fn numbers(t: &Type) -> bool {
+    match t.leaf() { Type::Dbl | Type::I32 => true, Type::Cluster(p) => !p.is_empty() && p.iter().all(numbers), _ => false }
+}
 fn depth(t: &Type) -> usize {
     t.item().map_or(0, |t| 1 + depth(t))
 }
@@ -181,7 +185,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     _ => Ok(None),
                 },
                 "prop" => match crate::looks::type_of(n) { Some(w) => fixed(w)(h), None => Ok(None) },
-                "N" => if h.is_num() { Ok(None) } else { Err("a number".into()) },
+                "N" => if numbers(h) { Ok(None) } else { Err("a number".into()) },
                 "L" => if *h.leaf() == Type::Bool { Ok(None) } else { Err("a Boolean".into()) },
                 "E" => {
                     let f = first.unwrap_or(h);
@@ -270,7 +274,9 @@ fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Opt
                     (a, b) => a.or(b),
                 };
             }
-            "N" if !have.is_num() => {}
+            "N" if !numbers(have) => {}
+            // A cluster of numbers with a number, or with one like it, stays that cluster.
+            "N" if !have.is_num() || n.as_ref().is_some_and(|n| !n.is_num() && numbers(n)) => n = Some(match n { Some(n) if !n.is_num() && numbers(&n) => n, _ => have.clone() }),
             "N" | "L" | "E" => n = Some(n.map_or(have.clone(), |n| if n.is_num() && have.is_num() { widest(&n, have) } else if depth(&n) >= depth(have) { n } else { have.clone() })),
             _ => {}
         }
@@ -294,6 +300,7 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
             "T" => elem.clone(),
             "[T]" => elem.clone().map(Type::arr),
             "N" | "L" => num.clone(),
+            "D" | "I" if num.as_ref().is_some_and(|t| !t.is_num() && numbers(t)) => num.clone(),
             "D" => num.as_ref().map(|t| t.reshaped(Type::Dbl)),
             "I" => num.as_ref().map(|t| t.reshaped(Type::I32)),
             "B" => num.as_ref().map(|t| t.reshaped(Type::Bool)),

@@ -1,6 +1,11 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 86, title: 'LabVIEW through and through, and NI Vision blocks', points: [
+    'The LabVIEW theme now goes all the way. On the front panel a control stands on the grey panel itself, with no card behind it: white fields with their arrows on the left, grey indicators, grey buttons, dark green lamps, black graphs with white, red and green curves. On the block diagram nodes are flat with a thin black line, terminals are white with a thick line for a control and a thin one for an indicator, Boolean wires are dotted, and every structure is grey.',
+    'VIs that use NI Vision open further: IMAQ Extract, Find Edge, Match Pattern, Lines Intersection and RGB to Color have blocks of their own, and the ROI of an image display is the region drawn on it.',
+    'Add, Subtract and the other arithmetic take clusters of numbers, as in LabVIEW: element by element, or one number for all.',
+  ] },
   { version: 85, title: 'The LabVIEW look', points: ['A new theme, LabVIEW: grey front panel with its grid, white block diagram, square corners, 3D grey controls and black graphs. It is what VIcraft looks like until you choose another: the sun at the bottom right, or View ▸ Theme.'] },
   { version: 84, title: 'LabVIEW camera VIs, and Bundle By Name at any depth', points: [
     'From LabVIEW: an IMAQdx camera is this computer\'s camera. Grab and Snap become Camera, Close Camera closes it, IMAQ Create becomes New Image, and an image on the front panel becomes an Image Display. Open Camera, Configure Grab and IMAQ Dispose are not needed and fall away.',

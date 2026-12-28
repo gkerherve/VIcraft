@@ -151,9 +151,10 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
 export const tunnelLow = (q: Tunnel) => (q.when ? 14 : 18 * (q.more ?? 0))
 export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14 - tunnelLow(q), q.y))
 
-export const colours: Record<string, string> = {
-  dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12', img: '#3a4a9c',
-}
+const plain = { dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12', img: '#3a4a9c' }
+export const colours: Record<string, string> = { ...plain }
+/** A theme may bring its own colours of wires; without any they are VIcraft's. */
+export const paint = (theirs?: Record<string, string>) => void Object.assign(colours, plain, theirs)
 export const words: Record<string, string> = {
   dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino', task: 'DAQmx task', img: 'image',
   N: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',

@@ -22,8 +22,8 @@ pub enum Fun {
 }
 
 /// Blocks that are kept as tables from name to function.
-fn tables() -> [&'static [(&'static str, Rule)]; 7] {
-    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL]
+fn tables() -> [&'static [(&'static str, Rule)]; 8] {
+    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL, crate::vision::LABVIEW]
 }
 fn listed(kind: &str) -> Option<Fun> {
     tables().iter().enumerate().find_map(|(t, l)| Some(Fun::More(t as u16, l.iter().position(|b| b.0 == kind)? as u16)))
@@ -72,6 +72,13 @@ pub fn named(kind: &str) -> Option<Fun> {
 /// Element by element; a single value goes with every element, and the
 /// shorter of two arrays sets the length.
 fn zip(a: &Value, b: &Value, f: &impl Fn(&Value, &Value) -> Value) -> Value {
+    // Clusters of numbers go element by element, and take a single number for each.
+    match (a, b) {
+        (Value::Group(x), Value::Group(y)) => return Value::Group(Arc::new(x.iter().zip(y.iter()).map(|(x, y)| zip(x, y, f)).collect())),
+        (Value::Group(x), _) if !b.is_array() => return Value::Group(Arc::new(x.iter().map(|x| zip(x, b, f)).collect())),
+        (_, Value::Group(y)) if !a.is_array() => return Value::Group(Arc::new(y.iter().map(|y| zip(a, y, f)).collect())),
+        _ => {}
+    }
     let n = match (a.is_array(), b.is_array()) {
         (false, false) => return f(a, b),
         (true, true) => a.len().min(b.len()),
@@ -82,6 +89,7 @@ fn zip(a: &Value, b: &Value, f: &impl Fn(&Value, &Value) -> Value) -> Value {
     gather((0..n).map(|k| zip(&at(a, k), &at(b, k), f)).collect(), if a.is_array() { a } else { b })
 }
 fn map(a: &Value, f: &impl Fn(&Value) -> Value) -> Value {
+    if let Value::Group(x) = a { return Value::Group(Arc::new(x.iter().map(|v| map(v, f)).collect())) }
     if a.is_array() { gather(a.items().iter().map(|v| map(v, f)).collect(), a) } else { f(a) }
 }
 /// Packs results by what they are; `like` tells for an empty array.

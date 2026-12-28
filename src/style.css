@@ -644,3 +644,35 @@ header button svg .glass { fill: light-dark(#fff3b0, #8a7636); } header button s
 .node.loose-end { border: 0; border-radius: 50%; background: light-dark(#c62828, #ff6b6b); box-shadow: 0 0 0 2px light-dark(#fff, #1d1f23); }
 
 .ask.connect details summary { cursor: pointer; font-weight: 600; } .ask.connect .command { display: flex; gap: 6px; align-items: center; margin-top: 6px; } .ask.connect .command code { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 4px; background: light-dark(#eef1f5, #14161a); font: 11.5px/1.35 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+
+/* LabVIEW's look. On the front panel a control stands on the grey panel itself, with no card behind it; on the diagram nodes are flat, with a thin black line, and every structure is grey. */
+.t-labview .widget.skin.modern { background: none; box-shadow: none; border-radius: 0; }
+.t-labview .widget > label { font-size: 13px; margin-bottom: 2px; color: #000; }
+.t-labview .skin.modern :is(.number, .text, .array, .ring, .digital) { box-shadow: inset 1px 1px #6e6e6e, inset 2px 2px #3c3c3c, inset -1px -1px #fff, inset -2px -2px #dcdcdc; }
+.t-labview .skin.modern .number { height: 23px; max-width: 112px; background: #d2d2d2; color: #000; padding: 0 6px; }
+.t-labview .skin.modern .number.control { background: #fff; flex-direction: row-reverse; padding: 2px; }
+.t-labview .skin.modern .number.control span { border: 0; margin-right: 1px; } .t-labview .skin.modern .number.control input { padding: 0 4px; }
+.t-labview .skin.modern .number button { background: linear-gradient(#f2f2f2, #c4c4c4); border-radius: 1px; box-shadow: 0 0 0 1px #6e6e6e, inset 1px 1px #fff; padding: 0 4px; color: #000; }
+.t-labview .skin.modern .stepper .number.control { flex-direction: row; }
+.t-labview .skin.modern .text { background: #fff; color: #000; } .t-labview .skin.modern output.text:not(.terminal, .headline) { background: #d2d2d2; }
+.t-labview .skin.modern :is(.push, .plate, .stepper > button) { border-radius: 4px; background: linear-gradient(#f6f6f6, #cfcfcf 55%, #bcbcbc); color: #000; font-weight: 700; box-shadow: 0 0 0 1px #5a5a5a, inset 1px 1px #fff, inset -1px -1px #8e8e8e, 1px 2px 2px #0004; }
+.t-labview .skin.modern .push.on, .t-labview .skin.modern .push:active { background: linear-gradient(#b4b4b4, #cfcfcf); box-shadow: 0 0 0 1px #5a5a5a, inset 1px 2px 2px #0006; }
+.t-labview .skin.modern .push.round.on, .t-labview .skin.modern .plate.on { background: var(--tone, #29d329); }
+.t-labview .skin.modern .led { background: color-mix(in srgb, var(--tone, #00ff00) 32%, #000); border: 3px solid; border-color: #f4f4f4 #7a7a7a #6e6e6e #e6e6e6; box-shadow: 0 0 0 1px #4a4a4a; } .t-labview .skin.modern .led.on { background: radial-gradient(circle at 35% 30%, #fff9, #fff0 45%), var(--tone, #1eff1e); box-shadow: 0 0 0 1px #4a4a4a; }
+.t-labview .skin.modern .plot { border-width: 2px; border-color: #7a7a7a #fff #fff #7a7a7a; outline: 6px solid #c6c6c6; outline-offset: 0; box-shadow: 0 0 0 7px #8a8a8a, 0 0 0 8px #fff; margin: 8px; width: calc(100% - 16px); }
+.t-labview .corner { border-radius: 0; }
+
+.t-labview .caption { font-size: 12px; font-weight: 400; color: #000; } .t-labview .const { font-weight: 400; border-radius: 0; }
+.t-labview .node { border-radius: 0; }
+.t-labview .node.fn:not(.shape) { border: 1px solid #000; border-radius: 0; background: #fff; }
+.t-labview .node.fn:not(.shape, .wrong, .lit, .at) { box-shadow: none; } .t-labview .node.fn:not(.shape)::before { display: none; }
+.t-labview .node.fn.subvi { background: #fff; } .t-labview .node.fn.shape .picture { filter: none; }
+.t-labview .node.panel-term { background: #fff; color: var(--tone); border-radius: 0; border-width: 1px; font-weight: 700; } .t-labview .node.panel-term.control { border-width: 3px; }
+.t-labview .node:is(.local, .by-name) { border-radius: 0; background: #fff; }
+.t-labview .wire .shine { display: none; } .t-labview .wire path.of-bool { stroke-dasharray: 2 2; } .t-labview .wire path.cluster { stroke-dasharray: 5 1; }
+.t-labview .structure:not(.wrong, .going) { --metal: #8a8a8a; --rim: #8a8a8a; --up: 38%; --down: 22%; --deep: 55%; }
+:root.t-labview .structure { border-radius: 3px; } :root.t-labview .structure::before { display: none; }
+:root.t-labview .structure:not(.lit, .at) { box-shadow: 0 0 0 1px var(--edge), inset 0 0 0 1px var(--edge); }
+:root.t-labview .structure.while { border-radius: 5px; }
+:root.t-labview .structure.for:not(.lit, .at) { box-shadow: 0 0 0 1px var(--edge), inset 0 0 0 1px var(--edge), 3px 3px 0 0 var(--tint), 3px 3px 0 1px var(--edge), 6px 6px 0 0 var(--tint), 6px 6px 0 1px var(--edge); }
+.t-labview :is(.loop-i, .loop-n, .loop-stop, .selector, .frame-bar) { border-radius: 0; box-shadow: none; }

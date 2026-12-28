@@ -225,7 +225,7 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
     ])}>
       <title>{broken ?? typeName(type ?? '')}</title>
       {pts.slice(1).map((p, k) => <path key={k} d={`M${pts[k].join(' ')}L${p.join(' ')}`} className={`hit ${k % 2 ? 'upright' : ''}`} onPointerDown={(e) => down(e, k)} />)}
-      {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.startsWith('{') ? 'cluster' : ''} />}
+      {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.includes('{') ? 'cluster' : `of-${(type ?? '').replace(/[[\]]/g, '')}`} />}
       {!broken && <path d={d} className="shine" strokeWidth={Math.max(0.8, width * 0.35)} />}
       {probe >= 0 && <g transform={`translate(${at[0]} ${at[1]})`}><circle r="8" className="probe" /><text y="3.5" className="probe-n">{probe + 1}</text></g>}
       {lit && value !== undefined && type !== 'board' && type !== 'serial' && type !== 'task' && value !== 'no error' && !film && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
