@@ -5,6 +5,7 @@ import * as E from './edit'
 import { type Entry, among, entries } from './entries'
 import { shapesOf } from './faces'
 import { type Diagram, type Doc, type Node, type Props, type Term, type Tunnel, catalogue, frames, hasFrames, home, inputs, isLoop, isStructure, same, size, spec, terms } from './model'
+import { partOf, portsOf, refresh } from './subvi'
 import { cleanUp } from './tidy'
 
 export interface Step {
@@ -29,6 +30,9 @@ export interface Step {
   text?: string
   at?: string
   say?: string
+  /** sub_vi: its name, and the steps that draw it. */
+  name?: string
+  steps?: Step[]
 }
 /** The engine's word on the types of a program's outputs, by "node:port". */
 export type Types = (d: Doc) => Promise<Record<string, string>>
@@ -209,6 +213,27 @@ export async function apply(d: Doc, s: Step, types: Types, plan?: Doc): Promise<
   switch (s.do) {
     case 'add': return [add(d, s, plan), []]
     case 'wire': return wire(d, s, types)
+    case 'sub_vi': {
+      // A small program of its own, drawn by its own steps; its controls and indicators are its terminals.
+      const name = (s.name ?? s.label ?? '').trim()
+      if (!name) throw new Error('A sub-VI needs a “name”.')
+      if (!Array.isArray(s.steps) || !s.steps.length) throw new Error('A sub-VI needs “steps” that draw it.')
+      let p: Doc = { name, nodes: [], wires: [], subs: d.subs }
+      for (const [k, q] of s.steps.entries()) {
+        if (['run', 'stop', 'use', 'sub_vi'].includes(q.do)) throw new Error(`In the sub-VI “${name}”, step ${k + 1}: “${q.do}” belongs to the main list of steps.`)
+        try {
+          p = (await apply(p, q, types))[0]
+        } catch (e) {
+          throw new Error(`In the sub-VI “${name}”, step ${k + 1} (${brief(q)}): ${e instanceof Error ? e.message : e}`)
+        }
+      }
+      p = cleanUp(p)
+      const low = name.toLowerCase()
+      const key = Object.entries(d.subs ?? {}).find(([, q]) => q.name.toLowerCase() === low)?.[0] ?? E.newId('v')
+      const next = refresh({ ...d, subs: { ...d.subs, [key]: partOf(p) } })
+      const ports = portsOf(next.subs![key])
+      return [next, [`Sub-VI “${name}”: place it with {"do": "add", "block": "${name}"}. Inputs: ${list(ports.in.map((q) => q.label ?? q.name))}. Outputs: ${list(ports.out.map((q) => q.label ?? q.name))}.`]]
+    }
     case 'set': {
       const n = nodeOf(d, s.id)
       if (s.props) checkProps(n.kind, s.props)
@@ -293,6 +318,7 @@ export function told(d: Doc, s: Step): string {
     case 'delete': return 'Click it, then press Delete.'
     case 'move': return `Drag ${name(s.id)} to its new place.`
     case 'clean_up': return 'Clean up sets everything out neatly.'
+    case 'sub_vi': return `Select blocks, then Edit ▸ Create sub-VI: “${s.name ?? ''}” becomes one block with a program of its own.`
     case 'run': return 'Start runs the program.'
     case 'stop': return 'Stop ends it.'
     case 'use': return `Set ${name(s.id)} on the front panel${typeof s.value === 'boolean' ? '' : ` to ${s.value}`}.`

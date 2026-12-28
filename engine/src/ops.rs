@@ -12,9 +12,9 @@ pub enum Fun {
     Sin, Cos, Tan, Exp, Ln, Log10, Pow, Atan2, Mean, Std,
     And, Or, Xor, Nand, Nor, Not, Any, All, BoolToNum,
     Eq, Ne, Gt, Lt, Ge, Le, Eq0, Gt0, Lt0, Select, MaxMin, InRange,
-    ArraySize, ArrayIndex, ArrayBuild, ArrayInit, ArrayAppend, ArrayConcat, ArraySubset, ArrayReplace, ArrayDelete, ArraySum, ArrayMaxMin, ArraySort, ArrayReverse,
+    ArraySize, ArrayDims, ArrayAbsSum, ArrayIndex, ArrayBuild, ArrayInit, ArrayAppend, ArrayConcat, ArraySubset, ArrayReplace, ArrayDelete, ArraySum, ArrayMaxMin, ArraySort, ArrayReverse,
     Bundle, Unbundle,
-    StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, StrMatch, StrFormat, ArrayFind, NumToStr, StrToNum, StrToBytes, BytesToStr, DateTime, DateText,
+    StrLen, StrConcat, StrSubset, StrFind, StrSplit, StrReplace, StrUpper, StrLower, StrTrim, StrMatch, StrFormat, ArrayFind, NumToStr, StrToNum, StrsToNums, StrPickLine, StrToBytes, BytesToStr, DateTime, DateText,
     ErrorStatus, MergeErrors,
     SigSine, SigRamp, SigNoise, SigFft, SigSmooth, SigLow, SigHigh, SigDiff, SigInt, SigRms, SigFit, SigPeaks, SigHist, SigStats, PeakFit, TableColumn, TableTranspose,
     /// One of `tables()`, by its place.
@@ -22,8 +22,8 @@ pub enum Fun {
 }
 
 /// Blocks that are kept as tables from name to function.
-fn tables() -> [&'static [(&'static str, Rule)]; 6] {
-    [maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL]
+fn tables() -> [&'static [(&'static str, Rule)]; 7] {
+    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL]
 }
 fn listed(kind: &str) -> Option<Fun> {
     tables().iter().enumerate().find_map(|(t, l)| Some(Fun::More(t as u16, l.iter().position(|b| b.0 == kind)? as u16)))
@@ -54,13 +54,13 @@ pub fn named(kind: &str) -> Option<Fun> {
         "and" => And, "or" => Or, "xor" => Xor, "nand" => Nand, "nor" => Nor, "not" => Not, "any" => Any, "all" => All, "bool_to_num" => BoolToNum,
         "eq" => Eq, "ne" => Ne, "gt" => Gt, "lt" => Lt, "ge" => Ge, "le" => Le, "eq0" => Eq0, "gt0" => Gt0, "lt0" => Lt0,
         "select" => Select, "maxmin" => MaxMin, "in_range" => InRange,
-        "array_size" => ArraySize, "array_index" => ArrayIndex, "array_build" => ArrayBuild, "array_init" => ArrayInit,
+        "array_size" => ArraySize, "array_dims" => ArrayDims, "array_abs_sum" => ArrayAbsSum, "array_index" => ArrayIndex, "array_build" => ArrayBuild, "array_init" => ArrayInit,
         "array_append" => ArrayAppend, "array_concat" => ArrayConcat, "array_subset" => ArraySubset, "array_replace" => ArrayReplace, "array_delete" => ArrayDelete,
         "array_sum" => ArraySum, "array_maxmin" => ArrayMaxMin, "array_sort" => ArraySort, "array_reverse" => ArrayReverse,
         "bundle" => Bundle, "unbundle" => Unbundle,
         "str_len" => StrLen, "str_concat" => StrConcat, "str_subset" => StrSubset, "str_find" => StrFind, "str_split" => StrSplit,
-        "str_replace" => StrReplace, "str_upper" => StrUpper, "str_lower" => StrLower, "str_trim" => StrTrim, "str_match" => StrMatch, "str_format" => StrFormat, "array_find" => ArrayFind,
-        "date_time" => DateTime, "date_text" => DateText, "num_to_str" => NumToStr, "str_to_num" => StrToNum, "str_to_bytes" => StrToBytes, "bytes_to_str" => BytesToStr,
+        "str_replace" => StrReplace, "str_upper" => StrUpper, "str_pick_line" => StrPickLine, "str_lower" => StrLower, "str_trim" => StrTrim, "str_match" => StrMatch, "str_format" => StrFormat, "array_find" => ArrayFind,
+        "date_time" => DateTime, "date_text" => DateText, "num_to_str" => NumToStr, "str_to_num" => StrToNum, "strs_to_nums" | "str_table_to_nums" => StrsToNums, "str_to_bytes" => StrToBytes, "bytes_to_str" => BytesToStr,
         "error_status" => ErrorStatus, "merge_errors" => MergeErrors,
         "sig_sine" => SigSine, "sig_ramp" => SigRamp, "sig_noise" => SigNoise, "sig_fft" => SigFft, "sig_smooth" => SigSmooth,
         "sig_low" => SigLow, "sig_high" => SigHigh, "sig_diff" => SigDiff, "sig_int" => SigInt, "sig_rms" => SigRms,
@@ -220,6 +220,14 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             Value::Num(v.min(hi).max(lo))
         }
         ArraySize => Value::Int(x[0].len() as i32),
+        ArrayDims => {
+            let (mut sizes, mut v) = (vec![], (*x[0]).clone());
+            while v.is_array() {
+                sizes.push(v.len() as i32);
+                match v.item(0) { Some(f) => v = f, None => break }
+            }
+            Value::Ints(std::sync::Arc::new(sizes))
+        }
         ArrayIndex => usize::try_from(x[1].int()).ok().and_then(|k| x[0].item(k)).unwrap_or_else(|| blank[0].clone()),
         ArrayBuild => pack(x.iter().map(|v| (*v).clone()).collect(), &blank[0]),
         ArrayInit => pack(vec![x[0].clone(); index(x[1])], &blank[0]),
@@ -258,6 +266,7 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
             of((0..a).chain(b..n).collect(), &blank[0])
         }
         ArraySum => Value::Num(x[0].floats().iter().sum()),
+        ArrayAbsSum => Value::Num(x[0].floats().iter().map(|v| v.abs()).sum()),
         ArrayMaxMin => {
             let v = x[0].floats();
             let best = |better: fn(f64, f64) -> bool| (0..v.len()).reduce(|a, b| if better(v[b], v[a]) { b } else { a });
@@ -291,6 +300,7 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
         })),
         StrReplace => if x[1].str().is_empty() { x[0].clone() } else { Value::text(x[0].str().replace(x[1].str(), x[2].str())) },
         StrUpper => Value::text(x[0].str().to_uppercase()),
+        StrPickLine => Value::text(format!("{}{}", x[0].str(), x[1].str().lines().nth(index(x[2])).unwrap_or(""))),
         StrLower => Value::text(x[0].str().to_lowercase()),
         StrTrim => Value::text(x[0].str().trim()),
         StrFormat => Value::text(texts::format(x[0].str(), &x[1..])),
@@ -313,6 +323,13 @@ pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
         }
         NumToStr => Value::text(format!("{:.*}", x[1].int().clamp(0, 40) as usize, x[0].num())),
         StrToNum => Value::Num(leading_number(x[0].str()).unwrap_or(x[1].num())),
+        StrsToNums => {
+            fn turn(v: &Value, or: f64) -> Value {
+                let items = v.items();
+                if items.first().is_some_and(Value::is_array) { Value::List(Arc::new(items.iter().map(|r| turn(r, or)).collect())) } else { Value::nums(items.iter().map(|t| leading_number(t.str()).unwrap_or(or)).collect()) }
+            }
+            turn(x[0], x[1].num())
+        }
         DateTime => Value::Num(chrono::Utc::now().timestamp_micros() as f64 / 1e6 + SINCE_1904),
         DateText => Value::text(date_text(x[0].str(), x[1].num())),
         StrToBytes => Value::Ints(Arc::new(bytes(x[0].str()).iter().map(|b| *b as i32).collect())),

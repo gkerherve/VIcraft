@@ -3,7 +3,7 @@ import { heard } from './panelEvents'
 import { type PointerEvent as RPointer, useEffect, useRef, useState } from 'react'
 import { type Box, type Seen, draw, value } from './draw'
 import type { Node } from './model'
-import { get, refresh, set, use, useLive, widths } from './store'
+import { get, refresh, set, setCursor, use, useLive, widths } from './store'
 
 type Spot = { x: number; y: number }
 /** Drag a box to zoom, wheel to zoom about the pointer, double-click for all.
@@ -19,6 +19,9 @@ export function Plot({ n }: { n: Node }) {
   const start = { a: -0.65, b: 0.6 }
   const [spin, setSpin] = useState(start)
   const turn = useRef<(Spot & { a: number; b: number }) | null>(null)
+  /** The cursor being dragged. */
+  const held = useRef(-1)
+  const dragTo = (p: Spot) => { const s = seen.current; if (s?.x) { const x = value(s.x, (Math.min(Math.max(p.x, s.L), s.L + s.pw) - s.L) / s.pw); if (Number.isFinite(x)) setCursor(n.id, held.current, x) } }
   /** What the last picture showed and where. */
   const seen = useRef<Seen>(null)
   const turns = n.kind === 'intensity_graph' && ['surface', 'waterfall'].includes(n.props.view)
@@ -63,17 +66,22 @@ export function Plot({ n }: { n: Node }) {
     if (!get().running) set({ selected: new Set([n.id]) })
     e.currentTarget.setPointerCapture(e.pointerId)
     const p = place(e)
+    // A cursor's line is taken before a box is drawn.
+    held.current = get().running ? (seen.current?.cursors ?? []).findIndex((c) => Math.abs(c.x - p.x) < 6) : -1
+    if (held.current >= 0) return
     if (turns) turn.current = { ...p, ...spin }
     else if (seen.current?.x && !heard(get(), n.id, 'mouse_down', 'mouse_move')) setFrom(p)
   }
   const move = (e: RPointer) => {
     const p = place(e), t = turn.current
+    if (held.current >= 0 && e.buttons) return dragTo(p)
     if (t) return setSpin({ a: t.a + (p.x - t.x) * 0.01, b: Math.max(0.05, Math.min(1.5, t.b + (p.y - t.y) * 0.01)) })
     setMouse(p)
   }
   const up = (e: RPointer) => {
     const a = from, b = place(e), s = seen.current
     turn.current = null
+    if (held.current >= 0) { dragTo(b); held.current = -1; return }
     setFrom(null)
     if (!a || !s || Math.abs(a.x - b.x) < 6 || Math.abs(a.y - b.y) < 6) return
     const inside = (q: Spot) => ({ x: Math.min(Math.max(q.x, s.L), s.L + s.pw), y: Math.min(Math.max(q.y, s.T), s.T + s.ph) })

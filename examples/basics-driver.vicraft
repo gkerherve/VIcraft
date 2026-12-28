@@ -1,0 +1,354 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Basics: a driver sub-VI that remembers its total",
+ "nodes": [
+  {
+   "id": "loop",
+   "kind": "while",
+   "x": 40,
+   "y": 40,
+   "label": "Every 300 ms, until Stop",
+   "frame": 0,
+   "parent": null,
+   "inputs": {},
+   "props": {},
+   "w": 492.8,
+   "h": 212,
+   "tunnels": []
+  },
+  {
+   "id": "step",
+   "kind": "num_control",
+   "x": 90,
+   "y": 100,
+   "label": "Add each turn",
+   "frame": 0,
+   "parent": "loop",
+   "inputs": {},
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 1,
+    "min": 0,
+    "max": 10
+   },
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 130,
+    "h": 150
+   }
+  },
+  {
+   "id": "count",
+   "kind": "subvi",
+   "x": 206,
+   "y": 87,
+   "label": "Remembers the total by itself",
+   "frame": 0,
+   "parent": "loop",
+   "inputs": {},
+   "props": {
+    "sub": "v6wsuyt"
+   },
+   "ports": {
+    "title": "Counter driver",
+    "in": [
+     {
+      "name": "add",
+      "label": "add",
+      "type": "dbl",
+      "default": 1
+     }
+    ],
+    "out": [
+     {
+      "name": "total",
+      "label": "total",
+      "type": "dbl"
+     }
+    ]
+   }
+  },
+  {
+   "id": "total",
+   "kind": "num_indicator",
+   "x": 425,
+   "y": 100,
+   "label": "Total",
+   "frame": 0,
+   "parent": "loop",
+   "inputs": {},
+   "props": {
+    "style": "numeric",
+    "rep": "dbl",
+    "min": 0,
+    "max": 10
+   },
+   "panel": {
+    "x": 160,
+    "y": 20,
+    "w": 120,
+    "h": 64
+   }
+  },
+  {
+   "id": "wait",
+   "kind": "wait",
+   "x": 90,
+   "y": 176,
+   "label": "",
+   "frame": 0,
+   "parent": "loop",
+   "inputs": {
+    "milliseconds": 300
+   },
+   "props": {}
+  },
+  {
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 374.8,
+   "y": 176,
+   "label": "Stop",
+   "frame": 0,
+   "parent": "loop",
+   "inputs": {},
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "panel": {
+    "x": 300,
+    "y": 20,
+    "w": 120,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w6wsuz0",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "step",
+    "port": "value"
+   },
+   "to": {
+    "node": "count",
+    "port": "add"
+   }
+  },
+  {
+   "id": "w6wsuz1",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "count",
+    "port": "total"
+   },
+   "to": {
+    "node": "total",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w6wsuz2",
+   "parent": "loop",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop",
+    "port": "stop"
+   }
+  }
+ ],
+ "subs": {
+  "v6wsuyt": {
+   "name": "Counter driver",
+   "nodes": [
+    {
+     "id": "add",
+     "kind": "num_control",
+     "x": 40,
+     "y": 83,
+     "label": "add",
+     "frame": 0,
+     "parent": null,
+     "inputs": {},
+     "props": {
+      "style": "numeric",
+      "rep": "dbl",
+      "value": 1,
+      "min": 0,
+      "max": 10
+     },
+     "panel": {
+      "x": 20,
+      "y": 20,
+      "w": 120,
+      "h": 64
+     }
+    },
+    {
+     "id": "hold",
+     "kind": "while",
+     "x": 141,
+     "y": 40,
+     "label": "Runs once: only holds the count",
+     "frame": 0,
+     "parent": null,
+     "inputs": {},
+     "props": {},
+     "w": 136,
+     "h": 142,
+     "tunnels": [
+      {
+       "id": "count",
+       "kind": "shift",
+       "y": 39
+      },
+      {
+       "id": "t6wsuyn",
+       "kind": "in",
+       "y": 56,
+       "index": false
+      }
+     ]
+    },
+    {
+     "id": "plus",
+     "kind": "add",
+     "x": 191,
+     "y": 70,
+     "label": "",
+     "frame": 0,
+     "parent": "hold",
+     "inputs": {},
+     "props": {}
+    },
+    {
+     "id": "once",
+     "kind": "bool_const",
+     "x": 191,
+     "y": 124,
+     "label": "",
+     "frame": 0,
+     "parent": "hold",
+     "inputs": {},
+     "props": {
+      "value": true
+     }
+    },
+    {
+     "id": "total",
+     "kind": "num_indicator",
+     "x": 320,
+     "y": 66,
+     "label": "total",
+     "frame": 0,
+     "parent": null,
+     "inputs": {},
+     "props": {
+      "style": "numeric",
+      "rep": "dbl",
+      "min": 0,
+      "max": 10
+     },
+     "panel": {
+      "x": 160,
+      "y": 20,
+      "w": 120,
+      "h": 64
+     }
+    }
+   ],
+   "wires": [
+    {
+     "id": "w6wsuym",
+     "parent": "hold",
+     "frame": 0,
+     "from": {
+      "node": "hold",
+      "port": "count:get"
+     },
+     "to": {
+      "node": "plus",
+      "port": "x"
+     }
+    },
+    {
+     "id": "w6wsuyo",
+     "parent": null,
+     "frame": 0,
+     "from": {
+      "node": "add",
+      "port": "value"
+     },
+     "to": {
+      "node": "hold",
+      "port": "t6wsuyn:a"
+     }
+    },
+    {
+     "id": "w6wsuyp",
+     "parent": "hold",
+     "frame": 0,
+     "from": {
+      "node": "hold",
+      "port": "t6wsuyn:b"
+     },
+     "to": {
+      "node": "plus",
+      "port": "y"
+     }
+    },
+    {
+     "id": "w6wsuyq",
+     "parent": "hold",
+     "frame": 0,
+     "from": {
+      "node": "plus",
+      "port": "x+y"
+     },
+     "to": {
+      "node": "hold",
+      "port": "count:put"
+     }
+    },
+    {
+     "id": "w6wsuyr",
+     "parent": "hold",
+     "frame": 0,
+     "from": {
+      "node": "once",
+      "port": "value"
+     },
+     "to": {
+      "node": "hold",
+      "port": "stop"
+     }
+    },
+    {
+     "id": "w6wsuys",
+     "parent": null,
+     "frame": 0,
+     "from": {
+      "node": "hold",
+      "port": "count:out"
+     },
+     "to": {
+      "node": "total",
+      "port": "value"
+     }
+    }
+   ]
+  }
+ }
+}

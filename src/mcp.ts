@@ -164,7 +164,7 @@ async function change(a: Args): Promise<string> {
   }
   const all = async () => {
     for (const s of steps) {
-      if (a.show) await showStep(s, plan, () => does(s))
+      if (a.show && s.do !== 'sub_vi') await showStep(s, plan, () => does(s))
       else await does(s)
       done++
     }

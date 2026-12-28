@@ -68,10 +68,35 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
             wrong(format!("In “{}”: {}", part.name, b.message));
         }
 
+        // A shift register with nothing wired to its start keeps what it held when the
+        // sub-VI was last called, from wherever: so a sub-VI remembers, as a driver does.
+        let mut held = vec![];
+        for l in own.iter().filter(|q| matches!(q.kind.as_str(), "while" | "for") && !q.id.contains('/')) {
+            for t in l.tunnels.iter().filter(|t| t.kind == TunnelKind::Shift) {
+                let to = |w: &Wire, port: &str| w.to.node == l.id && w.to.port == format!("{}:{port}", t.id);
+                if ways.iter().any(|w| to(w, "init")) || !ways.iter().any(|w| to(w, "put")) { continue }
+                held.push((l.id.clone(), l.parent.clone(), l.frame, t.id.clone()));
+            }
+        }
+        for (k, (l, parent, frame, t)) in held.into_iter().enumerate() {
+            let place = [("cell", json!(format!("@{key}/{l}/{t}"))), ("type", json!(""))];
+            let (read, write) = (format!("{l}~{t}r"), format!("{l}~{t}w"));
+            for (id, kind) in [(&read, "local_read"), (&write, "local_write")] {
+                own.push(Node { frame, ..plain(id.clone(), kind, parent.clone(), &place) });
+            }
+            let end = |node: &str, port: String| End { node: node.into(), port };
+            ways.push(Wire { id: format!("{l}~{t}a{k}"), parent: parent.clone(), frame, from: end(&read, "value".into()), to: end(&l, format!("{t}:init")) });
+            ways.push(Wire { id: format!("{l}~{t}b{k}"), parent, frame, from: end(&l, format!("{t}:out")), to: end(&write, "value".into()) });
+        }
+        // A feedback node too holds one value for the sub-VI, not one for each place that calls it.
+        for q in own.iter_mut().filter(|q| q.kind == "feedback" && !q.props.contains_key("held")) {
+            q.props.insert("held".into(), json!(format!("@{key}/{}", q.id)));
+        }
         let inside = |id: &str| format!("{}/{id}", n.id);
         for q in &mut own {
             q.id = inside(&q.id);
-            if let Some(Value::String(c)) = q.props.get_mut("cell") { *c = inside(c) }
+            // A place that begins with @ is the same one for every call.
+            if let Some(Value::String(c)) = q.props.get_mut("cell") && !c.starts_with('@') { *c = inside(c) }
             if q.kind == "event" {
                 let frames = q.frames().iter().map(|l| l.split(',').map(|w| match w.trim().split_once(':') {
                     Some((what, id)) if what != "user" && id != "*" => format!("{what}:{}", inside(id)),
@@ -142,10 +167,13 @@ fn level(nodes: &[Node], wires: &[Wire], subs: &HashMap<String, Part>, chain: &m
                 let q = own.iter_mut().find(|q| q.id == id).unwrap();
                 match c.kind.as_str() {
                     // No wire is no error, as on any other block.
-                    "wire_in" if c.text("type") == "err" => {
+                    // No wire is no error, as on any other block; into a loop or a case goes "no error".
+                    "wire_in" if c.text("type") == "err" && !ways.iter().any(|w| w.from.node == id && w.to.port.ends_with(":a")) => {
                         own.retain(|q| q.id != id);
                         ways.retain(|w| w.from.node != id);
                     }
+                    // What has a type starts as nothing of that type: nought, no text, an empty array.
+                    "wire_in" if !c.text("type").is_empty() => {}
                     "wire_in" => wrong(format!("The input “{}” is not wired.", c.label)),
                     kind => {
                         q.kind = kind.replace("_control", "_const");

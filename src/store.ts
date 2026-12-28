@@ -459,6 +459,10 @@ export function setRegion(id: string, region: number[]) {
   call('set', { id: `${id}\u001fregion`, value: region }).catch(say)
   used(id, region, 'region')
 }
+/** A cursor of a graph is dragged to another x while the program runs. */
+export function setCursor(id: string, k: number, x: number) {
+  call('set', { id: `${id}\u001fcursors`, value: [k, x] }).then(() => refresh()).catch(say)
+}
 /** A control was used. */
 export function setValue(id: string, value: any, latch = false) {
   if (state.running) {

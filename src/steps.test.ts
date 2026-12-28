@@ -15,7 +15,7 @@ test.each(lessons)('$name can be done', async (l) => {
   for (const n of d.nodes) for (const p of spec(n.kind).in) if (p.default === undefined) expect(d.wires.some((w) => w.to.node === n.id && w.to.port === p.name), `${n.id}.${p.name}`).toBe(true)
 })
 test('the example in the guide can be done', async () => {
-  const d = await make(...JSON.parse(guide.match(/```json\n([^]*?)```/)![1]).steps)
+  const d = await make(...JSON.parse(guide.split('## A complete example')[1].match(/```json\n([^]*?)```/)![1]).steps)
   expect(d.nodes).toHaveLength(7)
   expect(d.wires).toHaveLength(4)
   expect(d.nodes.every((n) => n.id === 'loop' || n.parent === 'loop')).toBe(true)
@@ -49,4 +49,33 @@ test('mistakes are explained', async () => {
   expect(await fails({ do: 'add', block: 'add', in: 'q' })).toMatch(/no block “q”/)
   expect(await fails({ do: 'add', block: 'num_control', props: { style: 'nob' } })).toMatch(/knob/)
   expect(await fails({ do: 'add', block: 'case', id: 'c' }, { do: 'add', block: 'add', id: 'a', in: 'c#True' }, { do: 'add', block: 'add', id: 'b', in: 'c#False' }, { do: 'wire', from: 'a', to: 'b.x' })).toMatch(/different frames/)
+})
+
+// The neat way to build: a small main program, and a driver sub-VI that remembers.
+const driver: Step = JSON.parse(guide.split('## Small programs: driver sub-VIs')[1].match(/```json\n([^]*?)```/)![1])
+const neat: Step[] = [driver,
+  { do: 'add', block: 'while', id: 'loop', label: 'Every 300 ms, until Stop' },
+  { do: 'add', block: 'Knob', id: 'step', label: 'Add each turn', in: 'loop', props: { min: 0, max: 10, value: 1 } },
+  { do: 'add', block: 'Counter driver', id: 'count', in: 'loop', label: 'Remembers the total by itself' },
+  { do: 'add', block: 'num_indicator', id: 'total', label: 'Total', in: 'loop' },
+  { do: 'add', block: 'wait', id: 'wait', in: 'loop', inputs: { milliseconds: 300 } },
+  { do: 'add', block: 'Stop Button', id: 'stop', in: 'loop' },
+  { do: 'wire', from: 'step', to: 'count.add' }, { do: 'wire', from: 'count.total', to: 'total' }, { do: 'wire', from: 'stop', to: 'loop.stop' }]
+test('a driver sub-VI is drawn by steps of its own, and placed by its name', async () => {
+  const d = await make(...neat)
+  const part = Object.values(d.subs!)[0]
+  expect(part.name).toBe('Counter driver')
+  // Its shift register is left open on purpose: that is what remembers.
+  expect(part.wires.some((w) => w.to.port.endsWith(':init'))).toBe(false)
+  expect(part.wires.some((w) => w.to.port.endsWith(':put'))).toBe(true)
+  const call = d.nodes.find((n) => n.id === 'count')!
+  expect(call.kind).toBe('subvi')
+  expect([call.ports!.in.map((p) => p.label), call.ports!.out.map((p) => p.label)]).toEqual([['add'], ['total']])
+  // The main program stays small: no shift register, one loop, three wires.
+  expect(d.nodes.filter((n) => !n.parent)).toHaveLength(1)
+  expect(d.wires).toHaveLength(3)
+  // Drawn again under the same name, it changes everywhere and stays one sub-VI.
+  const again = await rehearse(d, [driver], types)
+  expect(Object.keys(again.subs!)).toHaveLength(1)
+  await expect(make({ do: 'sub_vi', name: 'x', steps: [{ do: 'run' }] })).rejects.toThrow(/belongs to the main list/)
 })

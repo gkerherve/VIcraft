@@ -563,12 +563,12 @@ fn sub_vis() {
     assert_eq!(problems(p.clone()), Vec::<String>::new());
     assert_eq!(finish(p)["values"], json!({"a": 49.0, "b": 7.0}));
 
-    // Arrays and the like come in through a terminal, which must be wired.
+    // Arrays and the like come in through a terminal; not wired, it is an empty one, as in LabVIEW.
     let sum = program(&[("in", "wire_in", "", json!({"type": "[dbl]"})), ("s", "array_sum", "", none()), ("r", "num_indicator", "", none())], &["in.value>s.array", "s.sum>r.value"]);
     let p = |wires: &[&str]| with_subs(program(&[("x", "num_const", "", n(4.0)), ("b", "array_build", "", none()), ("t", "str_const", "", json!({"value": "a"})), ("s", "subvi", "", json!({"sub": "sum"})), ("v", "num_indicator", "", none())], wires), &[("sum", "Sum", sum.clone())]);
     let build = ["x.value>b.element 0", "x.value>b.element 1"];
     assert_eq!(finish(p(&[&build[..], &["b.array>s.in", "s.r>v.value"]].concat()))["values"]["v"], 8.0);
-    assert!(problems(p(&[&build[..], &["s.r>v.value"]].concat()))[0].contains("is not wired"));
+    assert_eq!(finish(p(&[&build[..], &["s.r>v.value"]].concat()))["values"]["v"], 0.0);
     let wrong = problems(p(&[&build[..], &["t.value>s.in", "s.r>v.value"]].concat()));
     assert!(wrong[0].starts_with("In “Sum”: "), "{wrong:?}");
 
@@ -951,4 +951,37 @@ fn decorations_do_nothing() {
     let i = json!({ "id": "i", "kind": "num_indicator", "x": 0, "y": 0, "props": { "rep": "dbl" } });
     let s = finish(json!({ "name": "t", "nodes": [v, c, i], "wires": [{ "id": "w", "from": { "node": "c", "port": "value" }, "to": { "node": "i", "port": "value" } }] }));
     assert_eq!(s["values"]["i"], 4.0);
+}
+
+/// A sub-VI whose shift register has nothing wired to its start keeps the value from
+/// one call to the next, wherever it is called from: a driver that remembers.
+#[test]
+fn a_sub_vi_remembers_between_calls() {
+    let node = |id: &str, kind: &str, parent: Value, frame: usize, props: Value| json!({"id": id, "kind": kind, "label": id, "parent": parent, "frame": frame, "props": props, "inputs": {}});
+    let wire = |k: usize, from: (&str, &str), to: (&str, &str), parent: Value, frame: usize| json!({"id": format!("w{k}"), "parent": parent, "frame": frame, "from": {"node": from.0, "port": from.1}, "to": {"node": to.0, "port": to.1}});
+    let none = Value::Null;
+    let mut hold = node("L", "while", none.clone(), 0, json!({}));
+    hold["tunnels"] = json!([{"id": "s", "kind": "shift", "index": false, "more": 0}, {"id": "a", "kind": "in", "index": false}]);
+    let counter = json!({"name": "Counter driver", "nodes": [
+        node("add", "num_control", none.clone(), 0, json!({"rep": "dbl", "value": 1})), hold,
+        node("plus", "add", json!("L"), 0, json!({})), node("once", "bool_const", json!("L"), 0, json!({"value": true})),
+        node("total", "num_indicator", none.clone(), 0, json!({"rep": "dbl"})),
+    ], "wires": [
+        wire(0, ("add", "value"), ("L", "a:a"), none.clone(), 0), wire(1, ("L", "s:get"), ("plus", "x"), json!("L"), 0), wire(2, ("L", "a:b"), ("plus", "y"), json!("L"), 0),
+        wire(3, ("plus", "x+y"), ("L", "s:put"), json!("L"), 0), wire(4, ("once", "value"), ("L", "stop"), json!("L"), 0), wire(5, ("L", "s:out"), ("total", "value"), none.clone(), 0),
+    ]});
+    let s = json!("S");
+    let main = json!({"subs": {"c": counter}, "nodes": [
+        node("S", "sequence", none.clone(), 0, json!({"frames": ["0", "1", "2"]})),
+        node("c1", "subvi", s.clone(), 0, json!({"sub": "c"})), node("c2", "subvi", s.clone(), 1, json!({"sub": "c"})), node("c3", "subvi", s.clone(), 2, json!({"sub": "c"})),
+        node("five", "num_const", s.clone(), 1, json!({"value": 5, "rep": "dbl"})),
+        node("o1", "num_indicator", s.clone(), 0, json!({"rep": "dbl"})), node("o2", "num_indicator", s.clone(), 1, json!({"rep": "dbl"})), node("o3", "num_indicator", s.clone(), 2, json!({"rep": "dbl"})),
+    ], "wires": [
+        wire(0, ("c1", "total"), ("o1", "value"), s.clone(), 0), wire(1, ("five", "value"), ("c2", "add"), s.clone(), 1),
+        wire(2, ("c2", "total"), ("o2", "value"), s.clone(), 1), wire(3, ("c3", "total"), ("o3", "value"), s.clone(), 2),
+    ]});
+    let v = finish(main.clone());
+    assert_eq!((v["values"]["o1"].as_f64(), v["values"]["o2"].as_f64(), v["values"]["o3"].as_f64()), (Some(1.0), Some(6.0), Some(7.0)));
+    // A new run starts afresh.
+    assert_eq!(finish(main)["values"]["o3"], 7.0);
 }

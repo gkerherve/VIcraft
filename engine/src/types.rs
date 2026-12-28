@@ -230,6 +230,8 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                 "grid" => if h.is_num() && depth(h) == 2 { Ok(None) } else { Err("a 2D array of numbers".into()) },
                 "groups" => if h.is_num() && (1..=2).contains(&depth(h)) { Ok(None) } else { Err("an array of numbers, or a 2D array with a row for each group".into()) },
                 "xy" => match h {
+                    // A plot put together by the Plot blocks.
+                    Type::Str => Ok(None),
                     Type::Cluster(c) if (2..=3).contains(&c.len()) && c.iter().all(|t| t.is_num() && depth(t) == 1) => Ok(None),
                     Type::Arr(c) if matches!(&**c, Type::Cluster(c) if (2..=3).contains(&c.len()) && c.iter().all(|t| t.is_num() && depth(t) == 1)) => Ok(None),
                     _ => Err("a cluster of two arrays, X and Y (a third is for error bars), or an array of such clusters (one curve each)".into()),

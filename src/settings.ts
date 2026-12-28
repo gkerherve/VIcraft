@@ -41,6 +41,7 @@ export function settings(n: Node): (MenuItem | null)[] {
   if (isLocal(n)) {
     out.push({ text: 'Stands for', note: n.label || 'nothing yet', sub: () => get().doc.nodes.filter((q) => spec(q.kind).panel && q.kind !== 'decor').map((q) => ({ text: q.label, ticked: now().props.of === q.id, do: () => give({ of: q.id }) })) },
       ...(isProp(n) ? [{ text: 'Property', note: properties.find((q) => q[0] === n.props.prop)?.[2], sub: () => { const of = get().doc.nodes.find((q) => q.id === now().props.of); return (of ? propertiesOf(of) : properties).map(([prop, , text]) => ({ text, ticked: now().props.prop === prop, do: () => give({ prop }) })) } }] : []),
+      ...(isProp(n) && /^cursor_/.test(n.props.prop) ? [{ text: 'Which cursor', note: n.props.cursor >= 0 ? String(n.props.cursor) : 'the active one', sub: () => [-1, 0, 1, 2, 3].map((k) => ({ text: k < 0 ? 'The active one' : String(k), ticked: (now().props.cursor ?? -1) === k, do: () => give({ cursor: k }) })) }] : []),
       { text: /_(read|get)$/.test(n.kind) ? 'Change to write' : 'Change to read', do: () => edit((d) => { const free = E.remove(d, new Set(d.wires.filter((w) => w.from.node === n.id || w.to.node === n.id).map((w) => w.id))); return E.change(free, n.id, { kind: ({ local_read: 'local_write', local_write: 'local_read', prop_get: 'prop_set', prop_set: 'prop_get' } as Record<string, string>)[n.kind] }) }) })
   }
   if (hasFormula(n.kind)) out.push({ text: 'Equation builder…', do: () => set({ equation: n.id }) })

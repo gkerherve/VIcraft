@@ -563,7 +563,8 @@ pub const ALL: &[(&str, Rule)] = &[
     })),
     ("img_rotate", Do(|x| {
         let m = pic(x[0])?;
-        let (s, c) = x[1].num().to_radians().sin_cos();
+        // An angle that is no number turns nothing.
+        let (s, c) = Some(x[1].num()).filter(|a| a.is_finite()).unwrap_or(0.0).to_radians().sin_cos();
         let (cx, cy) = ((m.w - 1) as f64 / 2.0, (m.h - 1) as f64 / 2.0);
         let (w, h) = if x[2].flag() { ((m.w as f64 * c.abs() + m.h as f64 * s.abs() - 1e-6).ceil() as usize, (m.w as f64 * s.abs() + m.h as f64 * c.abs() - 1e-6).ceil() as usize) } else { (m.w, m.h) };
         let (ox, oy) = ((w - 1) as f64 / 2.0, (h - 1) as f64 / 2.0);

@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 /// An element: `Item`, `Property`, `Project`, `Library`…
 #[derive(Default, Debug)]
-struct Part { tag: String, with: Vec<(String, String)>, text: String, kids: Vec<Part> }
+pub(crate) struct Part { pub(crate) tag: String, pub(crate) with: Vec<(String, String)>, pub(crate) text: String, pub(crate) kids: Vec<Part> }
 impl Part {
-    fn get(&self, name: &str) -> &str { self.with.iter().find(|a| a.0 == name).map_or("", |a| &a.1) }
+    pub(crate) fn get(&self, name: &str) -> &str { self.with.iter().find(|a| a.0 == name).map_or("", |a| &a.1) }
     fn items(&self) -> impl Iterator<Item = &Part> { self.kids.iter().filter(|k| k.tag == "Item") }
     fn property(&self, name: &str) -> &str { self.kids.iter().find(|k| k.tag == "Property" && k.get("Name") == name).map_or("", |k| k.text.trim()) }
 }
@@ -34,6 +34,10 @@ fn plain(s: &str) -> String {
 fn safe(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;") }
 
 fn parse(text: &str) -> Option<Part> {
+    parse_all(text)?.into_iter().find(|k| k.tag == "Project" || k.tag == "Library" || k.tag == "LVClass")
+}
+/// The elements of an XML text.
+pub(crate) fn parse_all(text: &str) -> Option<Vec<Part>> {
     let mut open = vec![Part::default()];
     let mut rest = text;
     while let Some(k) = rest.find('<') {
@@ -73,7 +77,7 @@ fn parse(text: &str) -> Option<Part> {
         if single { open.last_mut()?.kids.push(p) } else if open.len() < 100 { open.push(p) } else { return None }
     }
     if open.len() != 1 { return None }
-    open.pop()?.kids.into_iter().find(|k| k.tag == "Project" || k.tag == "Library" || k.tag == "LVClass")
+    Some(open.pop()?.kids)
 }
 fn load(p: &Path) -> Option<Part> {
     let bytes = fs::read(p).ok()?;

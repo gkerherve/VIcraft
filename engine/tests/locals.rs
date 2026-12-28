@@ -112,3 +112,28 @@ fn they_work_in_a_sub_vi() {
     // Three times one more; with no wire it starts at its own 3.
     assert_eq!((&v["a"], &v["b"], &v["g"]), (&json!(13.0), &json!(6.0), &json!(10.0)));
 }
+
+/// Cursors of a graph: each sits on a point; Property Nodes read and move them, and so does the mouse.
+#[test]
+fn cursors() {
+    let prop = |prop: &str, k: i32| json!({"of": "g", "prop": prop, "cursor": k});
+    let p = program(json!([["x", "array_const", {"type": "[dbl]", "value": [10, 20, 30, 40, 50]}], ["y", "array_const", {"type": "[dbl]", "value": [1, 4, 9, 16, 25]}], ["b", "bundle", {"n": 2}],
+        ["g", "xy_graph", {"cursors": 2}], ["i", "num_const", {"value": 3, "rep": "i32"}], ["s", "prop_set", prop("cursor_index", 1)],
+        ["rx", "prop_get", prop("cursor_x", 1)], ["ax", "num_indicator", {"rep": "dbl"}], ["ri", "prop_get", prop("cursor_index", 1)], ["ai", "num_indicator", {"rep": "i32"}]]),
+        &["x.value > b.element 0", "y.value > b.element 1", "b.cluster > g.value", "i.value > s.value", "rx.value > ax.value", "ri.value > ai.value"]);
+    let app = App::default();
+    assert_eq!(app.call("check", json!({"program": p})).unwrap()["problems"], json!([]));
+    app.call("run", json!({"program": p})).unwrap();
+    let done = || loop {
+        let s = app.call("snapshot", json!({})).unwrap();
+        if s["running"] == false { break s }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    };
+    // The first stands a third of the way along, the second where the program put it.
+    assert_eq!(done()["looks"]["g"]["cursors"], json!([0.0, 20.0, 4.0, 1.0, 40.0, 16.0, 3.0]));
+    // Dragged to 33, it goes to the nearest point and is the active one.
+    app.call("set", json!({"id": "g\u{1f}cursors", "value": [1, 33.0]})).unwrap();
+    assert_eq!(done()["looks"]["g"]["cursors"], json!([1.0, 20.0, 4.0, 1.0, 30.0, 9.0, 2.0]));
+    let bad = run(&program(json!([["n", "num_control", {"value": 7, "rep": "dbl"}], ["r", "prop_get", prop("cursor_x", 0)], ["a", "num_indicator", {"rep": "dbl"}]]).as_array().map(|v| { let mut v = v.clone(); v[1][2]["of"] = json!("n"); json!(v) }).unwrap(), &["r.value > a.value"]), |_| ()).unwrap_err();
+    assert!(bad.contains("has cursors"));
+}

@@ -44,6 +44,24 @@ pub const ALL: &[(&str, File)] = &[
         write(x[0].str(), &(t + &numbers(&rows, mark, x[5].int())), x[6].flag()).map(|_| vec![])
     }),
     ("file_write_cells", |x| write(x[0].str(), &lines(&x[1], mark(x[2].int())), x[3].flag()).map(|_| vec![])),
+    // Excel workbooks. The workbook's wire is its path with the chosen sheet.
+    ("xlsx_open", |x| { crate::xlsx::open(x[0].str())?; Ok(vec![Value::text(crate::xlsx::join(x[0].str(), 0))]) }),
+    ("xlsx_info", |x| {
+        let (path, sheet) = crate::xlsx::split(x[0].str());
+        let b = crate::xlsx::open(path)?;
+        Ok(vec![x[0].clone(), i(b.sheets.len()), Value::text(b.sheets.get(sheet).map_or("", |s| s.0.as_str())), texts(b.sheets.iter().map(|s| s.0.clone()))])
+    }),
+    ("xlsx_sheet", |x| {
+        let (path, _) = crate::xlsx::split(x[0].str());
+        let n = crate::xlsx::open(path)?.sheets.len();
+        let k = x[1].int().max(0) as usize;
+        if k >= n { return Err(format!("The workbook has {n} sheets; there is no sheet {k} (the first is 0).")) }
+        Ok(vec![Value::text(crate::xlsx::join(path, k))])
+    }),
+    ("xlsx_data", |x| {
+        let (path, sheet) = crate::xlsx::split(x[0].str());
+        Ok(vec![x[0].clone(), crate::xlsx::table(crate::xlsx::open(path)?.cells(sheet)?)])
+    }),
     // File Handling
     ("file_info", |x| {
         let Ok(m) = fs::metadata(place(x[0].str())?) else { return Ok(vec![Value::Bool(false), Value::Bool(false), n(0.0), n(0.0), Value::Bool(false)]) };
@@ -51,6 +69,8 @@ pub const ALL: &[(&str, File)] = &[
         Ok(vec![Value::Bool(true), Value::Bool(m.is_dir()), n(if m.is_dir() { 0.0 } else { m.len() as f64 }), n(changed), Value::Bool(m.permissions().readonly())])
     }),
     ("file_list", |x| {
+        // LabVIEW's empty path is the computer itself: no folder to look into, and no error.
+        if x[0].str().trim().is_empty() { return Ok(vec![texts(vec![]), texts(vec![])]) }
         let top = place(x[0].str())?;
         let (mut found, mut folders, mut open) = (vec![], vec![], vec![top.clone()]);
         while let Some(dir) = open.pop() {
@@ -71,6 +91,10 @@ pub const ALL: &[(&str, File)] = &[
             }
         }
         for v in [&mut found, &mut folders] { v.sort_by_cached_key(|s| s.to_lowercase()) }
+        if x.get(3).is_some_and(|v| v.flag()) {
+            let name = |s: &String| Path::new(s).strip_prefix(&top).map_or_else(|_| s.clone(), |p| p.to_string_lossy().into_owned());
+            (found, folders) = (found.iter().map(name).collect(), folders.iter().map(name).collect());
+        }
         Ok(vec![texts(found), texts(folders)])
     }),
     ("file_folder_new", |x| fs::create_dir_all(place(x[0].str())?).map(|_| vec![]).map_err(|e| format!("Could not make the folder {}: {e}", x[0].str()))),

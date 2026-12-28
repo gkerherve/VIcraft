@@ -242,6 +242,8 @@ enum Ty {
     Arr(usize, Box<Ty>),
     Cluster(Vec<(String, Ty)>),
     Ref,
+    /// LabVIEW's picture: here a plot, which an XY graph shows.
+    Picture,
     Other,
 }
 struct Types {
@@ -307,6 +309,7 @@ impl Types {
             // 0x37: names of channels and the like.
             0x30 | 0x3f | 0x37 => Ty::Str,
             0x32 => Ty::Path,
+            0x33 => Ty::Picture,
             0x40 | 0x4f => {
                 let (dims, mut p) = (u16_at(b, 0)?, 2);
                 p += 4 * dims;
@@ -342,12 +345,13 @@ fn wire_type(t: &Ty) -> Option<String> {
         Ty::Num(_) | Ty::Time => "dbl".into(),
         Ty::Bool(_) => "bool".into(),
         // A serial port goes by its name until it is opened.
-        Ty::Str | Ty::Path | Ty::File | Ty::Visa => "str".into(),
+        Ty::Str | Ty::Path | Ty::File | Ty::Visa | Ty::Picture => "str".into(),
         Ty::Task => "task".into(),
         Ty::Wave => "{t0:dbl,dt:dbl,Y:[dbl]}".into(),
         Ty::Arr(n, t) => format!("{}{}{}", "[".repeat(*n), wire_type(t)?, "]".repeat(*n)),
         Ty::Cluster(_) if is_error(t) => "err".into(),
-        Ty::Cluster(q) => format!("{{{}}}", q.iter().map(|q| wire_type(&q.1)).collect::<Option<Vec<_>>>()?.join(",")),
+        // A reference among the elements (a camera, an image, a control) stands as its name, so that the rest still works.
+        Ty::Cluster(q) => format!("{{{}}}", q.iter().map(|q| wire_type(&q.1).unwrap_or_else(|| "str".into())).collect::<Vec<_>>().join(",")),
         Ty::Ref | Ty::Other => return None,
     })
 }
@@ -355,7 +359,7 @@ fn wire_type(t: &Ty) -> Option<String> {
 fn named(t: &Ty) -> Option<String> {
     Some(match t {
         Ty::Arr(n, t) => format!("{}{}{}", "[".repeat(*n), named(t)?, "]".repeat(*n)),
-        Ty::Cluster(q) if !is_error(t) => format!("{{{}}}", q.iter().map(|q| Some(if q.0.is_empty() { named(&q.1)? } else { format!("{}:{}", hide(&q.0), named(&q.1)?) })).collect::<Option<Vec<_>>>()?.join(",")),
+        Ty::Cluster(q) if !is_error(t) => format!("{{{}}}", q.iter().map(|q| { let inner = named(&q.1).unwrap_or_else(|| "str".into()); Some(if q.0.is_empty() { inner } else { format!("{}:{}", hide(&q.0), inner) }) }).collect::<Option<Vec<_>>>()?.join(",")),
         t => wire_type(t)?,
     })
 }
@@ -371,7 +375,7 @@ fn shown(t: &Ty) -> bool {
 fn nothing(t: &Ty) -> Value {
     match t {
         Ty::Bool(_) => json!(false),
-        Ty::Str | Ty::Path | Ty::Visa => json!(""),
+        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Ref | Ty::Other => json!(""),
         Ty::Arr(..) => json!([]),
         Ty::Cluster(q) => json!(q.iter().map(|q| nothing(&q.1)).collect::<Vec<_>>()),
         _ => json!(0),
@@ -552,6 +556,7 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
         1420 => ("path_strip", &[(0, "path"), (1, "folder"), (2, "name")]),
         1427 | 1435 => ("path_known", &[(0, "path")]),
         1505 => ("str_format", &[(4, "input 0"), (0, "string")]),
+        1510 => ("str_pick_line", &[(3, "string"), (2, "multi-line string"), (1, "line index"), (0, "output string")]),
         1506 => ("num_to_str", &[(4, "number"), (2, "precision"), (0, "string")]),
         1512 => ("str_format", &[(1, "input 0"), (2, "format string"), (0, "string")]),
         1535 => ("str_match", &[(0, "string"), (1, "pattern"), (2, "offset"), (3, "before"), (4, "match"), (5, "after"), (6, "offset past match")]),
@@ -577,7 +582,7 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
         8068 => ("file_move", &[(11, "from"), (10, "to"), (9, "replace"), (8, "error in"), (3, "new path"), (0, "error out")]),
         8070 => ("file_read", &[(11, "path"), (8, "error in"), (2, "text"), (3, ">path"), (0, "error out")]),
         8080 => ("file_write", &[(11, "path"), (10, "text"), (8, "error in"), (3, ">path"), (0, "error out")]),
-        8083 => ("file_list", &[(11, "folder"), (6, "pattern"), (8, "error in"), (1, "files"), (2, "folders"), (3, ">folder"), (0, "error out")]),
+        8083 => ("file_list", &[(11, "folder"), (6, "pattern"), (8, "error in"), (2, "files"), (1, "folders"), (3, ">folder"), (0, "error out")]),
         23059 => ("square", &[(1, "x"), (0, "x²")]),
         23062 => ("root", &[(1, "x"), (2, "n"), (0, "root")]),
         1057 => ("inc", &[(1, "x"), (0, "x+1")]),
@@ -731,6 +736,8 @@ struct Import<'a, 's> {
     pass: HashSet<String>,
     /// Terminals left out on purpose, such as a choice of serial port.
     mute: HashSet<usize>,
+    /// References to controls, which stay only if something uses them.
+    refs: Vec<String>,
     outside: Vec<Terminal>,
 }
 /// A terminal of a VI: name, node, whether it is a control, and its place on the connector pane.
@@ -913,6 +920,10 @@ impl Import<'_, '_> {
                 props = json!({ "value": "", "style": if indicator { "shown" } else if kind_of == Ty::Visa { "port" } else if kind_of == Ty::Path { "path" } else { "text" } });
                 (format!("str_{side}"), 200.0, 64.0)
             }
+            Ty::Picture if indicator => {
+                props = json!({ "auto": true });
+                ("xy_graph".into(), 300.0, 240.0)
+            }
             Ty::Arr(..) if indicator => ("array_indicator".into(), 130.0, 180.0),
             Ty::Arr(..) if let Some(q @ ("[dbl]" | "[i32]" | "[bool]" | "[str]" | "[[dbl]]" | "[[i32]]" | "[[bool]]" | "[[str]]")) = wire_type(&kind_of).as_deref() => {
                 props = json!({ "type": q, "value": [] });
@@ -927,6 +938,7 @@ impl Import<'_, '_> {
                 if wire.is_none() && !input {
                     self.outside.push((label.clone(), id.clone(), true, self.panel.and_then(|p| pane(p, t.all[t.field(term, DCO)?].id?))));
                     let title = if label.is_empty() { "Control".to_string() } else { format!("Control “{label}”") };
+                    if matches!(kind_of, Ty::Ref | Ty::Other) { self.refs.push(id.clone()) }
                     return self.missing(at, &id, &title, [x, y], &[term]);
                 }
                 if wire.as_deref() != Some("err") {
@@ -1020,10 +1032,10 @@ impl Import<'_, '_> {
         match class {
             47 => {
                 let number = whole(t.data(o, PRIMITIVE));
-                let found = primitive(number).filter(|(kind, ports)| {
+                let found = primitive(number).filter(|(_, ports)| {
                     // Any wire on a terminal that VIcraft's block has not got makes it another block.
                     let all = terms.iter().filter(|q| self.wired.contains(q)).all(|&q| ports.iter().any(|p| p.0 == index(q)) || matches!((number, index(q)), (1180 | 1181 | 1182, 1) | (1183 | 1505 | 1506, 1 | 3) | (1538, 1) | (1539, 1 | 2 | 4) | (1540, 1 | 3) | (8050 | 8070 | 8080, 7) | (8050, 6 | 10) | (1427, _)));
-                    all && (*kind != "array_size" || terms.iter().all(|&q| flat(self, q) || self.dco(q).and_then(|d| self.type_of(d)).is_some_and(|t| matches!(&t.0, Ty::Arr(2, t) if matches!(**t, Ty::Num(_))))))
+                    all
                 });
                 let Some((kind, ports)) = found else {
                     if number == 1426 && !terms.iter().any(|q| self.wired.contains(q)) { return }
@@ -1034,6 +1046,10 @@ impl Import<'_, '_> {
                 let on = |s: &Self, i: i64| term(i).filter(|q| s.wired.contains(q));
                 let ty = |s: &Self, i: i64| term(i).and_then(|q| s.dco(q)).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
                 let (mut kind, mut ports) = (kind, ports.to_vec());
+                // LabVIEW's takes arrays of texts too.
+                if kind == "str_to_num" {
+                    match ty(self, ports[0].0) { Some(Ty::Arr(1, t)) if *t == Ty::Str => kind = "strs_to_nums", Some(Ty::Arr(2, t)) if *t == Ty::Str => kind = "str_table_to_nums", _ => {} }
+                }
                 // How a file is opened must be known before the program runs.
                 let mut how = Some(0);
                 if number == 8050 {
@@ -1076,9 +1092,14 @@ impl Import<'_, '_> {
                         return self.missing(at, &id, known_as(number).unwrap_or(""), place, &terms);
                     }
                 }
-                if number == 1809 && matches!(ty(self, 1), Some(Ty::Arr(2, _))) {
-                    // Of a table LabVIEW gives both sizes, as an array.
-                    if !matches!(ty(self, 1), Some(Ty::Arr(_, t)) if matches!(*t, Ty::Num(_))) { return self.missing(at, &id, "Array Size", place, &terms) }
+                if number == 1809 && matches!(ty(self, 1), Some(Ty::Arr(2.., _))) {
+                    // Of a table LabVIEW gives both sizes, as an array; of more dimensions, all of them.
+                    if !matches!(ty(self, 1), Some(Ty::Arr(2, t)) if matches!(*t, Ty::Num(_))) {
+                        self.put(at, &id, "array_dims", x, y, "", json!({}));
+                        if let Some(q) = term(1) { self.end(q, &id, "array") }
+                        if let Some(q) = term(0) { self.end(q, &id, "sizes") }
+                        return;
+                    }
                     let k = self.put(at, &id, "formula_node", x, y, "", json!({ "code": "int32 n[2];\nn[0] = sizeOfDim(a, 0);\nn[1] = sizeOfDim(a, 1);", "ins": ["a"], "outs": ["n"] }));
                     (self.nodes[k]["w"], self.nodes[k]["h"]) = (json!(230), json!(80));
                     if let Some(q) = term(1) { self.end(q, &id, "in 0") }
@@ -1100,6 +1121,8 @@ impl Import<'_, '_> {
                     self.join(at, (&ask, "path"), (&id, "path"));
                 }
                 match number {
+                    // LabVIEW's List Folder gives names, not whole paths.
+                    8083 => self.nodes[k]["inputs"] = json!({ "names only": true }),
                     // VISA Read ends at a line feed, and waits ten seconds.
                     1925 => self.nodes[k]["inputs"] = json!({ "line feed ends it": true, "timeout ms": 10000 }),
                     1539 | 1540 => {
@@ -1313,7 +1336,11 @@ impl Import<'_, '_> {
                 }
             }
             276 if left.len() == 2 && right.len() == 1 => self.simple(at, &id, "array_init", place, &[(left[0], "element"), (left[1], "size"), (right[0], "array")]),
-            72 if left.len() == 3 && right.len() == 1 && flat(self, left[0]) => self.simple(at, &id, "array_subset", place, &[(left[0], "array"), (left[1], "index"), (left[2], "length"), (right[0], "subarray")]),
+            72 if left.len() == 3 && right.len() == 1 && flat(self, left[0]) => {
+                self.simple(at, &id, "array_subset", place, &[(left[0], "array"), (left[1], "index"), (left[2], "length"), (right[0], "subarray")]);
+                // LabVIEW's goes on to the end of the array when no length is wired.
+                if !self.wired.contains(&left[2]) { self.nodes.last_mut().unwrap()["inputs"] = json!({ "length": i32::MAX }) }
+            }
             74 => self.formula(at, o, &id, place, &terms),
             50 => {
                 let Some(&q) = terms.first() else { return };
@@ -1363,8 +1390,26 @@ impl Import<'_, '_> {
                     _ => self.missing(at, &id, "Index Array", place, &terms),
                 }
             }
+            // Of an array of three or more dimensions: the first indices pick, the rest stay.
+            68 if right.len() == 1 && left.len() >= 3 && self.dco(left[0]).and_then(|d| self.type_of(d)).is_some_and(|t| matches!(t.0, Ty::Arr(d, _) if d as usize + 1 == left.len())) => {
+                let on: Vec<bool> = left[1..].iter().map(|q| self.wired.contains(q)).collect();
+                let lead = on.iter().take_while(|b| **b).count();
+                if on[lead..].iter().any(|b| *b) { return self.missing(at, &id, "Index Array", place, &terms) }
+                let n = lead.max(1);
+                let mut last = String::new();
+                for j in 0..n {
+                    let me = if j + 1 == n { id.clone() } else { format!("{id}r{j}") };
+                    self.put(at, &me, "array_index", x - 40.0 * (n - 1 - j) as f64, y, "", json!({}));
+                    if j == 0 { self.end(left[0], &me, "array") } else { self.join(at, (&last, "element"), (&me, "array")) }
+                    if j < lead { self.end(left[1 + j], &me, "index") }
+                    last = me;
+                }
+                self.end(right[0], &id, "element");
+            }
             49 | 197 if name.starts_with("DAQmx ") && self.daqmx(at, o, &id, &name, place, &terms) => {}
             49 | 197 => self.call(at, &id, &name, place, &terms),
+            // A sub-VI that LabVIEW builds into its caller.
+            260 if name.ends_with(".vi") => self.call(at, &id, &name, place, &terms),
             _ => {
                 let title = match class {
                     68 => "Index Array",
@@ -1379,6 +1424,7 @@ impl Import<'_, '_> {
                     _ => "",
                 };
                 let title = if !name.is_empty() { name } else if title.is_empty() { format!("LabVIEW block {class}") } else { title.to_string() };
+                if matches!(class, 182 | 183) { self.refs.push(id.clone()) }
                 self.missing(at, &id, &title, place, &terms);
             }
         }
@@ -1471,6 +1517,34 @@ impl Import<'_, '_> {
     /// finds what each local variable stands for.
     fn finish(&mut self) {
         let into = |wires: &[Value], node: &str, port: &str| wires.iter().find(|w| w["to"]["node"] == node && w["to"]["port"].as_str().is_some_and(|p| p.trim_start_matches('=') == port)).map(|w| w["from"].clone());
+        // Which cursor a Property Node means: the one that "Active Cursor" was
+        // set to before it along the error wire, when that is a constant.
+        let group = |id: &str| id.rfind('p').map(|k| id[..k].to_string());
+        let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+        let before: HashMap<String, String> = self.wires.iter().filter(|w| w["from"]["port"] == ">error in" && self.pass.contains(w["to"]["node"].as_str().unwrap_or("")))
+            .filter_map(|w| Some((text(&w["to"]["node"]).strip_suffix('e')?.to_string(), text(&w["from"]["node"]).strip_suffix('e')?.to_string()))).collect();
+        let fixed: HashMap<String, i64> = self.nodes.iter().filter(|n| n["kind"] == "prop_set" && n["props"]["prop"] == "cursor").filter_map(|n| {
+            let from = into(&self.wires, n["id"].as_str()?, "value")?;
+            let c = self.nodes.iter().find(|q| q["id"] == from["node"] && q["kind"] == "num_const")?;
+            Some((group(n["id"].as_str()?)?, c["props"]["value"].as_f64()? as i64))
+        }).collect();
+        if !fixed.is_empty() {
+            for n in self.nodes.iter_mut().filter(|n| n["props"]["prop"].as_str().is_some_and(|p| p.starts_with("cursor_"))) {
+                let Some(mut a) = n["id"].as_str().and_then(group) else { continue };
+                for _ in 0..50 {
+                    if let Some(k) = fixed.get(&a) { n["props"]["cursor"] = json!(k); break }
+                    match before.get(&a) { Some(b) => a = b.clone(), None => break }
+                }
+            }
+        }
+        let cursors: HashMap<String, i64> = self.nodes.iter().filter(|n| n["props"]["prop"].as_str().is_some_and(|p| p.starts_with("cursor"))).fold(HashMap::new(), |mut m, n| {
+            let most = m.entry(text(&n["props"]["of"])).or_insert(1);
+            *most = (*most).max(n["props"]["cursor"].as_i64().unwrap_or(0) + 1).max(fixed.values().copied().max().unwrap_or(0) + 1);
+            m
+        });
+        for n in self.nodes.iter_mut() {
+            if let Some(k) = n["id"].as_str().and_then(|id| cursors.get(id)) { n["props"]["cursors"] = json!(k.clamp(&1, &8)) }
+        }
         for k in 0..self.wires.len() {
             let mut from = self.wires[k]["from"].clone();
             for _ in 0..200 {
@@ -1482,6 +1556,12 @@ impl Import<'_, '_> {
         }
         let pass = &self.pass;
         self.wires.retain(|w| !w["from"].is_null() && !w["from"]["port"].as_str().unwrap_or("").starts_with('>') && !w["to"]["port"].as_str().unwrap_or("").starts_with('=') && !pass.contains(w["to"]["node"].as_str().unwrap_or("")));
+        if !self.refs.is_empty() {
+            let touched: HashSet<&str> = self.wires.iter().flat_map(|w| [w["from"]["node"].as_str(), w["to"]["node"].as_str()]).flatten().collect();
+            let gone: Vec<String> = self.refs.iter().filter(|r| !touched.contains(r.as_str())).cloned().collect();
+            self.nodes.retain(|n| !gone.iter().any(|g| n["id"] == g.as_str()));
+            self.outside.retain(|o| !gone.contains(&o.1));
+        }
         if !self.mute.is_empty() {
             let used: HashSet<&str> = self.wires.iter().filter_map(|w| w["from"]["node"].as_str()).collect();
             self.nodes.retain(|n| !n["kind"].as_str().is_some_and(|k| k.ends_with("_const")) || used.contains(n["id"].as_str().unwrap_or("")));
@@ -1663,6 +1743,108 @@ impl Import<'_, '_> {
             let s = "“Application Directory” is your Documents folder here; choose another at the block Known Folder.".to_string();
             return self.say(s);
         }
+        // The Report Generation Toolkit's Excel blocks: read by VIcraft itself, without Excel.
+        let excel = match name {
+            "Create Report.vi" | "New Report.vi" => Some("xlsx_open"),
+            "Excel Workbook Properties.vi" => Some("xlsx_info"),
+            "Excel Get Worksheet.vi" => Some("xlsx_sheet"),
+            "Excel Get Data.vi" => Some("xlsx_data"),
+            "Excel Bring to Front.vi" | "Dispose Report.vi" | "Excel Quit.vi" => Some(""),
+            _ => None,
+        };
+        if let Some(kind) = excel {
+            let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
+            let port = |s: &Self, q: usize| -> Option<&'static str> {
+                let (n, input) = (called(s, q).to_lowercase(), s.is_input(q));
+                Some(match (kind, n.as_str(), input) {
+                    ("", n, true) if n.starts_with("report in") => "workbook",
+                    ("", n, false) if n.starts_with("report out") => ">workbook",
+                    ("", n, true) if n.starts_with("error in") => "error in",
+                    ("", n, false) if n.starts_with("error out") => ">error in",
+                    ("", _, true) => "",
+                    ("xlsx_open", n, true) if n.starts_with("template") => "path",
+                    ("xlsx_open", n, false) if n.starts_with("report out") => "workbook",
+                    (_, n, true) if n.starts_with("report in") => "workbook",
+                    (_, n, false) if n.starts_with("report out") => "workbook out",
+                    (_, n, true) if n.starts_with("error in") => "error in",
+                    (_, n, false) if n.starts_with("error out") => "error out",
+                    ("xlsx_info", "worksheets count", false) => "sheets",
+                    ("xlsx_info", "current worksheet name", false) => "sheet name",
+                    ("xlsx_info", "worksheet names" | "worksheets names", false) => "names",
+                    ("xlsx_sheet", n, true) if n.starts_with("worksheet index") => "sheet",
+                    ("xlsx_data", "data", false) if s.dco(q).and_then(|d| s.type_of(d)).is_some_and(|t| matches!(&t.0, Ty::Arr(2, t) if **t == Ty::Str)) => "cells",
+                    // Which kind of report, which kind of data, how its window stands.
+                    ("xlsx_open", _, true) | ("xlsx_data", "data type", true) => "",
+                    _ => return None,
+                })
+            };
+            let found: Vec<(usize, Option<&str>)> = used.iter().map(|&q| (q, port(self, q))).collect();
+            if found.iter().all(|q| q.1.is_some()) {
+                if !kind.is_empty() && !self.nodes.iter().any(|n| n["kind"].as_str().is_some_and(|k| k.starts_with("xlsx_"))) {
+                    self.say("Excel files are read by VIcraft itself: only .xlsx, and Excel is not opened.".into());
+                }
+                if kind.is_empty() { self.pass.insert(id.to_string()); } else { self.put(at, id, kind, place[0], place[1], "", json!({})); }
+                for (q, p) in found {
+                    if p == Some("") { self.mute.insert(q); } else { self.end(q, id, p.unwrap()) }
+                }
+                return;
+            }
+        }
+        // A plotting toolkit: New, Line, the labels, the limits, View. Told by its terminals, as the names are common ones.
+        let plot = match name {
+            "New.vi" => Some(("plot_new", &[][..])),
+            "Line.vi" => Some(("plot_line", &[("x data", "X"), ("y data", "Y")][..])),
+            "XLabel.vi" => Some(("plot_xlabel", &[("label", "label")][..])),
+            "YLabel.vi" => Some(("plot_ylabel", &[("label", "label")][..])),
+            "Title.vi" => Some(("plot_title", &[("title", "title")][..])),
+            "Limits.vi" => Some(("plot_limits", &[("x min", "x min"), ("x max", "x max"), ("y min", "y min"), ("y max", "y max")][..])),
+            "Text.vi" => Some(("plot_text", &[("text", "text"), ("x position", "x"), ("y position", "y"), ("relative coordinates", "relative")][..])),
+            "View.vi" | "Close.vi" => Some(("", &[][..])),
+            _ => None,
+        }.filter(|_| (self.shared.find)(name, self.from).is_none());
+        if let Some((kind, ports)) = plot {
+            let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
+            let ty = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
+            let port = |s: &Self, q: usize| -> Option<String> {
+                let (n, input, t) = (called(s, q).to_lowercase(), s.is_input(q), ty(s, q));
+                let n = n.split(" (").next().unwrap_or("").to_string();
+                Some(match (n.as_str(), input, &t) {
+                    ("error in", true, _) => "error in".into(),
+                    ("error out", false, _) => ">error in".into(),
+                    // The plot's number, in and out.
+                    ("" | "plot id" | "plot", true, Some(Ty::Num(_))) => "plot".into(),
+                    ("" | "plot id" | "plot", false, Some(Ty::Num(_))) | ("picture", false, _) => if kind.is_empty() { ">plot".into() } else { "plot out".into() },
+                    // How a line or a title is to look, and what the picture is sized by: set at the graph.
+                    (_, true, Some(Ty::Cluster(_) | Ty::Ref | Ty::Other) | None) => String::new(),
+                    (n, true, _) => ports.iter().find(|p| p.0 == n)?.1.to_string(),
+                    _ => return None,
+                })
+            };
+            let found: Vec<(usize, Option<String>)> = used.iter().map(|&q| (q, port(self, q))).collect();
+            let handles = found.iter().filter(|q| matches!(q.1.as_deref(), Some("plot" | "plot out" | ">plot"))).count();
+            if found.iter().all(|q| q.1.is_some()) && handles > 0 {
+                let errors = format!("{id}e");
+                if kind.is_empty() { self.pass.insert(id.to_string()); } else { self.put(at, id, kind, place[0], place[1], "", json!({})); self.pass.insert(errors.clone()); }
+                for (q, p) in found {
+                    match p.as_deref() {
+                        Some("") => { self.mute.insert(q); }
+                        Some(p @ ("error in" | ">error in")) if !kind.is_empty() => self.end(q, &errors, p),
+                        Some(p) => self.end(q, id, p),
+                        None => {}
+                    }
+                }
+                return;
+            }
+        }
+        // Of BLAS: one array in, one number out.
+        if name.starts_with("asum - ") {
+            let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
+            if used.iter().all(|&q| !self.is_input(q) || called(self, q) == "x") && used.iter().filter(|&&q| !self.is_input(q)).count() <= 1 {
+                self.put(at, id, "array_abs_sum", place[0], place[1], "", json!({}));
+                for q in used { self.end(q, id, if self.is_input(q) { "x" } else { "sum" }) }
+                return;
+            }
+        }
         let spot = |s: &Self, q: usize| s.dco(q).map_or(-1, |d| whole(s.t.data(d, 189)));
         if let Some((kind, ports)) = library(name) {
             let used = terms.iter().filter(|q| self.wired.contains(q));
@@ -1694,11 +1876,13 @@ impl Import<'_, '_> {
             let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
             // By its place on the connector pane, as LabVIEW does; a file may hold no pane, then by name.
             let port = |s: &Self, q: usize| ports.iter().filter(|p| p.2 == s.is_input(q)).find(|p| p.3 == Some(spot(s, q))).or_else(|| ports.iter().find(|p| p.3.is_none() && !p.0.is_empty() && p.0 == called(s, q) && p.2 == s.is_input(q)));
-            let found: Option<Vec<String>> = used.iter().map(|&q| port(self, q).map(|p| p.1.clone())).collect();
+            // A reference that the sub-VI has no more use for is not handed to it.
+            let spare = |s: &Self, q: usize| s.is_input(q) && s.dco(q).and_then(|d| s.type_of(d)).is_none_or(|t| matches!(t.0, Ty::Ref | Ty::Other));
+            let found: Option<Vec<String>> = used.iter().map(|&q| port(self, q).map(|p| p.1.clone()).or_else(|| spare(self, q).then(String::new))).collect();
             if let (false, Some(found)) = (key.is_empty(), found) {
                 self.put(at, id, "subvi", place[0], place[1], "", json!({ "sub": key }));
                 for (q, p) in used.into_iter().zip(found) {
-                    self.end(q, id, p);
+                    if p.is_empty() { self.mute.insert(q); } else { self.end(q, id, p) }
                 }
                 return;
             }
@@ -1776,6 +1960,15 @@ impl Import<'_, '_> {
         }
         let known = |s: &Self, q: usize| -> Option<&'static str> {
             let (name, code) = path(s, q);
+            if class.contains("Graph") {
+                let n = name.trim_start_matches('=');
+                if n == "Active Cursor" { return Some("cursor") }
+                if n.starts_with("Cursor.") {
+                    if n.ends_with("Cursor X") { return Some("cursor_x") }
+                    if n.ends_with("Cursor Y") { return Some("cursor_y") }
+                    if n.ends_with("Cursor Index") { return Some("cursor_index") }
+                }
+            }
             let name = if code.contains(|c: char| c.is_ascii_digit() && c != '0') || name.contains('.') || name.is_empty() { name } else { format!("={name}") };
             Some(match (code.as_str(), name.as_str()) {
                 ("104013842" | "104093696" | "104099840" | "104032256" | "104016896", _) => "value",
@@ -2021,6 +2214,8 @@ impl Import<'_, '_> {
         // The turn's number, and what ends the loop.
         for (tag, port) in [(137, "i"), (415, "stop")] {
             if let Some(d) = t.object(o, tag) {
+                // LabVIEW keeps which way the terminal is turned: stop if true, or continue if true.
+                if port == "stop" && kind == "while" && t.flags(d) & 0x10000 == 0 { self.nodes[k]["props"]["go_on"] = json!(true) }
                 for q in t.list(d, TERMS) {
                     if port == "stop" && kind == "for" {
                         if self.wired.contains(&q) {
@@ -2366,7 +2561,7 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     let root = (0..diagram.all.len()).find(|&k| diagram.all[k].tag == ROOT && diagram.class(k) == 27).ok_or("it has no block diagram.")?;
     let wired = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).flat_map(|k| diagram.list(k, TERMS)).collect();
     let fed = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).map(|k| diagram.list(k, TERMS)).filter(|q| !q.iter().any(|&q| diagram.flags(q) & INPUT != 0)).flat_map(|q| q.into_iter().skip(1)).collect();
-    let mut i = Import { fed, t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), called: get("LIbd").map(called).unwrap_or_default(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), outside: vec![] };
+    let mut i = Import { fed, t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), called: get("LIbd").map(called).unwrap_or_default(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), refs: vec![], outside: vec![] };
     i.panel_names();
     i.diagram(Place { parent: None, frame: 0, x: 40.0, y: 40.0 }, root);
     if i.lost > 0 {

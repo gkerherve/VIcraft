@@ -53,6 +53,8 @@ pub enum Op {
     Elapsed(u32), End,
     /// A place in memory, for local variables in a sub-VI.
     Look(u32), Put(u32),
+    /// A graph's cursor: the list of them, what the graph shows, which one (or the active one), which of its numbers.
+    CursorGet(u32, u32, i8, u8), CursorSet(u32, u32, i8, u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -566,14 +568,26 @@ impl Builder<'_> {
     /// steps, so that a wire may lead from the one to the other.
     fn feedback(&mut self, b: &mut Draft, k: usize, at_step: usize) {
         let n = &self.g.nodes[k];
-        let q = self.done.delays.len() as u32;
-        self.done.delays.push(n.num("delay", 1.0).clamp(1.0, 1e6) as usize);
+        let next = self.done.delays.len() as u32;
+        let q = if n.text("held").is_empty() { next } else { *self.cells.entry(n.text("held").into()).or_insert(next) };
+        if q == next { self.done.delays.push(n.num("delay", 1.0).clamp(1.0, 1e6) as usize) }
         let value = (k, "value".to_string());
         let start = self.wired(b, k, "initial value", 0).unwrap_or_else(|| {
             let v = match (n.inputs.get("initial value"), self.types.source.get(&value)) { (Some(v), Some(t)) => Value::from_json(t, v), _ => self.blank(k, "value") };
             b.slot(v, u32::MAX, None)
         });
         let out = b.of[&value];
+        // One value for every place that calls the sub-VI, also when two loops call it at once.
+        if !n.text("held").is_empty() && self.wired(b, k, "initial value", 0).is_none() {
+            let first = match (n.inputs.get("initial value"), self.types.source.get(&value)) { (Some(v), Some(t)) => Value::from_json(t, v), _ => self.blank(k, "value") };
+            b.steps[at_step] = Step { op: Op::Look(q), ins: [].into(), out: [out].into(), blank: [first].into(), node: k as u32, caught: false, heavy: false };
+            match self.wired(b, k, "new value", 0) {
+                Some(new) => b.steps.push(Step { op: Op::Put(q), ins: [new].into(), out: [].into(), blank: [].into(), node: k as u32, caught: false, heavy: false }),
+                None if self.g.feed.contains_key(&(k, "new value".into(), 0)) => {}
+                None => self.bad.push(at(n, "The input “new value” is not wired.")),
+            }
+            return;
+        }
         b.steps[at_step] = Step { op: Op::Recall(q), ins: [start].into(), out: [out].into(), blank: [].into(), node: k as u32, caught: false, heavy: false };
         match self.wired(b, k, "new value", 0) {
             Some(new) => b.steps.push(Step { op: Op::Keep(q), ins: [new, out].into(), out: [].into(), blank: [].into(), node: k as u32, caught: false, heavy: false }),
@@ -635,6 +649,7 @@ impl Builder<'_> {
     }
 
     fn show(&mut self, n: &Node, k: usize) -> Op {
+        if matches!(n.kind.as_str(), "graph" | "xy_graph") && crate::looks::cursor_count(self.g, n) > 0 { self.cursors(n); }
         let p = &mut self.done.panel;
         let ty = types::held(self.g, &self.types.source, k);
         match n.kind.as_str() {
@@ -683,6 +698,13 @@ impl Builder<'_> {
         }
     }
 
+    /// The place of a graph's cursors, which the mouse moves too.
+    fn cursors(&mut self, of: &Node) -> u32 {
+        let (key, count) = (crate::looks::cursors_key(&of.id), crate::looks::cursor_count(self.g, of));
+        if !self.done.panel.lists.iter().any(|l| l.0 == key) { self.done.panel.lists.push((key.clone(), Type::Dbl.arr())) }
+        self.done.panel.val(&key, crate::looks::cursors_start(count), Draw::Look)
+    }
+
     /// Reads or writes how something on the front panel looks.
     fn look(&mut self, n: &Node) -> Op {
         let what = match types::target(self.g, n) {
@@ -691,6 +713,17 @@ impl Builder<'_> {
             None if n.id.contains('/') => "Property Nodes work in the main program, not yet in a sub-VI.",
             None => "Right-click this Property Node and choose which control or indicator it belongs to.",
             Some(_) if crate::looks::type_of(n).is_none() => "Right-click this Property Node and choose a property.",
+            Some(k) if crate::looks::cursor_field(n.text("prop")).is_some() => {
+                let q = &self.g.nodes[k];
+                match self.op(q, k) {
+                    Op::ShowVal(graph) if matches!(q.kind.as_str(), "graph" | "xy_graph") => {
+                        let (list, f) = (self.cursors(q), crate::looks::cursor_field(n.text("prop")).unwrap());
+                        let which = n.num("cursor", -1.0).clamp(-1.0, 7.0) as i8;
+                        return if n.kind == "prop_get" { Op::CursorGet(list, graph, which, f) } else { Op::CursorSet(list, graph, which, f) };
+                    }
+                    _ => "Only a graph or an XY graph has cursors.",
+                }
+            }
             Some(k) => {
                 // The region is drawn with the mouse while the program runs.
                 if n.text("prop") == "region" { let key = crate::looks::key(n); if !self.done.panel.lists.iter().any(|l| l.0 == key) { self.done.panel.lists.push((key, Type::Dbl.arr())) } }

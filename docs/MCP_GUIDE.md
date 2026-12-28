@@ -9,6 +9,8 @@ Work like this:
 4. Read the `problems` in its answer. While there are any, the program cannot run.
 5. `run_program`, look at the values, and check that they are right. `look` gives a picture.
 
+**Build it neat, always.** The main program stays small and simple: a few blocks, few wires, nothing that crosses the whole diagram. Whatever belongs together (a camera, an instrument, a file, a calculation with its settings) goes into a small sub-VI of its own, a **driver**, that remembers its own values. Read the chapter *Small programs: driver sub-VIs* before you build anything with more than a dozen blocks, and build it that way without being asked.
+
 There are two ways to build. **Fast**: the steps are done at once; the labels are what explains the program. **Slow**, with `show: true` (or `show_lesson`): a pointer moves by itself and does each step before the user's eyes, with words beside it; give each step a `say` that tells why. Use slow when the user wants to learn or to watch; otherwise fast.
 
 ## Steps of edit_program
@@ -35,9 +37,36 @@ A wire across a border makes a **tunnel** by itself: just wire from the block in
 - Into a For loop an array is indexed, one element a turn; `"tunnel": "whole"` gives the whole array each time.
 - `concatenating` joins arrays end to end. `conditional` keeps only turns where a Boolean is True: wire it to `loop.<tunnel>:when`; the wire step's answer has the tunnel's id.
 
-A **shift register** carries a value from one turn to the next: sums, counters, the state before. Always wire its `init`.
+A **shift register** carries a value from one turn to the next: sums, counters, the state before. Always wire its `init`, except in a driver sub-VI, where it is left open on purpose (see *Small programs: driver sub-VIs*).
 
 What is outside a While loop runs before it starts or after it ends. A control outside is read once; to follow a knob while it runs, put it inside.
+
+## Small programs: driver sub-VIs
+A program is neat when its main diagram reads at a glance. Keep the main program to a loop, a few calls and what the user sees. Put everything else into sub-VIs, each small and doing one thing. Do not run long wires through the main program to carry settings, open ports or results from one end to the other: a **driver** holds them instead.
+
+A driver is a sub-VI that remembers. Inside it is a While loop that runs once (a `bool_const` True wired to `loop.stop`) with a shift register whose `init` is **not** wired: such a shift register keeps its value from one call to the next, and it is the same value wherever the sub-VI is called from. The loop does nothing but hold the information. A `command` input (a whole number, or text) chooses in a Case what this call does: 0 sets up, 1 reads, 2 writes, 3 closes. What is remembered is usually a cluster (`bundle`, `unbundle`): the port, the settings, the last readings. Name each driver after what it drives: “Camera driver”, “Stage driver”, “Data file driver”.
+
+`{"do": "sub_vi", "name": "Counter driver", "steps": [...]}` draws a sub-VI with steps of its own, exactly like the main list; its controls are its inputs and its indicators its outputs. Then `{"do": "add", "block": "Counter driver", "id": "c1"}` places it, as often as you like, and wires go to `c1.<name of the control>` and from `c1.<name of the indicator>`. Giving the same `name` again draws it anew, everywhere it is used.
+
+A driver that counts, and keeps the count between calls:
+```json
+{"do": "sub_vi", "name": "Counter driver", "steps": [
+ {"do": "add", "block": "num_control", "id": "add", "label": "add", "props": {"value": 1}},
+ {"do": "add", "block": "while", "id": "hold", "label": "Runs once: only holds the count"},
+ {"do": "shift_register", "loop": "hold", "id": "count"},
+ {"do": "add", "block": "add", "id": "plus", "in": "hold"},
+ {"do": "add", "block": "bool_const", "id": "once", "in": "hold", "props": {"value": true}},
+ {"do": "add", "block": "num_indicator", "id": "total", "label": "total"},
+ {"do": "wire", "from": "hold.count:get", "to": "plus.x"},
+ {"do": "wire", "from": "add", "to": "plus.y"},
+ {"do": "wire", "from": "plus", "to": "hold.count:put"},
+ {"do": "wire", "from": "once", "to": "hold.stop"},
+ {"do": "wire", "from": "hold.count:out", "to": "total"}
+]}
+```
+Called three times with 1, 5 and 1 it gives 1, 6 and 7. This is the one place where a shift register's `init` stays open on purpose. A Feedback Node in a sub-VI remembers in the same way.
+
+Rules of thumb: no diagram with more than about fifteen blocks; no wire that passes more than one structure it has nothing to do with; one driver for each device or file; the main program only says *what* happens, the drivers know *how*.
 
 ## Cases and other structures
 `case` runs one of its frames, chosen by what goes to `case.?`: a Boolean (`False`, `True`), a whole number (`0`, `1, 2`, `3..5`), text, or an error. Numbers and texts need a `Default` frame. Put blocks in a frame with `"in": "case#True"`. A value that leaves a case must be wired in every frame. For a plain choice between two values `select` is shorter.

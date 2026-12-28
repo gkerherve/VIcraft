@@ -174,6 +174,14 @@ impl Run {
         fn find<'a>(mut ids: impl Iterator<Item = &'a String>, id: &str) -> Option<u32> {
             ids.position(|n| n == id).map(|k| k as u32)
         }
+        // A cursor dragged on a graph: which one, and to which x.
+        if let Some(of) = id.strip_suffix(crate::looks::CURSORS).and_then(|i| i.strip_suffix(crate::looks::MARK)) {
+            if let (Some(l), Some(g), Some(k), Some(x)) = (find(s.vals.iter().map(|n| &n.0), id), find(s.vals.iter().map(|n| &n.0), of), v[0].as_i64(), v[1].as_f64()) {
+                crate::looks::cursor_write(&self.panel, l, g, 0, 0, k as f64);
+                crate::looks::cursor_write(&self.panel, l, g, k as i32, 1, x);
+            }
+            return;
+        }
         let now = |ty: &Type| -> Option<Value> {
             if let Some(k) = find(s.nums.iter().map(|n| &n.0), id) {
                 let v = Value::Num(self.panel.num(k));
@@ -639,6 +647,11 @@ impl Run {
             Op::ReadBool(k) => Value::Bool(self.panel.flag(k)),
             Op::Latch(k) => Value::Bool(self.panel.latch(k)),
             Op::ReadVal(k) => self.panel.val(k),
+            Op::CursorGet(l, g, k, f) => crate::looks::cursor_read(&self.panel, l, g, k as i32, f),
+            Op::CursorSet(l, g, k, f) => {
+                crate::looks::cursor_write(&self.panel, l, g, k as i32, f, v(0).num());
+                return Ok(());
+            }
             Op::ShowNum(k) => {
                 self.panel.set_num(k, v(0).num());
                 return Ok(());

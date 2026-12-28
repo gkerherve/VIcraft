@@ -17,6 +17,7 @@ export function propertiesOf(n: Node): [string, string, string][] {
     if (p === 'items') return number
     if (p === 'texts') return /^bool_/.test(n.kind)
     if (p === 'region') return n.kind === 'img_view'
+    if (p.startsWith('cursor')) return /^(xy_)?graph$/.test(n.kind)
     if (p === 'colour') return !plot && n.kind !== 'img_view'
     return true
   })
@@ -30,6 +31,7 @@ export function dressed(n: Node, l?: Looks): Node {
     else if (k === 'xmin' || k === 'xmax') { if (Number.isFinite(v)) { p[k] = v; p.xauto = false } }
     else if (k === 'items' || k === 'names') p[k] = list(v)
     else if (k === 'colour') p.tone = `#${(v & 0xffffff).toString(16).padStart(6, '0')}`
+    else if (k === 'cursors') p.cursorsNow = v
     else if (k === 'xlabel' || k === 'ylabel' || k === 'texts' || k === 'region') p[k] = v
   }
   return { ...n, label: typeof l.label === 'string' ? l.label : n.label, props: p }

@@ -11,6 +11,8 @@ pub mod compile;
 pub mod expand;
 pub mod file;
 pub mod files;
+pub mod xlsx;
+pub mod plots;
 pub mod daq;
 pub mod dsp;
 pub mod filters;

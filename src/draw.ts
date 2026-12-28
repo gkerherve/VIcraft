@@ -69,7 +69,7 @@ const label = (p: Props, axis: string) => { const how = p[`${axis}format`]; retu
 type Nums = (number | null)[]
 interface Line { x: Nums; y: Nums; err?: Nums; /** What bars and stems stand on, when stacked. */ base?: number[]; k: number; c: ReturnType<typeof curve> }
 export type Box = { x0: number; x1: number; lo: number; hi: number }
-export interface Seen { L: number; T: number; pw: number; ph: number; x?: Scale; y?: Scale; /** How much finer than all of it this is. */ fine: number }
+export interface Seen { L: number; T: number; pw: number; ph: number; x?: Scale; y?: Scale; /** Where the cursors are drawn. */ cursors?: { x: number; y: number }[]; /** How much finer than all of it this is. */ fine: number }
 export interface Look { zoom: Box | null; mouse: { x: number; y: number } | null; from: { x: number; y: number } | null; spin: { a: number; b: number } }
 
 const ok = (v: number | null | undefined): v is number => v != null && Number.isFinite(v)
@@ -136,7 +136,9 @@ function path(g: CanvasRenderingContext2D, r: [number, number][], look: string) 
 }
 
 export function draw(g: CanvasRenderingContext2D, W: number, H: number, n: Node, chart: Trace[] | undefined, val: any, l: Look): Seen {
-  const p = n.props, base = p.theme === 'light' || p.theme === 'dark' ? themes[p.theme as 'light'] : own ?? themes[around], size = Math.max(7, Math.min(30, p.text ?? 11))
+  // A plot put together by the Plot blocks says how it wants to look.
+  const made = val && typeof val === 'object' && !Array.isArray(val) ? (val.plot as Props | undefined) : undefined
+  const p = made ? dressedPlot(n.props, made) : n.props, base = p.theme === 'light' || p.theme === 'dark' ? themes[p.theme as 'light'] : own ?? themes[around], size = Math.max(7, Math.min(30, p.text ?? 11))
   const t = { ...base, back: p.back || base.back, grid: p.gridink || base.grid, text: p.ink || base.text }
   g.fillStyle = t.back
   g.fillRect(0, 0, W, H)
@@ -145,9 +147,32 @@ export function draw(g: CanvasRenderingContext2D, W: number, H: number, n: Node,
   const c: Ctx = { g, W, H, p, t, size, l }
   if (n.kind === 'intensity_graph') return grid(c, val)
   if (n.kind === 'stat_graph') return groups(c, val)
-  const { all, x } = lines(n, chart, val), shown = all.filter((q) => !q.c.hide)
+  const { all, x } = lines(made ? { ...n, props: p } : n, chart, val), shown = all.filter((q) => !q.c.hide)
   if (n.kind === 'xy_graph' && p.view === 'polar') return polar(c, all, shown)
-  return cartesian(c, all, shown, x)
+  const s = cartesian(c, all, shown, x)
+  if (made) notes(c, s, made)
+  return s
+}
+/** The graph's own settings with what the plot says laid over them. */
+function dressedPlot(own: Props, m: Props): Props {
+  const p: Props = { ...own }, num = (v: any): v is number => typeof v === 'number' && Number.isFinite(v)
+  for (const k of ['xlabel', 'ylabel'] as const) if (typeof m[k] === 'string' && m[k]) p[k] = m[k]
+  if (num(m.xmin) && num(m.xmax)) { p.xauto = false; p.xmin = Math.min(m.xmin, m.xmax); p.xmax = Math.max(m.xmin, m.xmax); if (m.xmin > m.xmax) p.xrev = true }
+  if (num(m.ymin) && num(m.ymax)) { p.auto = false; p.min = Math.min(m.ymin, m.ymax); p.max = Math.max(m.ymin, m.ymax); if (m.ymin > m.ymax) p.yrev = true }
+  if (Array.isArray(m.names) && m.names.some((t: any) => t) && !p.names && !p.curves) p.names = m.names.map((t: any) => String(t ?? '').replaceAll(',', '‚')).join(', ')
+  return p
+}
+/** A plot's title and the texts written into it. */
+function notes({ g, t, size }: Ctx, s: Seen, m: Props) {
+  g.fillStyle = t.text
+  g.textBaseline = 'middle'
+  if (typeof m.title === 'string' && m.title) { g.save(); g.font = `600 ${size + 2}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText(m.title, s.L + s.pw / 2, s.T + size + 2); g.restore() }
+  g.textAlign = 'left'
+  for (const [text, x, y, relative] of Array.isArray(m.texts) ? (m.texts as [string, number, number, boolean][]) : []) {
+    if (!ok(x) || !ok(y)) continue
+    const fx = relative || !s.x ? x : part(s.x, x), fy = relative || !s.y ? y : part(s.y, y)
+    if (ok(fx) && ok(fy)) g.fillText(String(text), s.L + fx * s.pw, s.T + (1 - fy) * s.ph)
+  }
 }
 type Theme = typeof themes.dark
 interface Ctx { g: CanvasRenderingContext2D; W: number; H: number; p: Props; t: Theme; size: number; l: Look }
@@ -352,7 +377,31 @@ function cartesian(c: Ctx, all: Line[], shown: Line[], xs: [number, number] | nu
   const area = { L, T, pw, ph }
   legend(c, names, area)
   pointer(c, area, shown, X, (q) => (q.c.right ? Yr : Y), (v) => label(p, 'x')(+v.toPrecision(6)))
-  return { ...area, x: sx, y: sy, fine: l.zoom && !xlog ? Math.max(1, (whole.x.hi - whole.x.lo) / (sx.hi - sx.lo)) : 1 }
+  return { ...area, cursors: cursors(c, area, X, Y), x: sx, y: sy, fine: l.zoom && !xlog ? Math.max(1, (whole.x.hi - whole.x.lo) / (sx.hi - sx.lo)) : 1 }
+}
+
+export const cursorColours = ['#e0a800', '#d43030', '#1f9d55', '#8250df', '#0a84c4', '#c2410c', '#be185d', '#475569']
+/** A graph's cursors, as the program left them: lines through a point, with its numbers. Gives where each is. */
+function cursors({ g, p, t, size }: Ctx, { L, T, pw, ph }: { L: number; T: number; pw: number; ph: number }, X: (v: number) => number, Y: (v: number) => number) {
+  const c: number[] = Array.isArray(p.cursorsNow) ? p.cursorsNow : [], out: { x: number; y: number }[] = []
+  g.save()
+  g.beginPath(); g.rect(L, T, pw, ph); g.clip()
+  for (let k = 0; 1 + 3 * k + 2 < c.length; k++) {
+    const vx = c[1 + 3 * k], vy = c[2 + 3 * k], x = X(vx), y = Y(vy), colour = cursorColours[k % cursorColours.length]
+    out.push({ x: ok(vx) ? x : NaN, y })
+    if (!ok(vx) || !ok(x)) continue
+    g.strokeStyle = colour
+    g.lineWidth = c[0] === k ? 1.6 : 1
+    g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph)
+    if (ok(y)) { g.moveTo(L, y); g.lineTo(L + pw, y) }
+    g.stroke()
+    if (ok(y)) { g.fillStyle = t.back; g.fillRect(x - 4, y - 4, 8, 8); g.strokeRect(x - 4, y - 4, 8, 8) }
+    const text = `${k}: ${+vx.toPrecision(6)}${ok(vy) ? `, ${+vy.toPrecision(6)}` : ''}`, w = g.measureText(text).width + 8, left = x + w + 6 > L + pw ? x - w - 4 : x + 4, top = T + 3 + k * (size + 7)
+    g.fillStyle = colour; g.fillRect(left, top, w, size + 5)
+    g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, left + 4, top + (size + 5) / 2)
+  }
+  g.restore()
+  return out
 }
 
 /** The box being drawn, or what the curves are under the pointer. */

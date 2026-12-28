@@ -197,6 +197,7 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         let v = r.panel.val(k as u32);
         if matches!(n.2, panel::Draw::Look) {
             let (of, name) = n.0.split_once(crate::looks::MARK).unwrap_or((&n.0, ""));
+            let v = match s.vals.iter().position(|g| g.0 == of) { Some(g) if name == crate::looks::CURSORS => crate::value::Value::nums(crate::looks::settled(&r.panel, k as u32, g as u32).0), _ => v };
             looks.entry(of).or_insert_with(|| json!({}))[name] = v.to_json();
             continue;
         }

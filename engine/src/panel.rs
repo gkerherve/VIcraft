@@ -188,6 +188,10 @@ impl Trace {
 
 /// What a waveform graph or an XY graph shows of its value.
 pub fn curves(v: &Value, width: usize) -> serde_json::Value {
+    // A plot put together by the Plot blocks says itself what the graph wants.
+    if let Value::Str(s) = v {
+        return serde_json::from_str::<serde_json::Value>(s).ok().filter(|p| p["xy"].is_array()).unwrap_or_else(|| json!({ "xy": [] }));
+    }
     let pair = |g: &[Value]| {
         let (x, y) = (g[0].floats(), g[1].floats());
         // A third array says how far each may be off.

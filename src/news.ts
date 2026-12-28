@@ -1,6 +1,15 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 83, title: 'Drivers that remember, cursors, Excel, and many more LabVIEW VIs that open', points: [
+    'A sub-VI remembers: a shift register inside it with nothing wired to its start, or a Feedback Node, keeps its value from one call to the next, wherever it is called from. So a small sub-VI can be the driver of a camera, an instrument or a file, and the main program stays small. See the example Basics: a driver sub-VI that remembers its total.',
+    'An AI that builds over MCP is told to build that way: a small main program and driver sub-VIs. The new step sub_vi draws a sub-VI with steps of its own.',
+    'Graph cursors: right-click a graph or an XY graph ▸ Cursors. While the program runs, drag a cursor along the curve. Property Nodes read and set the active cursor, its X, its Y and its index.',
+    'Excel: Open Workbook, Workbook Info, Get Worksheet and Get Data read .xlsx files (File I/O).',
+    'Plots: New Plot, Line, X Label, Y Label, Title, Limits and Text build a plot along a wire; an XY graph shows it.',
+    'New blocks: Array Sizes (every dimension), Sum Of Absolute Values, Strings To Numbers, Table Of Strings To Numbers, Pick Line. List Folder can give names only.',
+    'From LabVIEW: cursors and their Property Nodes, the Report Generation blocks for Excel, the Line Plot toolkit, Index Array and Array Size on 3-D and 4-D arrays, Pick Line, String To Number on arrays, Array Subset to the end, loops that continue if true, inputs left unwired, clusters that hold a reference.',
+  ] },
   { version: 82, title: 'Drop a file to open it', points: ['Drag a program, a LabVIEW VI (.vi), a project (.lvproj, .vicraftproj) or a data file from the Finder or the Explorer onto any VIcraft window: it opens.'] },
   { version: 81, title: 'Words on the diagram, a Formula Node you can read, and more AI programs', points: ['Any block, loop or case can have words above it that say what it is for: right-click ▸ Label. An AI that builds a program labels its parts, fast or slow.', 'The Formula Node and the Python Node have line numbers, wrap long lines, and a small bar: wrap, numbers, smaller and larger text, and Fit the box to the text. Its language is C-like, as in LabVIEW’s Formula Node.', 'Connect an AI… also ticks ChatGPT Codex, Gemini CLI, Cursor, Windsurf, VS Code and LM Studio, and gives the command for any other program that takes MCP servers.'] },
   { version: 80, title: 'Loose wires, several of a block, and copies by dragging', points: ['A wire can end at nothing: with a wire in hand, click an empty place. It stays there, broken, with a red dot at its end. Click the dot to carry the wire on.', 'A block picked in the palette stays in hand: click again and again to put down several. Escape or a right click lets go.', 'Shift and drag a block, or all that is selected: the original stays and a copy comes along.'] },

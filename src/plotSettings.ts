@@ -63,6 +63,7 @@ export function plotSettings(n: Node): MenuItem[] {
   if (view === 'contour' || view === 'heat') out.push(num('levels', 'Contour lines', 10, true), tick('scale', 'Colour scale', true))
 
   const straight = curves && view !== 'polar'
+  if (/^(xy_)?graph$/.test(n.kind) && straight) out.push(group('Cursors', () => [0, 1, 2, 3, 4].map((k) => ({ text: k ? String(k) : 'None', ticked: (p().cursors ?? 0) === k, do: () => give({ cursors: k }) })), p().cursors ? String(p().cursors) : 'none'))
   if (straight) out.push(group('X axis', () => axis('x', 'xauto', 'xmin', 'xmax')), group('Y axis', () => axis('y', 'auto', 'min', 'max')), group('Right axis', () => axis('r', 'rauto', 'rmin', 'rmax')))
   else if (map) out.push(
     group('X axis', () => [words('xlabel', 'Title'), null, tick('xauto', 'Count the columns', true), num('xmin', 'First', 0), num('xmax', 'Last', 10), null, tick('xrev', 'Reversed')]),
