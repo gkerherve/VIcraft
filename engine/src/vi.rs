@@ -244,6 +244,9 @@ enum Ty {
     Ref,
     /// LabVIEW's picture: here a plot, which an XY graph shows.
     Picture,
+    /// An image of NI Vision, and a camera of IMAQdx: here a picture, and the camera's name.
+    Image,
+    Camera,
     Other,
 }
 struct Types {
@@ -321,7 +324,13 @@ impl Types {
             }
             0x54 if u16_at(b, 0) == Some(6) => Ty::Time,
             0x54 if u16_at(b, 0) == Some(3) => Ty::Wave,
-            0x70 => match u16_at(b, 0) { Some(2) => Ty::File, Some(14) => Ty::Visa, Some(0x15) if b.get(3..).is_some_and(|q| q.starts_with(b"Task") || q.starts_with(b"DAQmx")) => Ty::Task, _ => Ty::Ref },
+            0x70 => match u16_at(b, 0) {
+                Some(2) => Ty::File, Some(14) => Ty::Visa,
+                Some(0x15) if b.get(3..).is_some_and(|q| q.starts_with(b"Task") || q.starts_with(b"DAQmx")) => Ty::Task,
+                Some(0x15) if b.get(3..).is_some_and(|q| q.starts_with(b"IMAQdx")) => Ty::Camera,
+                Some(29) if b.get(3..).is_some_and(|q| q.starts_with(b"IMAQImage")) => Ty::Image,
+                _ => Ty::Ref,
+            },
             0xf1 => {
                 let mut p = 8;
                 for _ in 0..u32_at(b, 4)? {
@@ -345,7 +354,8 @@ fn wire_type(t: &Ty) -> Option<String> {
         Ty::Num(_) | Ty::Time => "dbl".into(),
         Ty::Bool(_) => "bool".into(),
         // A serial port goes by its name until it is opened.
-        Ty::Str | Ty::Path | Ty::File | Ty::Visa | Ty::Picture => "str".into(),
+        Ty::Str | Ty::Path | Ty::File | Ty::Visa | Ty::Picture | Ty::Camera => "str".into(),
+        Ty::Image => "img".into(),
         Ty::Task => "task".into(),
         Ty::Wave => "{t0:dbl,dt:dbl,Y:[dbl]}".into(),
         Ty::Arr(n, t) => format!("{}{}{}", "[".repeat(*n), wire_type(t)?, "]".repeat(*n)),
@@ -375,7 +385,8 @@ fn shown(t: &Ty) -> bool {
 fn nothing(t: &Ty) -> Value {
     match t {
         Ty::Bool(_) => json!(false),
-        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Ref | Ty::Other => json!(""),
+        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Camera | Ty::Ref | Ty::Other => json!(""),
+        Ty::Image => Value::Null,
         Ty::Arr(..) => json!([]),
         Ty::Cluster(q) => json!(q.iter().map(|q| nothing(&q.1)).collect::<Vec<_>>()),
         _ => json!(0),
@@ -738,6 +749,7 @@ struct Import<'a, 's> {
     mute: HashSet<usize>,
     /// References to controls, which stay only if something uses them.
     refs: Vec<String>,
+    overlays: bool,
     outside: Vec<Terminal>,
 }
 /// A terminal of a VI: name, node, whether it is a control, and its place on the connector pane.
@@ -916,7 +928,11 @@ impl Import<'_, '_> {
                 }
                 (format!("bool_{side}"), 110.0, 70.0)
             }
-            Ty::Str | Ty::Path | Ty::Visa => {
+            Ty::Image if indicator => {
+                props = json!({ "region": [] });
+                ("img_view".into(), 320.0, 260.0)
+            }
+            Ty::Str | Ty::Path | Ty::Visa | Ty::Camera => {
                 props = json!({ "value": "", "style": if indicator { "shown" } else if kind_of == Ty::Visa { "port" } else if kind_of == Ty::Path { "path" } else { "text" } });
                 (format!("str_{side}"), 200.0, 64.0)
             }
@@ -1636,12 +1652,33 @@ impl Import<'_, '_> {
         }
         let ty = whole_one.and_then(|d| self.type_of(d)).map(|t| t.0.clone());
         let places: Vec<i64> = parts.iter().map(|&q| whole(t.data(self.dco(q).unwrap(), ELEMENT))).collect();
+        // A waveform is taken apart like a cluster of its start, its spacing and its samples.
+        let ty = match ty { Some(Ty::Wave) => Some(Ty::Cluster(vec![("t0".into(), Ty::Time), ("dt".into(), Ty::Num(10)), ("Y".into(), Ty::Arr(1, Box::new(Ty::Num(10))))])), t => t };
         let Some(Ty::Cluster(list)) = ty else { return self.missing(at, id, "Cluster by name", place, terms) };
+        // LabVIEW counts the elements through all clusters inside, each cluster before what it holds.
+        fn count(list: &[(String, Ty)]) -> usize { list.iter().map(|q| 1 + if let Ty::Cluster(inner) = &q.1 { count(inner) } else { 0 }).sum() }
+        fn way(list: &[(String, Ty)], k: usize) -> Option<Vec<usize>> {
+            let mut at = 0;
+            for (i, q) in list.iter().enumerate() {
+                if at == k { return Some(vec![i]) }
+                at += 1;
+                if let Ty::Cluster(inner) = &q.1 {
+                    let n = count(inner);
+                    if k < at + n { return way(inner, k - at).map(|mut w| { w.insert(0, i); w }) }
+                    at += n;
+                }
+            }
+            None
+        }
+        fn inner<'a>(list: &'a [(String, Ty)], path: &[usize]) -> &'a [(String, Ty)] {
+            path.iter().fold(list, |l, &i| if let Ty::Cluster(q) = &l[i].1 { q } else { &[] })
+        }
+        let ways: Option<Vec<Vec<usize>>> = places.iter().map(|&k| usize::try_from(k).ok().and_then(|k| way(&list, k))).collect();
         let n = list.len();
         let taking = parts.iter().all(|&q| t.flags(self.dco(q).unwrap()) & 1 == 1);
         // An error is taken apart by a block of its own; which place means which only holds for one level.
-        if is_error(&Ty::Cluster(list.clone())) || places.iter().any(|&k| k < 0 || k as usize >= n) || cluster.is_empty() || (!taking && !cluster.iter().any(|&q| self.is_input(q))) {
-            if taking && is_error(&Ty::Cluster(list)) && places.iter().all(|&k| k == 0 || k == 2) {
+        if is_error(&Ty::Cluster(list.clone())) || ways.is_none() || cluster.is_empty() || (!taking && !cluster.iter().any(|&q| self.is_input(q))) {
+            if taking && is_error(&Ty::Cluster(list.clone())) && places.iter().all(|&k| k == 0 || k == 2) {
                 self.put(at, id, "error_status", place[0], place[1], "", json!({}));
                 cluster.iter().for_each(|&q| self.end(q, id, "error in"));
                 for (&q, &k) in parts.iter().zip(&places) {
@@ -1651,25 +1688,46 @@ impl Import<'_, '_> {
             }
             return self.missing(at, id, if taking { "Unbundle By Name" } else { "Bundle By Name" }, place, terms);
         }
-        let names: Vec<&str> = places.iter().map(|&k| list[k as usize].0.as_str()).collect();
+        let ways = ways.unwrap();
+        let names: Vec<String> = ways.iter().map(|w| { let (last, before) = w.split_last().unwrap(); inner(&list, before)[*last].0.clone() }).collect();
+        // One Unbundle for the cluster, and one more for each cluster inside that is gone into.
+        let tag = |path: &[usize]| path.iter().map(|k| format!("_{k}")).collect::<String>();
+        let join = |s: &mut Self, name: String, from: (String, String), to: (String, String)| s.wires.push(json!({ "id": name, "parent": at.parent, "frame": at.frame, "from": { "node": from.0, "port": from.1 }, "to": { "node": to.0, "port": to.1 } }));
+        let mut open: Vec<Vec<usize>> = vec![vec![]];
         self.put(at, id, "unbundle", place[0], place[1], &names.join(", "), json!({ "n": n }));
-        if taking {
-            cluster.iter().for_each(|&q| self.end(q, id, "cluster"));
-            for (&q, &k) in parts.iter().zip(&places) {
-                self.end(q, id, format!("element {k}"));
+        if !taking { self.put(at, &format!("{id}b"), "bundle", place[0] + 45.0, place[1], "", json!({ "n": n })); }
+        for w in &ways {
+            for d in 1..w.len() {
+                let path = w[..d].to_vec();
+                if open.contains(&path) { continue }
+                let (up, size) = (tag(&path[..d - 1]), inner(&list, &path).len());
+                let (u, b) = (format!("{id}u{}", tag(&path)), format!("{id}b{}", tag(&path)));
+                self.put(at, &u, "unbundle", place[0], place[1] + 60.0 * open.len() as f64, "", json!({ "n": size }));
+                join(self, format!("{u}i"), (if up.is_empty() { id.to_string() } else { format!("{id}u{up}") }, format!("element {}", path[d - 1])), (u.clone(), "cluster".into()));
+                if !taking {
+                    self.put(at, &b, "bundle", place[0] + 45.0, place[1] + 60.0 * open.len() as f64, "", json!({ "n": size }));
+                    join(self, format!("{b}o"), (b.clone(), "cluster".into()), (format!("{id}b{up}"), format!("element {}", path[d - 1])));
+                }
+                open.push(path);
             }
-            return;
         }
-        let made = format!("{id}b");
-        self.put(at, &made, "bundle", place[0] + 45.0, place[1], "", json!({ "n": n }));
+        let made = |path: &[usize], bundle: bool| if path.is_empty() { if bundle { format!("{id}b") } else { id.to_string() } } else { format!("{id}{}{}", if bundle { "b" } else { "u" }, tag(path)) };
         for &q in &cluster {
-            if self.is_input(q) { self.end(q, id, "cluster") } else { self.end(q, &made, "cluster") }
+            if taking || self.is_input(q) { self.end(q, id, "cluster") } else { self.end(q, &made(&[], true), "cluster") }
         }
-        for (&q, &k) in parts.iter().zip(&places) {
-            self.end(q, &made, format!("element {k}"));
+        for (&q, w) in parts.iter().zip(&ways) {
+            let (last, before) = w.split_last().unwrap();
+            self.end(q, &made(before, !taking), format!("element {last}"));
         }
-        for k in (0..n).filter(|k| !places.iter().zip(&parts).any(|(p, q)| *p as usize == *k && self.wired.contains(q))) {
-            self.wires.push(json!({ "id": format!("{made}{k}"), "parent": at.parent, "frame": at.frame, "from": { "node": id, "port": format!("element {k}") }, "to": { "node": made, "port": format!("element {k}") } }));
+        if taking { return }
+        // What is not given goes through as it was.
+        for path in &open {
+            for k in 0..inner(&list, path).len() {
+                let mut here = path.clone();
+                here.push(k);
+                let given = open.contains(&here) || ways.iter().zip(&parts).any(|(w, q)| *w == here && self.wired.contains(q));
+                if !given { join(self, format!("{}k{k}", made(path, true)), (made(path, false), format!("element {k}")), (made(path, true), format!("element {k}"))); }
+            }
         }
     }
 
@@ -1742,6 +1800,60 @@ impl Import<'_, '_> {
             for &q in terms { self.end(q, id, "path") }
             let s = "“Application Directory” is your Documents folder here; choose another at the block Known Folder.".to_string();
             return self.say(s);
+        }
+        // NI Vision and IMAQdx: a camera is the computer's own, and an image is a picture on a wire.
+        let bare = name.trim_end_matches(".vi").replacen("Imaq ", "IMAQ ", 1);
+        let bare = bare.as_str();
+        let vision = match bare {
+            "IMAQ Create" => Some("img_new"),
+            "IMAQ Dispose" => Some("-"),
+            "IMAQdx Grab" | "IMAQdx Grab2" | "IMAQdx Snap" | "IMAQdx Snap2" | "IMAQdx Get Image" | "IMAQdx Get Image2" => Some("img_live"),
+            "IMAQdx Close Camera" => Some("img_live_close"),
+            n if n.starts_with("IMAQdx Open Camera") || n.starts_with("IMAQdx Configure") || n.starts_with("IMAQdx Unconfigure") || n.starts_with("IMAQdx Start Acquisition") || n.starts_with("IMAQdx Stop Acquisition") => Some(""),
+            n if n == "IMAQ Cast Image" || n.starts_with("IMAQ Overlay") || n == "IMAQ Clear Overlay" || n == "IMAQ Merge Overlay" => Some("="),
+            _ => None,
+        };
+        if let Some(kind) = vision {
+            let used: Vec<usize> = terms.iter().copied().filter(|q| self.wired.contains(q)).collect();
+            let ty = |s: &Self, q: usize| s.dco(q).and_then(|d| s.type_of(d)).map(|t| t.0.clone());
+            let (errors, block) = (format!("{id}e"), !matches!(kind, "" | "-" | "="));
+            if block {
+                self.put(at, id, kind, place[0], place[1], "", json!({}));
+                if kind == "img_live" && !self.nodes.iter().any(|n| n["kind"] == "img_live" && n["id"] != id) {
+                    self.say("the IMAQdx camera is this computer's camera here: the first one, unless you give Camera a name.".into());
+                }
+            } else {
+                self.pass.insert(id.to_string());
+                if kind == "=" && bare != "IMAQ Cast Image" && !self.overlays {
+                    self.overlays = true;
+                    self.say("IMAQ overlays are not drawn: the image goes through as it is. Draw On Image and Mark Places draw on a picture.".into());
+                }
+            }
+            if matches!(kind, "img_new") { self.pass.insert(errors.clone()); }
+            let mut image_in = false;
+            for q in used {
+                let (input, t, n) = (self.is_input(q), ty(self, q), called(self, q).to_lowercase());
+                let port: Option<String> = match (&t, input) {
+                    (Some(Ty::Cluster(_)), _) if t.as_ref().is_some_and(is_error) => Some(match (kind, input) {
+                        ("img_new", true) | ("" | "-" | "=", true) => "error in".into(),
+                        ("img_new", false) | ("" | "-" | "=", false) => ">error in".into(),
+                        (_, true) => "error in".into(),
+                        (_, false) => "error out".into(),
+                    }),
+                    (Some(Ty::Image), false) => match kind { "img_new" | "img_live" => Some("image".into()), "=" => Some(">img".into()), _ => None },
+                    (Some(Ty::Image), true) if kind == "=" && !image_in => { image_in = true; Some("img".into()) }
+                    (Some(Ty::Camera), true) if kind.is_empty() => Some("cam".into()),
+                    (Some(Ty::Camera), false) if kind.is_empty() => Some(">cam".into()),
+                    (_, false) if kind == "img_live" && n.starts_with("buffer number") => Some("number".into()),
+                    _ => None,
+                };
+                match port {
+                    Some(p) if kind == "img_new" && p.ends_with("error in") => self.end(q, &errors, p),
+                    Some(p) => self.end(q, id, p),
+                    None => { self.mute.insert(q); }
+                }
+            }
+            return;
         }
         // The Report Generation Toolkit's Excel blocks: read by VIcraft itself, without Excel.
         let excel = match name {
@@ -2561,7 +2673,7 @@ fn part(bytes: &[u8], name: &str, path: &Path, shared: &mut Shared) -> Result<(V
     let root = (0..diagram.all.len()).find(|&k| diagram.all[k].tag == ROOT && diagram.class(k) == 27).ok_or("it has no block diagram.")?;
     let wired = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).flat_map(|k| diagram.list(k, TERMS)).collect();
     let fed = (0..diagram.all.len()).filter(|&k| diagram.class(k) == 23).map(|k| diagram.list(k, TERMS)).filter(|q| !q.iter().any(|&q| diagram.flags(q) & INPUT != 0)).flat_map(|q| q.into_iter().skip(1)).collect();
-    let mut i = Import { fed, t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), called: get("LIbd").map(called).unwrap_or_default(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), refs: vec![], outside: vec![] };
+    let mut i = Import { fed, t: &diagram, panel: panel.as_ref(), types: types.as_ref(), name, shared, from: path, nodes: vec![], wires: vec![], ends: HashMap::new(), wired, shown: HashSet::new(), on_panel: HashMap::new(), called: get("LIbd").map(called).unwrap_or_default(), lost: 0, pass: HashSet::new(), mute: HashSet::new(), refs: vec![], overlays: false, outside: vec![] };
     i.panel_names();
     i.diagram(Place { parent: None, frame: 0, x: 40.0, y: 40.0 }, root);
     if i.lost > 0 {
