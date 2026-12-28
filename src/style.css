@@ -470,6 +470,13 @@ output.number.when { max-width: none; white-space: nowrap; font-size: 13px; widt
 .skin.solid .bar.pointer .thumb { background: var(--tone, var(--accent)) !important; filter: drop-shadow(1px 1.5px 1px #0006); }
 
 /* The other themes (theme.ts). Each names its colours; the rest is as in the plain light or dark one. */
+.t-labview { --paper: #ffffff; --soft: #d4d0c8; --rim: #7b7b7b; --grid: #ffffff; --dim: #404040; --ink: #000000; --main: #0a4fa0; --pick: #b8cce4; }
+.t-labview { font-family: Tahoma, 'Segoe UI', 'Lucida Grande', system-ui, sans-serif; }
+.t-labview :is(header, footer.status, .zoom) { background: linear-gradient(#f4f4f4, #d6d6d6); } .t-labview header button:hover:not(:disabled) { background: #ffffff; border-color: #7b7b7b; }
+.t-labview .panel { background-color: #b3b3b3; } .t-labview .panel.grid { background: linear-gradient(#a6a6a6 1px, transparent 1px) local, linear-gradient(90deg, #a6a6a6 1px, transparent 1px) local, #b3b3b3; background-size: 12px 12px; }
+.t-labview :is(.menu, .menu button, header button, header select, .item, .item i, .widget, .number, .find input, .tip, .frame-bar, input, select, textarea) { border-radius: 0; }
+.t-labview .menu { background: #f0f0f0; border-color: #7b7b7b; box-shadow: 2px 2px 0 #0005; } .t-labview .menu button:hover:not(:disabled), .t-labview .item:hover { background: #b8cce4; }
+.t-labview .widget > label { font-weight: 400; } .t-labview header .brand { display: none; }
 .t-grey { --paper: #fdfdfd; --soft: #d3d6d9; --rim: #868c92; --grid: #dfe2e5; --dim: #474d54; --ink: #14171a; --main: #1a559f; --pick: #b9cfe8; }
 .t-grey :is(header, footer.status, .zoom) { background: linear-gradient(#dfe1e3, #bfc3c7); } .t-grey .panel { background-color: #b9bdc1; } .t-grey .panel.grid { background: linear-gradient(#b0b4b8 1px, transparent 1px) local, linear-gradient(90deg, #b0b4b8 1px, transparent 1px) local, #b9bdc1; background-size: 10px 10px; } .t-grey header button:hover:not(:disabled) { background: #eceeef; }
 .t-paper { --paper: #fffaf0; --soft: #f3e9d6; --rim: #c5b08a; --grid: #efe4ce; --dim: #6f5d42; --ink: #33291a; --main: #a3521b; --pick: #f3d9b4; }

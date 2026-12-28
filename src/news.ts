@@ -1,6 +1,7 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 85, title: 'The LabVIEW look', points: ['A new theme, LabVIEW: grey front panel with its grid, white block diagram, square corners, 3D grey controls and black graphs. It is what VIcraft looks like until you choose another: the sun at the bottom right, or View ▸ Theme.'] },
   { version: 84, title: 'LabVIEW camera VIs, and Bundle By Name at any depth', points: [
     'From LabVIEW: an IMAQdx camera is this computer\'s camera. Grab and Snap become Camera, Close Camera closes it, IMAQ Create becomes New Image, and an image on the front panel becomes an Image Display. Open Camera, Configure Grab and IMAQ Dispose are not needed and fall away.',
     'From LabVIEW: Bundle By Name and Unbundle By Name now come over for clusters inside clusters, and for waveforms.',

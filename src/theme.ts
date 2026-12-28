@@ -17,6 +17,8 @@ export interface Theme {
   dot: string
 }
 export const themes: Theme[] = [
+  // The first is what a new user sees: grey panel, white diagram, square corners, black graphs, as in LabVIEW.
+  { id: 'labview', name: 'LabVIEW', skin: 'modern', dot: 'linear-gradient(135deg, #ffd24a 50%, #b3b3b3 50%)', plot: { back: '#000000', grid: '#3c3c3c', text: '#d6d6d6', strong: '#ffffff' } },
   { id: 'light', name: 'Plain light', dot: '#ffffff' },
   { id: 'dark', name: 'Plain dark', dark: true, dot: '#2b3036' },
   { id: 'light3d', name: '3D light', deep: true, skin: 'solid', dot: 'linear-gradient(145deg, #fff, #9aa4ae)' },
@@ -35,7 +37,8 @@ const key = 'klab-look'
 export const themeOf = (id: string) => themes.find((t) => t.id === id) ?? themes[0]
 export function keptTheme(): string {
   // Before version 37 there were two settings.
-  const id = localStorage.getItem(key) ?? `${localStorage.getItem('klab-theme') === 'dark' ? 'dark' : 'light'}${localStorage.getItem('klab-3d') === 'on' ? '3d' : ''}`
+  const old = localStorage.getItem('klab-theme') ?? localStorage.getItem('klab-3d')
+  const id = localStorage.getItem(key) ?? (old === null ? themes[0].id : `${localStorage.getItem('klab-theme') === 'dark' ? 'dark' : 'light'}${localStorage.getItem('klab-3d') === 'on' ? '3d' : ''}`)
   return themeOf(id).id
 }
 export const keepTheme = (id: string) => localStorage.setItem(key, id)
