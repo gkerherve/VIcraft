@@ -1,0 +1,52 @@
+# VIcraft — GPL-3.0-or-later. See LICENSE.
+# The Mac disk images, for Apple Silicon and for Intel. Runs on a v<N> tag or
+# by hand; each image is an artifact of the run.
+name: Mac disk images
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-14, arch: arm64 }
+          - { on: macos-15-intel, arch: x64 }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    env:
+      # Signed without a certificate: unsigned, an Apple Silicon Mac calls the app damaged.
+      APPLE_SIGNING_IDENTITY: '-'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 23, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci --legacy-peer-deps
+      - run: npx tauri build --bundles app,dmg
+      - name: Start it
+        run: |
+          app=target/release/bundle/macos/VIcraft.app
+          codesign --verify --deep "$app"
+          "$app/Contents/MacOS/vicraft" & p=$!
+          sleep 20
+          kill -0 $p || { echo "it stopped by itself"; exit 1; }
+          kill $p
+      - name: Name it
+        run: |
+          v=$(node -p "require('./package.json').version.split('.')[0]")
+          cp target/release/bundle/dmg/*.dmg "VIcraft-$v-macOS-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: VIcraft-*-macOS-${{ matrix.arch }}.dmg
+          retention-days: 30
+          if-no-files-found: error
