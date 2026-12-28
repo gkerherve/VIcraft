@@ -260,3 +260,38 @@ export function cleanUp(doc: Doc): Doc {
   lay({ parent: null, frame: 0 }, 40, 40)
   return layWires(d)
 }
+
+/** Align: each block goes up or down, a little, to where one of its wires comes in level.
+ *  Nothing changes column, and nothing lands on another block, a name or a level wire. */
+export function align(doc: Doc): Doc {
+  const d: Doc = { ...doc, nodes: doc.nodes.map((n) => ({ ...n })), wires: doc.wires.map((w) => ({ ...w, bend: undefined, auto: undefined })) }
+  const by = new Map(d.nodes.map((n) => [n.id, n]))
+  const end = (w: Wire, e: Wire['from']) => {
+    const n = by.get(e.node)
+    return n && terms(n, n.id === w.parent ? w.frame : undefined).find((t) => t.port === e.port && same(t.at, home(w)))
+  }
+  const box = (n: Node, y = n.y) => ({ x0: n.x - 4, y0: y - caption(n).h - 4, x1: n.x + Math.max(size(n).w, caption(n).w) + 4, y1: y + size(n).h + 4 })
+  const free = (n: Node, y: number) => {
+    const b = box(n, y)
+    if (d.nodes.some((m) => { const o = box(m); return m !== n && same(home(m), home(n)) && !isStructure(m) && o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0 })) return false
+    const o = by.get(n.parent ?? '')
+    if (o && (b.y0 < o.y + 12 || b.y1 > o.y + size(o).h - 8)) return false
+    return !d.wires.some((w) => {
+      if (!same(home(w), home(n)) || w.from.node === n.id || w.to.node === n.id) return false
+      const a = end(w, w.from), z = end(w, w.to)
+      return !!a && !!z && a.y === z.y && a.y > b.y0 && a.y < b.y1 && a.x < b.x1 && z.x > b.x0
+    })
+  }
+  const level = (n: Node, wires: Wire[]) => {
+    const off = wires.flatMap((w) => { const a = end(w, w.from), z = end(w, w.to); return a && z ? [w.to.node === n.id ? a.y - z.y : z.y - a.y] : [] }).sort((a, b) => Math.abs(a) - Math.abs(b))
+    if (off[0] === 0) return
+    const dy = off.find((v) => Math.abs(v) <= 60 && free(n, n.y + v))
+    if (dy) n.y += dy
+  }
+  const own = d.nodes.filter((n) => !isStructure(n) && n.kind !== 'wire_end').sort((a, b) => a.x - b.x)
+  for (let turn = 0; turn < 2; turn++) {
+    for (const n of own) { const into = d.wires.filter((w) => w.to.node === n.id); if (into.length) level(n, into) }
+    for (const n of own) if (!d.wires.some((w) => w.to.node === n.id)) level(n, d.wires.filter((w) => w.from.node === n.id))
+  }
+  return layWires(d)
+}

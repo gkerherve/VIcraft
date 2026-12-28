@@ -5,7 +5,8 @@ import { EquationBuilder } from './EquationBuilder'
 import { BuildForm, plain } from './BuildForm'
 import { newProject, pickProject } from './projects'
 import * as E from './edit'
-import { examples, groupOf, groups } from './examples'
+import { examples } from './examples'
+import { openMenu } from './Diagram'
 import { lessons } from './lessons'
 import { startMcp, teach } from './mcp'
 import { Connect } from './Connect'
@@ -17,7 +18,7 @@ import { MenuView } from './Menu'
 import { PanelView, Shades } from './Panel'
 import { Icon } from './icons'
 import { Probes } from './Probes'
-import { cleanUp } from './tidy'
+import { align, cleanUp } from './tidy'
 import { GridButton, PaletteButton, RunBar, Tip, OtherButton } from './RunBar'
 import { clearTool, nextTool, toolKey } from './Tools'
 import { Help, HelpButton } from './Help'
@@ -39,7 +40,7 @@ function Toolbar() {
       <hr />
       <button onClick={undo} disabled={!past} data-tip="Undo|Ctrl+Z" aria-label="Undo"><Icon name="undo" /></button>
       <button onClick={redo} disabled={!future} data-tip="Redo|Ctrl+Shift+Z" aria-label="Redo"><Icon name="redo" /></button>
-      <button onClick={() => act('clean-up')} data-tip="Clean up the diagram|Sets out the blocks and wires neatly. Ctrl+U" aria-label="Clean up the diagram"><Icon name="clean" /></button>
+      <button aria-haspopup="menu" onClick={(e) => openMenu(e, [{ text: 'Clean up', do: () => act('clean-up') }, { text: 'Align', do: () => act('align') }, { text: 'Clean up and align', do: () => act('clean-align') }])} data-tip="Clean up the diagram|Clean up sets the blocks out anew. Align only moves each block level with its wire. Ctrl+U cleans up." aria-label="Clean up the diagram"><Icon name="clean" /></button>
       <GridButton />
       <PaletteButton />
       <HelpButton />
@@ -47,11 +48,9 @@ function Toolbar() {
       {!subKey && <><button onClick={newProgram} data-tip="New program|Ctrl+N" aria-label="New"><Icon name="new" /></button>
       <button onClick={() => open()} data-tip="Open|Ctrl+O" aria-label="Open"><Icon name="open" /></button></>}
       <button onClick={() => act('save')} data-tip="Save|Ctrl+S" aria-label="Save"><Icon name="save" /></button>
-      {!subKey && <select value="" aria-label="Examples" onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>}
-      <IconButton />
       {/* In the app the window's title says it. */}<span className="name">{!inApp && <><b>{product}</b> · {name}{changed ? ' *' : ''}{subKey && of && <small> in {of}</small>}</>}</span>
       <OtherButton />
-      <button onClick={() => fitWindows()} data-tip="Fit both windows|As large as what is in them, side by side. Ctrl+T" aria-label="Tile"><Icon name="tile" /></button>
+      <IconButton />
     </header>
   )
 }
@@ -96,6 +95,8 @@ const acts: Record<string, () => void> = {
   broken: () => edit((d) => E.remove(d, new Set(get().problems.flatMap((p) => p.wire ?? [])))),
   subvi: createSub, back: () => void closeSub(), icon: () => set({ iconOf: '' }),
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
+  align: () => edit(align), 'clean-align': () => { edit((d) => align(cleanUp(d))); requestAnimationFrame(() => zoom(0)) },
+  examples: () => { const s = document.querySelector<HTMLSelectElement>('footer select'); s?.focus(); try { s?.showPicker() } catch { /* an old browser: it has the focus */ } },
   grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   build: () => set({ building: true }), 'project-new': () => void newProject().catch(say), 'project-open': () => void pickProject().catch(say),

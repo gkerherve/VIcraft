@@ -360,7 +360,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let edit = Submenu::with_items(app, "Edit", true, &[
         &item("undo", "Undo", "CmdOrCtrl+Z")?, &item("redo", "Redo", "CmdOrCtrl+Shift+Z")?, &line()?,
         &PredefinedMenuItem::cut(app, None)?, &PredefinedMenuItem::copy(app, None)?, &PredefinedMenuItem::paste(app, None)?, &line()?,
-        &item("select-all", "Select All", "CmdOrCtrl+A")?, &item("duplicate", "Duplicate", "CmdOrCtrl+D")?, &item("broken", "Remove Broken Wires", "CmdOrCtrl+B")?, &item("clean-up", "Clean Up Diagram", "CmdOrCtrl+U")?, &line()?,
+        &item("select-all", "Select All", "CmdOrCtrl+A")?, &item("duplicate", "Duplicate", "CmdOrCtrl+D")?, &item("broken", "Remove Broken Wires", "CmdOrCtrl+B")?, &item("clean-up", "Clean Up Diagram", "CmdOrCtrl+U")?, &item("align", "Align", "")?, &item("clean-align", "Clean Up and Align", "")?, &line()?,
         &item("subvi", "Create Sub-VI from Selection", "")?, &item("icon", "Edit Icon…", "")?, &item("back", "Close the Sub-VI", "")?,
     ])?;
     let operate = Submenu::with_items(app, "Operate", true, &[
@@ -372,7 +372,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let window = Submenu::with_items(app, "Window", true, &[
         &item("mcp", "Connect an AI…", "")?, &line()?, &item("switch", "Show Front Panel / Block Diagram", "CmdOrCtrl+E")?, &item("tile", "Fit Both Windows, Side by Side", "CmdOrCtrl+T")?, &line()?, &PredefinedMenuItem::minimize(app, None)?,
     ])?;
-    let help = Submenu::with_items(app, "Help", true, &[&item("start", "Getting Started…", "")?, &item("news", "What’s New", "")?])?;
+    let help = Submenu::with_items(app, "Help", true, &[&item("start", "Getting Started…", "")?, &item("examples", "Find Examples…", "")?, &item("news", "What’s New", "")?])?;
     Menu::with_items(app, &[&own, &file, &edit, &view, &operate, &window, &help])
 }
 

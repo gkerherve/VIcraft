@@ -7,7 +7,7 @@
    "id": "r0",
    "kind": "num_const",
    "x": 40,
-   "y": 113,
+   "y": 109,
    "parent": null,
    "frame": 0,
    "label": "Rabbits at first",
@@ -21,7 +21,7 @@
    "id": "f0",
    "kind": "num_const",
    "x": 40,
-   "y": 293,
+   "y": 289,
    "parent": null,
    "frame": 0,
    "label": "Foxes at first",
@@ -41,8 +41,8 @@
    "label": "",
    "props": {},
    "inputs": {},
-   "w": 800,
-   "h": 470,
+   "w": 860,
+   "h": 440,
    "tunnels": [
     {
      "id": "r",
@@ -59,120 +59,10 @@
    ]
   },
   {
-   "id": "eat",
-   "kind": "mul",
-   "x": 290,
-   "y": 160,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "grow",
-   "kind": "sub",
-   "x": 400,
-   "y": 150,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "rr",
-   "kind": "mul",
-   "x": 500,
-   "y": 110,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "rdt",
-   "kind": "mul",
-   "x": 600,
-   "y": 116,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "rn",
-   "kind": "add",
-   "x": 700,
-   "y": 104,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "feed",
-   "kind": "mul",
-   "x": 290,
-   "y": 340,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "live",
-   "kind": "sub",
-   "x": 400,
-   "y": 346,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "ff",
-   "kind": "mul",
-   "x": 500,
-   "y": 290,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "fdt",
-   "kind": "mul",
-   "x": 600,
-   "y": 296,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
-   "id": "fn",
-   "kind": "add",
-   "x": 700,
-   "y": 284,
-   "parent": "l",
-   "frame": 0,
-   "label": "",
-   "props": {},
-   "inputs": {}
-  },
-  {
    "id": "ke",
    "kind": "num_const",
-   "x": 215,
-   "y": 195,
+   "x": 235,
+   "y": 177,
    "parent": "l",
    "frame": 0,
    "label": "Hunting",
@@ -183,10 +73,21 @@
    "inputs": {}
   },
   {
+   "id": "eat",
+   "kind": "mul",
+   "x": 330,
+   "y": 179,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
    "id": "kb",
    "kind": "num_const",
-   "x": 330,
-   "y": 125,
+   "x": 370,
+   "y": 168,
    "parent": "l",
    "frame": 0,
    "label": "Births",
@@ -197,10 +98,32 @@
    "inputs": {}
   },
   {
+   "id": "grow",
+   "kind": "sub",
+   "x": 430,
+   "y": 170,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "rr",
+   "kind": "mul",
+   "x": 530,
+   "y": 161,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
    "id": "kr",
    "kind": "num_const",
-   "x": 540,
-   "y": 151,
+   "x": 570,
+   "y": 150,
    "parent": "l",
    "frame": 0,
    "label": "dt",
@@ -211,10 +134,32 @@
    "inputs": {}
   },
   {
+   "id": "rdt",
+   "kind": "mul",
+   "x": 630,
+   "y": 152,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "rn",
+   "kind": "add",
+   "x": 730,
+   "y": 143,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
    "id": "kf",
    "kind": "num_const",
-   "x": 215,
-   "y": 375,
+   "x": 235,
+   "y": 357,
    "parent": "l",
    "frame": 0,
    "label": "Feeding",
@@ -225,10 +170,21 @@
    "inputs": {}
   },
   {
+   "id": "feed",
+   "kind": "mul",
+   "x": 330,
+   "y": 342,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
    "id": "kd",
    "kind": "num_const",
-   "x": 330,
-   "y": 381,
+   "x": 370,
+   "y": 390,
    "parent": "l",
    "frame": 0,
    "label": "Deaths",
@@ -239,10 +195,32 @@
    "inputs": {}
   },
   {
+   "id": "live",
+   "kind": "sub",
+   "x": 430,
+   "y": 350,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "ff",
+   "kind": "mul",
+   "x": 530,
+   "y": 341,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
    "id": "kt",
    "kind": "num_const",
-   "x": 540,
-   "y": 331,
+   "x": 570,
+   "y": 330,
    "parent": "l",
    "frame": 0,
    "label": "dt",
@@ -253,10 +231,32 @@
    "inputs": {}
   },
   {
+   "id": "fdt",
+   "kind": "mul",
+   "x": 630,
+   "y": 332,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
+   "id": "fn",
+   "kind": "add",
+   "x": 730,
+   "y": 323,
+   "parent": "l",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {}
+  },
+  {
    "id": "b",
    "kind": "bundle",
-   "x": 780,
-   "y": 190,
+   "x": 850,
+   "y": 233,
    "parent": "l",
    "frame": 0,
    "label": "",
@@ -268,8 +268,8 @@
   {
    "id": "c",
    "kind": "chart",
-   "x": 870,
-   "y": 193,
+   "x": 910,
+   "y": 240,
    "parent": "l",
    "frame": 0,
    "label": "Rabbits and foxes",
@@ -291,8 +291,8 @@
   {
    "id": "t",
    "kind": "wait",
-   "x": 300,
-   "y": 440,
+   "x": 260,
+   "y": 425,
    "parent": "l",
    "frame": 0,
    "label": "",
@@ -304,8 +304,8 @@
   {
    "id": "stop",
    "kind": "bool_control",
-   "x": 870,
-   "y": 430,
+   "x": 900,
+   "y": 447,
    "parent": "l",
    "frame": 0,
    "label": "Stop",
@@ -373,7 +373,7 @@
    },
    "to": {
     "node": "eat",
-    "port": "y"
+    "port": "x"
    }
   },
   {
@@ -399,7 +399,7 @@
    },
    "to": {
     "node": "rdt",
-    "port": "y"
+    "port": "x"
    }
   },
   {
@@ -426,7 +426,10 @@
    "to": {
     "node": "live",
     "port": "y"
-   }
+   },
+   "bend": [
+    418
+   ]
   },
   {
    "id": "w9",
@@ -438,7 +441,7 @@
    },
    "to": {
     "node": "fdt",
-    "port": "y"
+    "port": "x"
    }
   },
   {
@@ -451,8 +454,11 @@
    },
    "to": {
     "node": "eat",
-    "port": "x"
-   }
+    "port": "y"
+   },
+   "bend": [
+    300
+   ]
   },
   {
    "id": "w11",
@@ -478,7 +484,10 @@
    "to": {
     "node": "rr",
     "port": "x"
-   }
+   },
+   "bend": [
+    515
+   ]
   },
   {
    "id": "w13",
@@ -503,7 +512,7 @@
    },
    "to": {
     "node": "rdt",
-    "port": "x"
+    "port": "y"
    }
   },
   {
@@ -517,7 +526,10 @@
    "to": {
     "node": "rn",
     "port": "x"
-   }
+   },
+   "bend": [
+    715
+   ]
   },
   {
    "id": "w16",
@@ -543,7 +555,10 @@
    "to": {
     "node": "l",
     "port": "r:put"
-   }
+   },
+   "bend": [
+    790
+   ]
   },
   {
    "id": "w18",
@@ -556,7 +571,12 @@
    "to": {
     "node": "feed",
     "port": "x"
-   }
+   },
+   "bend": [
+    790,
+    250,
+    312
+   ]
   },
   {
    "id": "w19",
@@ -582,7 +602,10 @@
    "to": {
     "node": "ff",
     "port": "x"
-   }
+   },
+   "bend": [
+    515
+   ]
   },
   {
    "id": "w21",
@@ -607,7 +630,7 @@
    },
    "to": {
     "node": "fdt",
-    "port": "x"
+    "port": "y"
    }
   },
   {
@@ -621,7 +644,10 @@
    "to": {
     "node": "fn",
     "port": "x"
-   }
+   },
+   "bend": [
+    715
+   ]
   },
   {
    "id": "w24",
@@ -647,7 +673,10 @@
    "to": {
     "node": "l",
     "port": "f:put"
-   }
+   },
+   "bend": [
+    810
+   ]
   },
   {
    "id": "w26",
@@ -660,7 +689,10 @@
    "to": {
     "node": "b",
     "port": "element 0"
-   }
+   },
+   "bend": [
+    790
+   ]
   },
   {
    "id": "w27",
@@ -673,7 +705,10 @@
    "to": {
     "node": "b",
     "port": "element 1"
-   }
+   },
+   "bend": [
+    810
+   ]
   },
   {
    "id": "w28",

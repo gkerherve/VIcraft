@@ -2,8 +2,11 @@
 // its loops turn, and how hard the engine works.
 import { useEffect, useState } from 'react'
 import { Icon } from './icons'
-import { role } from './link'
-import { getLive, set, chooseTheme, use, useLive } from './store'
+import { role, subKey } from './link'
+import { examples, groupOf, groups } from './examples'
+import { lessons } from './lessons'
+import { teach } from './mcp'
+import { getLive, open, set, chooseTheme, use, useLive } from './store'
 import { openMenu } from './Diagram'
 import { themeOf, themes } from './theme'
 import { tools } from './Tools'
@@ -42,6 +45,7 @@ export function StatusBar() {
   const load = work?.load, theme = themeOf(use((s) => s.theme))
   return (
     <footer className="status">
+      {role === 'diagram' && !subKey && <select className="examples" value="" aria-label="Examples" data-tip="Examples|Ready-made programs to open, and lessons that show how it is done." onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>}
       <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status"><i />{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
       {time !== undefined && time > 0 && <span className="time" data-tip={running ? 'Time since the start' : 'How long the last run took'}>{clock(time)}</span>}
       {running && !paused && work && work.turns > 0 && <span className="speed" data-tip="Loop speed|Turns a second of the fastest loop.">{short(work.turns)} turns/s</span>}

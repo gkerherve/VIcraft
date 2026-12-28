@@ -42,20 +42,30 @@ p.w("l", "l.s:get>add.x", "rnd.number>add.y", "add.x+y>l.s:put", "l.i>inc.x", "a
 
 # Two shift registers that feed each other: each row is one animal, and the two rows are alike.
 p = P("Shift register: rabbits and foxes", "shift-rabbits-foxes")
-p.n("r0", "num_const", 40, 113, label="Rabbits at first", props=dbl(10)); p.n("f0", "num_const", 40, 293, label="Foxes at first", props=dbl(5))
-p.n("l", "while", 180, 40, w=800, h=470, tunnels=[("r", "shift", 80), ("f", "shift", 260)])
-p.n("eat", "mul", 290, 160, "l"); p.n("grow", "sub", 400, 150, "l"); p.n("rr", "mul", 500, 110, "l"); p.n("rdt", "mul", 600, 116, "l"); p.n("rn", "add", 700, 104, "l")
-p.n("feed", "mul", 290, 340, "l"); p.n("live", "sub", 400, 346, "l"); p.n("ff", "mul", 500, 290, "l"); p.n("fdt", "mul", 600, 296, "l"); p.n("fn", "add", 700, 284, "l")
-for id, x, y, v, name in (("ke", 215, 195, 0.1, "Hunting"), ("kb", 330, 125, 1.0, "Births"), ("kr", 540, 151, 0.02, "dt"), ("kf", 215, 375, 0.075, "Feeding"), ("kd", 330, 381, 1.5, "Deaths"), ("kt", 540, 331, 0.02, "dt")):
-    p.n(id, "num_const", x, y, "l", name, dbl(v))
-p.n("b", "bundle", 780, 190, "l", props=dict(n=2))
-p.n("c", "chart", 870, 193, "l", "Rabbits and foxes", dict(history=1500, auto=False, min=0, max=50, names="Rabbits, Foxes"), panel=(20, 20, 640, 300))
-p.n("t", "wait", 300, 440, "l", inputs=dict(milliseconds=5)); p.stop("l", 870, 430, (20, 340, 130, 80))
+# Every block stands where its wire comes in level: a chain climbs 9 for each lower input it uses.
+p.n("r0", "num_const", 40, 109, label="Rabbits at first", props=dbl(10)); p.n("f0", "num_const", 40, 289, label="Foxes at first", props=dbl(5))
+p.n("l", "while", 180, 40, w=860, h=440, tunnels=[("r", "shift", 80), ("f", "shift", 260)])
+p.n("ke", "num_const", 235, 177, "l", "Hunting", dbl(0.1)); p.n("eat", "mul", 330, 179, "l")
+p.n("kb", "num_const", 370, 168, "l", "Births", dbl(1.0)); p.n("grow", "sub", 430, 170, "l")
+p.n("rr", "mul", 530, 161, "l"); p.n("kr", "num_const", 570, 150, "l", "dt", dbl(0.02)); p.n("rdt", "mul", 630, 152, "l"); p.n("rn", "add", 730, 143, "l")
+p.n("kf", "num_const", 235, 357, "l", "Feeding", dbl(0.075)); p.n("feed", "mul", 330, 342, "l")
+p.n("kd", "num_const", 370, 390, "l", "Deaths", dbl(1.5)); p.n("live", "sub", 430, 350, "l")
+p.n("ff", "mul", 530, 341, "l"); p.n("kt", "num_const", 570, 330, "l", "dt", dbl(0.02)); p.n("fdt", "mul", 630, 332, "l"); p.n("fn", "add", 730, 323, "l")
+p.n("b", "bundle", 850, 233, "l", props=dict(n=2))
+p.n("c", "chart", 910, 240, "l", "Rabbits and foxes", dict(history=1500, auto=False, min=0, max=50, names="Rabbits, Foxes"), panel=(20, 20, 640, 300))
+p.n("t", "wait", 260, 425, "l", inputs=dict(milliseconds=5)); p.stop("l", 900, 447, (20, 340, 130, 80))
 p.w(None, "r0.value>l.r:init", "f0.value>l.f:init")
-p.w("l", "ke.value>eat.y", "kb.value>grow.x", "kr.value>rdt.y", "kf.value>feed.y", "kd.value>live.y", "kt.value>fdt.y")
-p.w("l", "l.f:get>eat.x", "eat.x×y>grow.y", "l.r:get>rr.x", "grow.x−y>rr.y", "rr.x×y>rdt.x", "l.r:get>rn.x", "rdt.x×y>rn.y", "rn.x+y>l.r:put",
-    "rn.x+y>feed.x", "feed.x×y>live.x", "l.f:get>ff.x", "live.x−y>ff.y", "ff.x×y>fdt.x", "l.f:get>fn.x", "fdt.x×y>fn.y", "fn.x+y>l.f:put",
-    "rn.x+y>b.element 0", "fn.x+y>b.element 1", "b.cluster>c.value"); p.save()
+p.w("l", "ke.value>eat.x", "kb.value>grow.x", "kr.value>rdt.x", "kf.value>feed.y", "kd.value>live.y", "kt.value>fdt.x",
+    "l.f:get>eat.y", "eat.x×y>grow.y", "l.r:get>rr.x", "grow.x−y>rr.y", "rr.x×y>rdt.y", "l.r:get>rn.x", "rdt.x×y>rn.y", "rn.x+y>l.r:put",
+    "rn.x+y>feed.x", "feed.x×y>live.x", "l.f:get>ff.x", "live.x−y>ff.y", "ff.x×y>fdt.y", "l.f:get>fn.x", "fdt.x×y>fn.y", "fn.x+y>l.f:put",
+    "rn.x+y>b.element 0", "fn.x+y>b.element 1", "b.cluster>c.value")
+# Where the wires turn: the two registers run level along the top of their rows and drop into the blocks.
+turns = {"l.f:get>eat.y": [300], "l.r:get>rr.x": [515], "l.r:get>rn.x": [715], "l.f:get>ff.x": [515], "l.f:get>fn.x": [715], "rn.x+y>l.r:put": [790], "rn.x+y>b.element 0": [790],
+         "rn.x+y>feed.x": [790, 250, 312], "fn.x+y>l.f:put": [810], "fn.x+y>b.element 1": [810], "kd.value>live.y": [418]}
+for w in p.W:
+    k = f"{w['from']['node']}.{w['from']['port']}>{w['to']['node']}.{w['to']['port']}"
+    if k in turns: w["bend"] = turns[k]
+p.save()
 
 p = P("Case structure: thermostat", "case-thermostat")
 p.n("start", "num_const", 40, 100, props=dbl(18))

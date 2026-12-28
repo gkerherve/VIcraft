@@ -676,3 +676,6 @@ header button svg .glass { fill: light-dark(#fff3b0, #8a7636); } header button s
 :root.t-labview .structure.while { border-radius: 5px; }
 :root.t-labview .structure.for:not(.lit, .at) { box-shadow: 0 0 0 1px var(--edge), inset 0 0 0 1px var(--edge), 3px 3px 0 0 var(--tint), 3px 3px 0 1px var(--edge), 6px 6px 0 0 var(--tint), 6px 6px 0 1px var(--edge); }
 .t-labview :is(.loop-i, .loop-n, .loop-stop, .selector, .frame-bar) { border-radius: 0; box-shadow: none; }
+
+footer.status select.examples { height: 18px; width: 92px; border: 1px solid transparent; background: none; font: inherit; color: inherit; padding: 0 2px; border-radius: 4px; }
+footer.status select.examples:hover { background: var(--soft, light-dark(#eaeef3, #2a2e33)); }
