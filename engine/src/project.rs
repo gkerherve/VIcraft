@@ -20,6 +20,7 @@ pub fn call(op: &str, a: &Value) -> Result<Value, String> {
         "project_read" => {
             let p = whole(&a["path"])?;
             if ending(&p) == "lvproj" { return crate::lvproj::read(&p) }
+            if ending(&p) == "llb" { return crate::llb::read(&p) }
             let text = said(fs::read_to_string(&p), "open", &p)?;
             let v: Value = serde_json::from_str(&text).map_err(|_| format!("{} is not a VIcraft project.", p.display()))?;
             if v["format"] != "vicraft-project" { return Err(format!("{} is not a VIcraft project.", p.display())) }

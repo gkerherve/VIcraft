@@ -111,7 +111,7 @@ export function ProjectWindow() {
   const forLabview = async () => {
     let path = await choose('save', `${p.name}.lvproj`, [{ name: 'LabVIEW project', extensions: ['lvproj'] }])
     if (!path) return
-    if (!isLabview(path)) path += '.lvproj'
+    if (!/\.lvproj$/i.test(path)) path += '.lvproj'
     const r = await saveLabview(file, p, path)
     setNotes([`Saved ${nameOf(path)}, with its programs as VIs beside it.`, ...r.notes])
   }
