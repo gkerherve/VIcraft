@@ -2,6 +2,7 @@
 import { byName, chosen, firstNames, isCluster, parts } from './clusters'
 import { sizeOf } from './faces'
 import { isIcon } from './icon'
+import { settle as onPage } from './pages'
 import { portsOf, pruned, refresh } from './subvi'
 import { isCoded, isLocal, type Diagram, type Doc, type End, type Node, type Part, type Props, type Term, type Tunnel, type Wire, bendsOf, frames, hasFrames, home, isLoop, isStructure, route, rowed, same, size, spec, terms, tunnelLow, tunnelY } from './model'
 
@@ -285,7 +286,7 @@ export function add(doc: Doc, kind: string, x: number, y: number, more: Partial<
   return [{ ...doc, nodes: [...doc.nodes, n] }, n]
 }
 export function freshLabel(d: Doc, n: Node) {
-  const own = ({ stamp: 'Time', stamped: 'Time', hands: 'Clock', colour: 'Colour', swatch: 'Colour', enum: 'Choice', pathshown: 'Path', table: 'Table', lights: 'LEDs', columns: 'Bars', lines: 'List' } as Record<string, string>)[n.props.style]
+  const own = ({ stamp: 'Time', stamped: 'Time', hands: 'Clock', colour: 'Colour', swatch: 'Colour', enum: 'Choice', pages: 'Tab Control', pathshown: 'Path', table: 'Table', lights: 'LEDs', columns: 'Bars', lines: 'List' } as Record<string, string>)[n.props.style]
   const base = own ?? ({ wire_in: 'Input', wire_out: 'Output', img_view: 'Image', num_control: 'Numeric', bool_control: String(n.props.style).startsWith('stop') ? 'Stop' : 'Boolean', str_control: ['path', 'folder'].includes(n.props.style) ? (n.props.style === 'path' ? 'File' : 'Folder') : 'String', num_indicator: 'Numeric', bool_indicator: 'LED', decor: 'Decoration', str_indicator: 'String', array_indicator: 'Array', array_control: 'Array', cluster_control: 'Cluster', cluster_indicator: 'Cluster', chart: 'Waveform Chart', graph: 'Waveform Graph', xy_graph: n.props.view === 'polar' ? 'Polar Graph' : 'XY Graph', intensity_graph: ({ contour: 'Contour Graph', surface: '3D Surface', waterfall: 'Waterfall' } as Props)[n.props.view] ?? 'Intensity Graph', stat_graph: ({ box: 'Box Plot', violin: 'Violin Plot', columns: 'Column Chart', rows: 'Bar Chart', radar: 'Radar Chart', pie: 'Pie Chart', donut: 'Ring Chart' } as Props)[n.props.view] ?? 'Histogram' } as Props)[n.kind]
   const used = new Set(d.nodes.map((q) => q.label))
   if (!used.has(base)) return base
@@ -316,8 +317,9 @@ export function addOnPanel(doc: Doc, kind: string, props: Props | undefined, x?:
   const under = top.length ? Math.max(...top.map((n) => n.y + size(n).h)) + 40 : 60, left = top.length ? Math.min(...top.map((n) => n.x)) : 40
   const [d, n] = add(doc, kind, left, under, { props })
   if (x === undefined || y === undefined) return [d, n]
-  const placed = { ...n, panel: { ...n.panel!, x, y } }
-  return [{ ...d, nodes: d.nodes.map((q) => (q.id === n.id ? placed : q)) }, placed]
+  // Put down on a Tab Control it lives on the page in front.
+  const nodes = onPage(d.nodes.map((q) => (q.id === n.id ? { ...n, panel: { ...n.panel!, x, y } } : q)), new Set([n.id]))
+  return [{ ...d, nodes }, nodes.find((q) => q.id === n.id)!]
 }
 
 /** Moves nodes on the diagram, with what is in them; they may enter or leave a structure. */

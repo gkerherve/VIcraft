@@ -5,7 +5,7 @@ import { type Part, blank, byName, chosen, clusterOf, fresh, isCluster, kinds, p
 import { convert, fromLine, isList, listTypes, toLine } from './lists'
 import { facesMenu } from './Toolbars'
 import { type Scalar, asWhat, replace, retype, scalarOf, turn } from './turn'
-import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones } from './faces'
+import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones, tabLooks } from './faces'
 import { worded } from './art'
 import { formats } from './format'
 import { hasFormula } from './equation'
@@ -93,6 +93,7 @@ export function settings(n: Node): (MenuItem | null)[] {
     } })
   }
   if (n.kind === 'bool_control') out.push(choice('action', 'Mechanical action', [['switch', 'Switch when pressed'], ['latch', 'Latch when pressed']]))
+  if (style === 'pages') out.push({ text: 'Tabs', note: tabLooks.find((q) => q[0] === (n.props.tabs ?? ''))?.[1], sub: () => tabLooks.map(([v, t]) => ({ text: t, ticked: (now().props.tabs ?? '') === v, stay: true, do: () => give({ tabs: v }) })) })
   if (listed.has(style)) out.push({ text: 'Choices', sign: '☰', field: { value: itemsOf(n.props).join(', '), give: (v) => give({ items: v }, 'items') } })
   if (shapes && !isGraph(n.kind)) out.push({ text: 'Colour', sign: '🎨', note: n.props.tone || 'Automatic', sub: () => [{ text: 'Automatic', ticked: !now().props.tone, stay: true, do: () => give({ tone: '' }) }, { text: '', colours: { list: tones, value: now().props.tone, give: (v: string) => give({ tone: v }, 'tone') } }] })
   if (s.panel && n.kind !== 'decor') out.push({ text: 'Look', sign: '◩', note: skins.find((q) => q[0] === (n.props.skin ?? ''))?.[1], sub: () => [...skins.map(([v, t]) => ({ text: t, ticked: (now().props.skin ?? '') === v, stay: true, do: () => give({ skin: v }) })), null, { text: 'Use this look for all', do: () => dress(now().props.skin ?? '') }] })

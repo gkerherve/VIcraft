@@ -372,6 +372,8 @@ footer.status { flex: none; height: 22px; display: flex; align-items: center; ga
 .skin.modern { --face: light-dark(#d6dade, #4a525a); } .skin.night { --face: #14303a; } .skin.classic { --face: light-dark(#fff, #1d1f23); }
 @keyframes turning { to { transform: rotate(360deg); } } .art .turning { transform-origin: 50px 50px; animation: turning 1.2s linear infinite; } @media (prefers-reduced-motion: reduce) { .art .turning { animation: none; } }
 .tabs { align-self: stretch; display: flex; border: 1px solid var(--rim, light-dark(#97a3b0, #59636d)); border-radius: 6px; overflow: hidden; } .tabs button { flex: 1; min-width: 0; height: 28px; padding: 0 4px; border: 0; border-left: 1px solid var(--rim, light-dark(#c5ced8, #414951)); background: var(--paper, light-dark(#fbfcfd, #1f2326)); font: inherit; color: inherit; overflow: hidden; text-overflow: ellipsis; } .tabs button:first-child { border-left: 0; }
+/* A Tab Control: the room under its tabs, for what lives on its pages. */
+.page-body { flex: 1; align-self: stretch; min-height: 0; margin-top: -1px; border: 1px solid var(--rim, light-dark(#97a3b0, #59636d)); border-radius: 0 0 6px 6px; } .tabs:has(+ .page-body) { flex: none; border-radius: 6px 6px 0 0; }
 .listbox { align-self: stretch; flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--rim, light-dark(#97a3b0, #59636d)); border-radius: 4px; background: var(--paper, light-dark(#fff, #1d1f23)); } .listbox button { display: block; width: 100%; padding: 3px 8px; border: 0; background: none; font: inherit; color: inherit; text-align: left; } .widget :is(.tabs, .listbox) button.on { background: var(--tone, var(--accent)); color: var(--paper, light-dark(#fff, #10151c)); }
 .text.search { border-radius: 14px; padding-left: 26px; background: var(--paper, light-dark(#fff, #1d1f23)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23808a95' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.500'/%3E%3Cpath d='M9.500 9.500L13 13'/%3E%3C/svg%3E") 8px 50% no-repeat !important; }
 textarea.text.code { background: #1d232b !important; color: #cfe8ff; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre; tab-size: 2; } textarea.text.note { background: var(--tone, #ffe269) !important; color: #2b2300; border: 0 !important; border-radius: 1px; box-shadow: 1px 3px 5px #0005 !important; }
@@ -679,3 +681,28 @@ header button svg .glass { fill: light-dark(#fff3b0, #8a7636); } header button s
 
 footer.status select.examples { height: 18px; width: 92px; border: 1px solid transparent; background: none; font: inherit; color: inherit; padding: 0 2px; border-radius: 4px; }
 footer.status select.examples:hover { background: var(--soft, light-dark(#eaeef3, #2a2e33)); }
+
+/* The looks of a Tab Control's tabs (right-click ▸ Tabs). "auto" is LabVIEW's in the LabVIEW theme, else the strip. */
+.face:has(> .tabs.pages:not(.as-strip, .as-auto)), .t-labview .face:has(> .tabs.pages.as-auto) { gap: 0; }
+:is(.widget .tabs.pages.as-labview, .t-labview .widget .tabs.pages.as-auto) { border: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; align-items: flex-end; padding: 0 0 0 3px; position: relative; z-index: 1; }
+:is(.widget .tabs.pages.as-labview, .t-labview .widget .tabs.pages.as-auto) button { flex: none; height: 23px; padding: 0 12px; margin-right: -1px; border: 1px solid light-dark(#6e6e6e, #7d858e); border-bottom: 0; border-radius: 4px 4px 0 0; background: linear-gradient(light-dark(#ececec, #3d434a), light-dark(#c2c2c2, #2c3136)); color: light-dark(#000, #e8ecef); box-shadow: inset 1px 1px light-dark(#fff, #5a626b); }
+:is(.widget .tabs.pages.as-labview, .t-labview .widget .tabs.pages.as-auto) button.on { height: 27px; margin: 0 -2px -1px -3px; padding: 0 15px; position: relative; z-index: 1; background: light-dark(#d2d2d2, #3a3f45); color: light-dark(#000, #fff); }
+:is(.widget .tabs.pages.as-labview, .t-labview .widget .tabs.pages.as-auto) + .page-body { margin-top: 0; border: 1px solid light-dark(#6e6e6e, #7d858e); border-radius: 0; background: light-dark(#d2d2d2, #3a3f45); box-shadow: inset 1px 1px light-dark(#fff, #5a626b), 1px 1px light-dark(#404040, #111); }
+.widget .tabs.pages.as-folder { border: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; align-items: flex-end; gap: 3px; padding: 0 0 0 8px; position: relative; z-index: 1; }
+.widget .tabs.pages.as-folder button { flex: none; height: 28px; padding: 0 16px; border: 1px solid var(--rim, light-dark(#97a3b0, #59636d)); border-bottom: 0; border-radius: 9px 9px 0 0; background: var(--soft, light-dark(#e6eaee, #2a2f34)); color: inherit; }
+.widget .tabs.pages.as-folder button.on { height: 31px; margin-bottom: -1px; border-top: 3px solid var(--tone, var(--accent)); background: var(--paper, light-dark(#fff, #1d1f23)); color: inherit; font-weight: 600; }
+.widget .tabs.pages.as-folder + .page-body { margin-top: 0; border-radius: 6px; background: var(--paper, light-dark(#fff, #1d1f23)); }
+.widget .tabs.pages.as-line { border: 0; border-bottom: 1px solid var(--rim, light-dark(#97a3b0, #59636d)); border-radius: 0; background: none; box-shadow: none; gap: 4px; }
+.widget .tabs.pages.as-line button { flex: none; height: 30px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: inherit; box-shadow: none; }
+.widget .tabs.pages.as-line button.on { background: none; color: var(--tone, var(--accent)); border-bottom-color: var(--tone, var(--accent)); font-weight: 600; }
+.widget .tabs.pages.as-line + .page-body { margin-top: 0; border: 0; border-radius: 0; }
+.widget .tabs.pages.as-pills { border: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; gap: 6px; padding-bottom: 6px; }
+.widget .tabs.pages.as-pills button { flex: none; height: 26px; padding: 0 14px; border: 1px solid var(--rim, light-dark(#97a3b0, #59636d)); border-radius: 13px; }
+.widget .tabs.pages.as-pills + .page-body { margin-top: 0; border-radius: 6px; }
+.face:has(> .tabs.pages.as-left) { flex-direction: row; align-items: stretch; }
+.widget .tabs.pages.as-left { flex-direction: column; align-self: stretch; min-width: 90px; max-width: 40%; border-radius: 6px 0 0 6px; background: var(--paper, light-dark(#fbfcfd, #1f2326)); }
+.widget .tabs.pages.as-left button { flex: none; height: 30px; padding: 0 12px; text-align: left; border-left: 0; border-bottom: 1px solid var(--rim, light-dark(#c5ced8, #414951)); }
+.widget .tabs.pages.as-left + .page-body { margin: 0 0 0 -1px; border-radius: 0 6px 6px 0; }
+.face:has(> .tabs.pages.as-bottom) { flex-direction: column-reverse; }
+.widget .tabs.pages.as-bottom { border-radius: 0 0 6px 6px; }
+.widget .tabs.pages.as-bottom + .page-body { margin: 0 0 -1px; border-radius: 6px 6px 0 0; }

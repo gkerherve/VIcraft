@@ -18,7 +18,7 @@ export const numbers: Shape[] = [
     s('fader', 'Mixer Fader', 'control', 90, 210), s('wedge', 'Volume Wedge', 'control', 180, 120), s('blocks', 'Block Slider', 'control', 200, 100), s('stars', 'Star Rating', 'control', 180, 90, { min: 0, max: 5, rep: 'i32' })),
   ...under('Choices',
     s('ring', 'Text Ring', 'control', 140, 64, { rep: 'i32', items: choices }), s('radio', 'Radio Buttons', 'control', 130, 110, { rep: 'i32', items: choices }),
-    s('tabs', 'Tab Selector', 'control', 220, 64, { rep: 'i32', items: choices }), s('enum', 'Enum Control', 'control', 170, 64, { rep: 'i32', items: choices }), s('selector', 'Rotary Selector', 'control', 170, 150, { rep: 'i32', items: choices })),
+    s('tabs', 'Tab Selector', 'control', 220, 64, { rep: 'i32', items: choices }), s('pages', 'Tab Control', 'control', 420, 300, { rep: 'i32', items: 'Page 1, Page 2' }), s('enum', 'Enum Control', 'control', 170, 64, { rep: 'i32', items: choices }), s('selector', 'Rotary Selector', 'control', 170, 150, { rep: 'i32', items: choices })),
   ...under('Lists and tables', s('listbox', 'List Box', 'control', 150, 120, { rep: 'i32', items: choices })),
   // Seconds since 1904, as LabVIEW's time stamps.
   ...under('Time and colour',
@@ -77,8 +77,10 @@ export const sizeOf = (kind: string, style: string) => shapesOf(kind)?.find((q) 
 export const allShapes = [...numbers, ...booleans, ...texts, ...lists, ...decorations]
 
 /** Without a scale, so without a range. */
-export const plain = new Set(['numeric', 'stepper', 'digital', 'seven', 'ring', 'radio', 'tabs', 'listbox', 'selector', 'enum', 'stamp', 'stamped', 'hands', 'colour', 'swatch'])
-export const listed = new Set(['ring', 'enum', 'radio', 'tabs', 'listbox', 'selector', 'combo'])
+export const plain = new Set(['numeric', 'stepper', 'digital', 'seven', 'ring', 'radio', 'tabs', 'pages', 'listbox', 'selector', 'enum', 'stamp', 'stamped', 'hands', 'colour', 'swatch'])
+/** How the tabs of a Tab Control are drawn; none chosen: LabVIEW's in the LabVIEW theme, else the strip. */
+export const tabLooks: [string, string][] = [['', 'Automatic'], ['strip', 'Strip'], ['labview', 'LabVIEW'], ['folder', 'Folders'], ['line', 'Underlined'], ['pills', 'Pills'], ['left', 'Down the left side'], ['bottom', 'Along the bottom']]
+export const listed = new Set(['ring', 'enum', 'radio', 'tabs', 'pages', 'listbox', 'selector', 'combo'])
 export const itemsOf = (p: Record<string, any>): string[] => String(p.items ?? choices).split(',').map((q) => q.trim()).filter(Boolean)
 
 export const skins: [string, string][] = [['', 'VIcraft'], ['modern', 'Modern (3D grey)'], ['solid', '3D'], ['silver', 'Silver'], ['classic', 'Classic'], ['system', 'System'], ['night', 'Night instrument']]

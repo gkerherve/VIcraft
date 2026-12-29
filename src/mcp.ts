@@ -13,6 +13,7 @@ import { snapshot } from './picture'
 import { Stopped, askPanel, hide, onPanel, showStep, showing, stopShow } from './show'
 import { type Step, apply, brief, nodeOf, reach, rehearse } from './steps'
 import { openEmpty, type Live, type Problem, abort, checkNow, dirty, edit, empty, fitWindows, get, load, quietly, run, saved, set, setValue, undo } from './store'
+import { remember } from './startLink'
 import { cleanUp } from './tidy'
 
 type Args = Record<string, any>
@@ -225,6 +226,8 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
       await load({ ...E.read(f.text), name: f.name }, null)
       if (f.notes?.length) return { notes: f.notes, program: await program() }
     } else await load({ ...E.read(await invoke<string>('read_program', { path: a.path })), name: String(a.path).split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, '') }, a.path)
+    // What an AI opens or saves is among the recent programs too.
+    if (a.path) remember(a.path, get().doc.name)
     return program()
   },
   async save_program(a) {
@@ -238,6 +241,7 @@ const tools: Record<string, (a: Args) => Promise<any> | any> = {
     }
     await invoke('write_program', { path, text: E.write({ ...doc, name: String(path).split(/[\\/]/).at(-1)!.replace(/\.(vicraft|klab)$/i, '') }), fresh: path !== get().path && !a.replace })
     saved(doc, path)
+    remember(path, get().doc.name)
     return `Saved as ${path}.`
   },
   edit_program: change,

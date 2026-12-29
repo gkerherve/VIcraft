@@ -128,6 +128,7 @@ Object.assign(drawn, {
 
 for (const q of allShapes) { const d = drawn[q.title] ? undefined : small(q.style); if (d) drawn[q.title] = d }
 Object.assign(drawn, {
+  'Tab Control': r(2, 9, 28, 20, W, S, 1.2, 1) + r(2, 3, 11, 7, INT, S, 1.2, 1) + r(13, 4, 10, 6, G, S, 1, 1) + p('M7 16H24M7 21H19', K, 1.4),
   'Tab Selector': r(1, 9, 30, 14, G, S, 1.2, 2) + r(11, 9, 10, 14, INT, S, 0.8) + t('1', 6, 20, 9) + t('2', 16, 20, 9, W) + t('3', 26, 20, 9), 'List Box': r(3, 2, 26, 28, W, S, 1.2, 1) + r(4, 11, 24, 8, INT, INT, 0) + p('M7 7H22M7 24H20', K, 1.6) + p('M7 15H23', W, 1.6),
   'Search Field': r(1, 9, 30, 14, W, STR, 1.4, 7) + o(9, 15, 3.4, 'none', K, 1.6) + p('M11.500 17.500L14 20', K, 1.8) + p('M17 16H26', STR, 1.6), 'Code Box': r(1, 3, 30, 26, '#1d232b', K, 1, 2) + p('M11 10L5 16L11 22M21 10L27 16L21 22M18 8L14 24', '#7fd1ff', 1.8), 'Sticky Note': p('M3 3H29V22L22 29H3z', '#b98f00', 1, '#ffe269') + p('M22 29V22H29', '#b98f00', 1, '#f0c93a') + p('M7 10H25M7 15H25M7 20H18', '#6b5300', 1.4),
   'LCD Display': r(1, 6, 30, 20, '#5c6773', K, 1.2, 2) + r(4, 9, 24, 14, '#b7cf9a', '#3b4a2c', 1) + t('Ab12', 16, 20, 9.500, '#22301a'), Banner: r(1, 9, 30, 14, STR, STR, 1, 2) + t('Hello', 16, 20, 10, W), Badge: r(3, 10, 26, 12, INT, INT, 1, 6) + t('new', 16, 19.500, 9, W), 'Speech Bubble': p('M4 4H28Q30 4 30 6V19Q30 21 28 21H15L8 28V21H4Q2 21 2 19V6Q2 4 4 4z', S, 1.4, W) + p('M7 10H25M7 15H20', STR, 1.6), 'Paper Printout': p('M4 2H28V28L24 25L20 28L16 25L12 28L8 25L4 28z', S, 1.2, W) + p('M8 8H24M8 13H24M8 18H18', K, 1.4),

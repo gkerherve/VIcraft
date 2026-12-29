@@ -21,6 +21,7 @@ import { ImageView } from './ImageView'
 import { Plot } from './Plot'
 import { edit, findPorts, get, set, setValue, toggleGrid, use, useLive, clusterAt } from './store'
 import { blank, isCluster, parts } from './clusters'
+import { hidden, isTab, settle, withPages } from './pages'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 
@@ -130,6 +131,8 @@ function PortName({ n, value }: { n: Node; value: string }) {
 function Choices({ n, value }: { n: Node; value: number }) {
   const items = itemsOf(n.props), at = Math.round(value), control = n.kind === 'num_control'
   if (n.props.style === 'radio') return <div className="radio" role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}><i />{t}</button>)}</div>
+  // A Tab Control: its tabs, and under them the room for what lives on its pages.
+  if (n.props.style === 'pages') return <><div className={`tabs pages as-${n.props.tabs || 'auto'}`} role="tablist" aria-label={n.label}>{items.map((t, k) => <button key={k} role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}>{t}</button>)}</div><div className="page-body" /></>
   if (n.props.style === 'tabs' || n.props.style === 'listbox') return <div className={n.props.style} role="radiogroup" aria-label={n.label}>{items.map((t, k) => <button key={k} role="radio" aria-checked={k === at} disabled={!control} className={k === at ? 'on' : ''} onClick={() => setValue(n.id, k)}>{t}</button>)}</div>
   if (!control) return <output className="number">{items[at] ?? at}</output>
   if (n.props.style === 'enum') { const go = (by: number) => items.length && setValue(n.id, (((at + by) % items.length) + items.length) % items.length); return <div className="number control enum"><output>{items[at] ?? at}</output><span><button aria-label="Next" onClick={() => go(1)}>▲</button><button aria-label="Previous" onClick={() => go(-1)}>▼</button></span></div> }
@@ -357,6 +360,9 @@ function Widget({ n: drawn }: { n: Node }) {
   const [typing, setTyping] = useState(false)
   const chosen = use((s) => s.selected.has(n.id))
   const running = use((s) => s.running)
+  // On a page of a Tab Control that is not in front it is not there, whether the program runs or not.
+  const tabNow = useLive((l) => { const p = drawn.props.page; return typeof p === 'string' ? l.values[p.slice(0, p.lastIndexOf('#'))] : undefined })
+  const away = use((s) => hidden(drawn, s.doc.nodes, s.running ? tabNow : undefined))
   const r = n.panel!
   const drag = (e: RPointer, how: 'move' | 'size') => {
     if (e.button !== 0) return
@@ -366,7 +372,7 @@ function Widget({ n: drawn }: { n: Node }) {
     if (running) return
     const el = e.currentTarget as HTMLElement
     el.setPointerCapture(e.pointerId)
-    const first = get().doc, ids = get().selected, step = `panel${Math.random()}`, x = e.clientX, y = e.clientY
+    const first = get().doc, ids = how === 'move' ? withPages(get().doc.nodes, get().selected) : get().selected, step = `panel${Math.random()}`, x = e.clientX, y = e.clientY
     let moved = false
     el.onpointermove = (m) => {
       if (!moved && Math.abs(m.clientX - x) + Math.abs(m.clientY - y) < 4) return
@@ -379,7 +385,8 @@ function Widget({ n: drawn }: { n: Node }) {
         return { ...q, panel: how === 'size' ? { ...o, w: Math.max(n.kind === 'decor' ? 10 : 60, o.w + dx), h: Math.max(n.kind === 'decor' ? 10 : 48, o.h + dy) } : { ...o, x: Math.max(0, o.x + dx), y: Math.max(0, o.y + dy) } }
       }) }), step)
     }
-    el.onpointerup = () => { el.onpointermove = null }
+    // Put down on a Tab Control it lives on the page in front; dragged off it, on none.
+    el.onpointerup = () => { el.onpointermove = null; if (moved && how === 'move') edit((d) => ({ ...d, nodes: settle(d.nodes, ids) }), step) }
   }
   // To where it is on the diagram. While it runs, a control is there to be used; the little arrows always are.
   const toBlock = (e: React.MouseEvent) => {
@@ -389,11 +396,12 @@ function Widget({ n: drawn }: { n: Node }) {
     if (e.defaultPrevented || el.closest('.number button, .array button, .stepper button') || (running && spec(n.kind).panel === 'control' && !el.closest('label'))) return
     findOther(n.id)
   }
+  if (away) return null
   return (
     <div data-widget={n.id} className={`widget ${n.kind} ${skin ? `skin ${skin}` : ''} ${chosen ? 'chosen' : ''} ${running ? 'running' : ''} ${l.visible === false ? 'gone' : ''} ${l.disabled ? `barred ${l.disabled === 2 ? 'greyed' : ''}` : ''} ${l.blink ? 'blinks' : ''}`} title={l.tip || undefined} inert={running && (!!l.disabled || l.visible === false)} style={{ left: r.x, top: r.y, width: r.w, height: r.h, ...(n.props.tone ? { '--tone': n.props.tone } : {}) } as React.CSSProperties} onPointerDown={(e) => drag(e, 'move')} onDoubleClick={toBlock}
       onContextMenu={(e) => { if (playing) return e.preventDefault(); if (!get().selected.has(n.id)) set({ selected: new Set([n.id]) }); openMenu(e, [...turnMenu(n), ...settings(n), null, ...(n.kind === 'decor' ? [] : [{ text: 'Find on the Block Diagram', do: () => findOther(n.id) }, ...localMenu(n)]), { text: 'Duplicate', do: copySelected, off: running }, { text: 'Delete', do: deleteSelected, off: running }]) }}>
       {n.kind !== 'decor' && <label>{n.label}</label>}
-      <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control') { e.stopPropagation(); if (!running && !playing) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
+      <div className="face" onPointerDown={(e) => { if (spec(n.kind).panel === 'control' && !(e.target as Element).closest('.page-body')) { e.stopPropagation(); if (!running && !playing) set({ selected: new Set([n.id]) }) } }}>{n.kind === 'decor' ? <Decoration n={n} open={typing} setOpen={setTyping} /> : <Face n={n} />}</div>
       {chosen && !running && <div className="corner" onPointerDown={(e) => drag(e, 'size')} />}
     </div>
   )
@@ -447,8 +455,9 @@ export function PanelView() {
     return () => removeEventListener('klab-carry', carry)
   }, [])
   useEffect(() => listen(box.current!, get), [])
-  // Decorations lie behind what is used.
-  const shown = nodes.filter((n) => n.panel).sort((a, b) => +(b.kind === 'decor') - +(a.kind === 'decor')), grid = use((s) => s.grid)
+  // Decorations lie behind what is used, and a Tab Control behind all that lives on it.
+  const depth = (n: Node) => (isTab(n) ? 0 : n.kind === 'decor' ? 1 : 2)
+  const shown = nodes.filter((n) => n.panel).sort((a, b) => depth(a) - depth(b)), grid = use((s) => s.grid)
   return (
     <div ref={box} className={`panel ${grid && !playing ? 'grid' : ''}`} onPointerDown={(e) => { if (e.button === 0) { (document.activeElement as HTMLElement | null)?.blur(); set({ selected: new Set() }) } }}
       onContextMenu={(e) => {
