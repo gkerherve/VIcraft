@@ -14,7 +14,7 @@ Programs drawn as wires, with a front panel. While and For loops, shift register
 
 ## Trying it
 
-It is young, and not yet tried with a real board or instrument, only with the simulated one. The Windows installer is made by GitHub Actions (Windows installer › the last run › Artifacts); it is not signed, so Windows warns about it.
+It is young, and not yet tried with a real board or instrument, only with the simulated one. The Windows installer is made by GitHub Actions (Windows installer › the last run › Artifacts); it is not signed, so Windows warns about it. The Linux packages (.deb, .rpm, AppImage, and a .deb for the Raspberry Pi) are made the same way by the Linux packages workflow.
 
 To build it: Node.js and Rust, then
 

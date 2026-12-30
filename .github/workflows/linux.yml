@@ -1,0 +1,59 @@
+# VIcraft — GPL-3.0-or-later. See LICENSE.
+# The Linux packages: a .deb, an .rpm and an AppImage for PCs, and a .deb for
+# the Raspberry Pi (arm64). Runs on a v<N> tag or by hand; each is an artifact.
+name: Linux packages
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu on offer, so the packages run on older systems too.
+          - { on: ubuntu-22.04, arch: amd64, bundles: 'deb,rpm,appimage' }
+          - { on: ubuntu-22.04-arm, arch: arm64, bundles: 'deb' }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: What it is built on
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf rpm xvfb file
+      - uses: actions/setup-node@v4
+        with: { node-version: 23, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci --legacy-peer-deps
+      - run: npx tauri build --bundles ${{ matrix.bundles }}
+      - name: Install it and start it
+        run: |
+          sudo apt-get install -y ./target/release/bundle/deb/*.deb
+          exe=$(dpkg -L vi-craft 2>/dev/null | grep '/usr/bin/' || dpkg -L vicraft | grep '/usr/bin/')
+          echo "installed: $exe"
+          WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a "$exe" & p=$!
+          sleep 20
+          kill -0 $p || { echo "it stopped by itself"; exit 1; }
+          kill $p
+      - name: Name them
+        run: |
+          v=$(node -p "require('./package.json').version.split('.')[0]")
+          mkdir out
+          cp target/release/bundle/deb/*.deb "out/VIcraft-$v-linux-${{ matrix.arch }}.deb"
+          for f in target/release/bundle/rpm/*.rpm; do [ -e "$f" ] && cp "$f" "out/VIcraft-$v-linux-x86_64.rpm"; done
+          for f in target/release/bundle/appimage/*.AppImage; do [ -e "$f" ] && cp "$f" "out/VIcraft-$v-linux-x86_64.AppImage"; done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/*
+          retention-days: 30
+          if-no-files-found: error
