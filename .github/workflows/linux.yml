@@ -37,7 +37,7 @@ jobs:
       - name: Install it and start it
         run: |
           sudo apt-get install -y ./target/release/bundle/deb/*.deb
-          exe=$(dpkg -L vi-craft 2>/dev/null | grep '/usr/bin/' || dpkg -L vicraft | grep '/usr/bin/')
+          exe=$(dpkg -L "$(dpkg-deb -f target/release/bundle/deb/*.deb Package)" | grep '^/usr/bin/' | head -1)
           echo "installed: $exe"
           WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a "$exe" & p=$!
           sleep 20
