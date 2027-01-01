@@ -29,6 +29,7 @@ struct Halt;
 enum Device {
     Task(crate::daq::Task),
     Serial(Line),
+    Udp(std::net::UdpSocket),
     Board(Box<dyn Board>),
 }
 type DeviceSlot = Arc<Mutex<Option<Device>>>;
@@ -78,6 +79,12 @@ pub struct Run {
     stops: Mutex<HashSet<u32>>,
     /// Pause before the next node, whichever it is.
     single: AtomicBool,
+    /// Where the next pause may be: not inside this node (Step Over, Step Out).
+    beyond: Mutex<Option<u32>>,
+    /// Values on wires that pause the program, by label; and the one that did.
+    conditions: Mutex<HashMap<u32, Condition>>,
+    conditional: AtomicBool,
+    because: Mutex<Option<u32>>,
     /// There are breakpoints or `single` is set, so each step is looked at.
     close: AtomicBool,
     /// The node it is paused before.
@@ -86,6 +93,8 @@ pub struct Run {
     devices: Mutex<Vec<DeviceSlot>>,
     /// The serial ports by name, the newest last.
     names: Mutex<Vec<(String, u32)>>,
+    /// The queues and notifiers with a name.
+    queues: crate::queue::All,
     pythons: Mutex<HashMap<u32, Arc<Mutex<Option<Python>>>>>,
     /// What the program asks, and the answer.
     question: Mutex<Option<(Json, Option<Json>)>>,
@@ -112,6 +121,10 @@ const KEPT: usize = 2000;
 
 impl Run {
     pub fn start(program: Compiled, watch: u8) -> (Arc<Run>, JoinHandle<()>) {
+        Run::start_with(program, watch, &Json::Null)
+    }
+    /// With values on wires that pause it: see `set_conditions`.
+    pub fn start_with(program: Compiled, watch: u8, conditions: &Json) -> (Arc<Run>, JoinHandle<()>) {
         let run = Arc::new(Run {
             question: Mutex::default(),
             camera: Default::default(),
@@ -123,6 +136,10 @@ impl Run {
             events: program.events.iter().map(|_| Default::default()).collect(),
             stops: Mutex::new(program.stops.iter().copied().collect()),
             single: AtomicBool::new(false),
+            beyond: Mutex::default(),
+            conditions: Mutex::default(),
+            conditional: AtomicBool::new(false),
+            because: Mutex::default(),
             close: AtomicBool::new(!program.stops.is_empty()),
             at: Mutex::new(None),
             program,
@@ -132,6 +149,7 @@ impl Run {
             failure: Mutex::new(None),
             devices: Mutex::new(vec![]),
             names: Mutex::new(vec![]),
+            queues: Default::default(),
             pythons: Mutex::default(),
             start: Instant::now(),
             took: Mutex::default(),
@@ -141,6 +159,7 @@ impl Run {
             lit: Mutex::default(),
             flow: Mutex::default(),
         });
+        run.set_conditions(conditions);
         let r = run.clone();
         let t = thread::spawn(move || {
             let work = std::panic::AssertUnwindSafe(|| r.block(0, &mut lock(&r.slots[0])));
@@ -166,6 +185,7 @@ impl Run {
         self.over.store(true, Relaxed);
     }
     pub fn pause(&self, on: bool) {
+        if !on { *lock(&self.because) = None }
         self.hold.store(on, Relaxed)
     }
     /// The user changes a control.
@@ -234,8 +254,15 @@ impl Run {
         self.happened(event, id, tells);
     }
     /// Lets the next node run, then pauses again.
-    pub fn step_on(&self) {
+    /// "into": to the next node, wherever it is; "over": not one inside the node
+    /// it is paused before; "out": one outside the structure or sub-VI it is in.
+    pub fn step_on(&self, how: &str) {
         self.watch.fetch_max(1, Relaxed);
+        let at = *lock(&self.at);
+        let out = at.and_then(|k| self.program.within[k as usize]);
+        *lock(&self.beyond) = match how { "over" => at, "out" => out, _ => None };
+        // Out of the program itself: on to the end.
+        if how == "out" && at.is_some() && out.is_none() { return self.pause(false) }
         self.single.store(true, Relaxed);
         self.close.store(true, Relaxed);
         self.pause(false);
@@ -256,7 +283,9 @@ impl Run {
     fn look(&self, node: u32) -> Result<(), Halt> {
         if self.close.load(Relaxed) {
             let stops = lock(&self.stops);
-            if self.single.swap(false, Relaxed) || stops.contains(&node) {
+            let single = self.single.load(Relaxed) && !lock(&self.beyond).is_some_and(|k| self.inside(node, k));
+            if single || stops.contains(&node) {
+                self.single.store(false, Relaxed);
                 self.close.store(!stops.is_empty(), Relaxed);
                 *lock(&self.at) = Some(node);
                 self.hold.store(true, Relaxed);
@@ -269,6 +298,28 @@ impl Run {
             }
         }
         Ok(())
+    }
+    fn inside(&self, node: u32, of: u32) -> bool {
+        std::iter::successors(self.program.within[node as usize], |k| self.program.within[*k as usize]).any(|k| k == of)
+    }
+    /// {"node:port": {"op": "gt", "value": 5}}
+    pub fn set_conditions(&self, v: &Json) {
+        let all: HashMap<u32, Condition> = v.as_object().into_iter().flatten().filter_map(|(k, c)| {
+            let label = self.program.labels.iter().position(|l| l == k)? as u32;
+            Some((label, Condition { op: c["op"].as_str()?.into(), value: c["value"].clone() }))
+        }).collect();
+        self.conditional.store(!all.is_empty(), Relaxed);
+        *lock(&self.conditions) = all;
+    }
+    /// The wire whose value paused the program.
+    pub fn because(&self) -> Option<String> {
+        if !self.paused() { return None }
+        lock(&self.because).map(|k| self.program.labels[k as usize].clone())
+    }
+    /// The node it is paused before, with the sub-VIs it is in: "a/b".
+    pub fn deep(&self) -> Option<String> {
+        if !self.paused() { return None }
+        lock(&self.at).map(|k| self.program.ids[k as usize].clone())
     }
     pub fn paused(&self) -> bool {
         self.hold.load(Relaxed) && self.running()
@@ -369,7 +420,15 @@ impl Run {
         let mut seen = lock(&self.seen);
         for k in slots {
             if b.label[k as usize] != u32::MAX {
-                seen.insert(b.label[k as usize], s[k as usize].clone());
+                let (label, v) = (b.label[k as usize], &s[k as usize]);
+                seen.insert(label, v.clone());
+                if self.conditional.load(Relaxed) && lock(&self.conditions).get(&label).is_some_and(|c| c.met(v)) {
+                    // The next node that is to work finds it paused.
+                    *lock(&self.because) = Some(label);
+                    *lock(&self.beyond) = None;
+                    self.single.store(true, Relaxed);
+                    self.close.store(true, Relaxed);
+                }
             }
         }
     }
@@ -705,6 +764,12 @@ impl Run {
                 s[st.out[1] as usize] = Value::Bool(over);
                 return Ok(());
             }
+            Op::Point(kind, k) => {
+                let x: Vec<&Value> = st.ins.iter().map(|&i| &s[i as usize]).collect();
+                let got = crate::extras::point(kind, &x, &mut lock(&self.held[k as usize]), self.start.elapsed().as_secs_f64());
+                for (o, v) in st.out.iter().zip(got) { s[*o as usize] = v }
+                return Ok(());
+            }
             Op::End => {
                 if !v(0).flag() { return Ok(()) }
                 self.abort();
@@ -775,10 +840,10 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::Camera(_) | Dev::CameraClose | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
+        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::Visa(v) if v.opens()) || matches!(d, Dev::Queue(a, _) if a.opens()) || matches!(d, Dev::Http(_)) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::Camera(_) | Dev::CameraClose | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
-            s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().unwrap_or_else(|| st.blank[q].clone()) };
+            s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().filter(|v| *v != Value::Empty).unwrap_or_else(|| st.blank[q].clone()) };
         }
         s[*end as usize] = error;
         Ok(())
@@ -845,6 +910,23 @@ impl Run {
         got
     }
 
+    /// Waits for somebody to connect.
+    fn listen(&self, port: u16, ms: i32) -> Result<(std::net::TcpStream, String), String> {
+        let l = std::net::TcpListener::bind(("0.0.0.0", port)).map_err(|e| format!("Could not listen at port {port}: {e}."))?;
+        l.set_nonblocking(true).map_err(|e| e.to_string())?;
+        let end = Instant::now() + Duration::from_millis(ms.max(0) as u64);
+        loop {
+            if let Ok((s, from)) = l.accept() {
+                s.set_nonblocking(false).map_err(|e| e.to_string())?;
+                let _ = s.set_nodelay(true);
+                return Ok((s, from.ip().to_string()));
+            }
+            if self.halt.load(Relaxed) { return Err("The program was stopped.".into()) }
+            if Instant::now() > end { return Err(format!("Timeout: nobody connected within {ms} ms.")) }
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     /// Opens a serial port. One that is open already is set up anew, and
     /// stays the same connection.
     fn serial(&self, set: &crate::serial::Settings, baud: i32) -> Result<u32, String> {
@@ -876,6 +958,8 @@ impl Run {
             Dev::File(k) => return crate::files::ALL[k as usize].1(x),
             Dev::Camera(k) => return self.camera.take(k, x, &self.halt),
             Dev::CameraClose => { self.camera.close(); return Ok(vec![]) }
+            Dev::Queue(a, node) => return crate::queue::act(a, node, x, &self.queues, &self.halt),
+            Dev::Http(post) => return crate::extras::http(post, x, &self.halt),
             Dev::Exec => return crate::outside::exec(x, &self.halt),
             Dev::Python(k) => return self.python(k, x),
             Dev::Ask(k) => return self.ask(ASKS[k as usize], x),
@@ -883,6 +967,7 @@ impl Run {
             _ => {}
         }
         let port = |k: u32| &self.program.ports[k as usize];
+        let mut who = None;
         let new = match d {
             Dev::SerialOpen(p) => {
                 let mut set = port(p).clone();
@@ -890,13 +975,37 @@ impl Run {
                 return self.serial(&set, x[0].int()).map(|k| vec![Value::Dev(k)]);
             }
             Dev::Daq(d) if d.opens() => Some(Device::Task(crate::daq::Task::open(d, x)?)),
+            Dev::Visa(Visa::Open) => {
+                let name = crate::serial::plain(x[0].str());
+                if name.is_empty() { return Err("Say which instrument, for example TCPIP::192.168.0.5::INSTR, or SimInstrument without any.".into()) }
+                return self.serial(&crate::serial::Settings::named(&name), 9600).map(|k| vec![Value::Dev(k)]);
+            }
+            Dev::Visa(Visa::Find) => {
+                let mut all = crate::serial::ports();
+                all.extend(crate::visa::find(Duration::from_secs_f64(x[0].num().clamp(0.0, 30.0))));
+                return Ok(vec![Value::array(&Type::Str, all.into_iter().map(Value::text).collect())]);
+            }
+            Dev::Visa(Visa::TcpOpen) => {
+                let port = port_number(x[1].int())?;
+                Some(Device::Serial(Line::linked(Box::new(crate::visa::Socket(crate::visa::connect(x[0].str(), port, Duration::from_millis(x[2].int().max(1) as u64))?)))))
+            }
+            Dev::Visa(Visa::TcpListen) => {
+                let (s, from) = self.listen(port_number(x[0].int())?, x[1].int())?;
+                who = Some(from);
+                Some(Device::Serial(Line::linked(Box::new(crate::visa::Socket(s)))))
+            }
+            Dev::Visa(Visa::UdpOpen) => {
+                let s = std::net::UdpSocket::bind(("0.0.0.0", port_number(x[0].int())?)).map_err(|e| format!("Could not open UDP port {}: {e}.", x[0].int()))?;
+                let _ = s.set_broadcast(true);
+                Some(Device::Udp(s))
+            }
             Dev::BoardOpen(p) => Some(Device::Board(board::open(&port(p).port, &self.halt)?)),
             _ => None,
         };
         if let Some(new) = new {
             let mut all = lock(&self.devices);
             all.push(Arc::new(Mutex::new(Some(new))));
-            return Ok(vec![Value::Dev(all.len() as u32 - 1)]);
+            return Ok(std::iter::once(Value::Dev(all.len() as u32 - 1)).chain(who.map(Value::text)).collect());
         }
         let k = match &x[0] {
             Value::Dev(k) => *k,
@@ -928,7 +1037,47 @@ impl Run {
                 Dev::Daq(d) => t.call(d, x, &self.halt),
                 _ => Err("This is a DAQmx task.".into()),
             },
+            Device::Udp(s) => match d {
+                Dev::Visa(Visa::UdpWrite) => s.send_to(&ops::bytes(x[1].str()), (x[2].str().trim(), port_number(x[3].int())?)).map(|_| vec![]).map_err(|e| format!("The datagram was not sent: {e}.")),
+                Dev::Visa(Visa::UdpRead) => {
+                    let (end, mut b) = (Instant::now() + Duration::from_millis(x[1].int().max(0) as u64), vec![0; 65536]);
+                    s.set_read_timeout(Some(Duration::from_millis(20))).map_err(|e| e.to_string())?;
+                    loop {
+                        match s.recv_from(&mut b) {
+                            Ok((n, from)) => break Ok(vec![Value::text(b[..n].iter().map(|b| *b as char).collect::<String>()), Value::text(from.ip().to_string()), Value::Int(from.port() as i32)]),
+                            // Windows tells here that an earlier datagram found nobody.
+                            Err(e) if matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted | std::io::ErrorKind::ConnectionReset) => {}
+                            Err(e) => break Err(format!("UDP: {e}.")),
+                        }
+                        if Instant::now() > end || self.halt.load(Relaxed) { break Err(format!("Timeout: no datagram arrived within {} ms.", x[1].int())) }
+                    }
+                }
+                _ => Err("This is a UDP socket: use UDP Write and UDP Read.".into()),
+            },
             Device::Serial(l) => Ok(match d {
+                Dev::Visa(v) => {
+                    let halt = &self.halt;
+                    match v {
+                        Visa::Query => vec![Value::text(l.answer(x[1].str(), x[2].int(), halt)?)],
+                        Visa::Numbers => vec![Value::nums(crate::visa::numbers(&l.answer(x[1].str(), x[2].int(), halt)?))],
+                        Visa::Block => vec![Value::nums(crate::visa::decode(&l.block(x[1].str(), x[3].int(), halt)?, x[2].int()))],
+                        Visa::Command => {
+                            let c = x[1].str();
+                            l.write(&if c.ends_with('\n') { c.to_string() } else { format!("{c}\n") }, halt)?;
+                            if x[2].flag() {
+                                let said = l.answer("SYST:ERR?", 5000, halt)?;
+                                if crate::visa::numbers(&said).first().is_none_or(|n| *n != 0.0) { return Err(format!("The instrument says to “{}”: {said}", c.trim())) }
+                            }
+                            vec![]
+                        }
+                        Visa::Status => vec![Value::Int(l.link()?.status()? as i32)],
+                        Visa::Clear => { l.link()?.clear()?; l.flush()?; vec![] }
+                        Visa::Trigger => { l.link()?.trigger()?; vec![] }
+                        Visa::ModbusRead => vec![Value::nums(l.modbus_read(x[1].int(), x[2].int(), x[3].int(), x[4].int(), x[5].int(), x[6].flag(), x[7].int(), halt)?)],
+                        Visa::ModbusWrite => { l.modbus_write(x[1].int(), x[2].int() == 0, x[3].int(), &x[4].floats(), x[5].int(), x[6].flag(), x[7].int(), halt)?; vec![] }
+                        _ => return Err("This is no UDP socket.".into()),
+                    }
+                }
                 Dev::SerialWrite => vec![Value::Int(l.write(x[1].str(), &self.halt)? as i32)],
                 Dev::SerialRead => {
                     let t = l.read(x[1].int(), x[2].int(), x[3].flag(), &self.halt)?;
@@ -1047,6 +1196,29 @@ impl Gather {
             Gather::Join(l) => l.extend(v.items()),
             Gather::Nums(n) => n.push(v.num()),
             Gather::Items(l) => l.push(v.clone()),
+        }
+    }
+}
+fn port_number(v: i32) -> Result<u16, String> {
+    u16::try_from(v).map_err(|_| format!("{v} is not a port number: they go from 0 to 65535."))
+}
+
+/// A value on a wire that pauses the program.
+struct Condition { op: String, value: Json }
+impl Condition {
+    fn met(&self, v: &Value) -> bool {
+        let n = match v { Value::Num(v) => Some(*v), Value::Int(v) => Some(*v as f64), _ => None };
+        let want = self.value.as_f64().unwrap_or(f64::NAN);
+        match self.op.as_str() {
+            "gt" => n.is_some_and(|n| n > want),
+            "lt" => n.is_some_and(|n| n < want),
+            "eq" => n.is_some_and(|n| n == want),
+            "nan" => n.is_some_and(f64::is_nan),
+            "true" => matches!(v, Value::Bool(true)),
+            "false" => matches!(v, Value::Bool(false)),
+            "has" => matches!(v, Value::Str(_)) && self.value.as_str().is_some_and(|t| !t.is_empty() && v.str().contains(t)),
+            "error" => matches!(v, Value::Err(Some(_))),
+            _ => false,
         }
     }
 }

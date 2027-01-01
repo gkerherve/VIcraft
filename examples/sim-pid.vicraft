@@ -1,0 +1,856 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Simulation: PID holds an oven at its temperature",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop1",
+   "kind": "while",
+   "x": 117,
+   "y": 40,
+   "w": 864.8,
+   "h": 677,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 60,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Set to (°C)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 120,
+    "min": 20,
+    "max": 200
+   },
+   "inputs": {},
+   "id": "want",
+   "kind": "num_control",
+   "x": 167,
+   "y": 112,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 190,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Gain Kc",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 4,
+    "min": 0,
+    "max": 50
+   },
+   "inputs": {},
+   "id": "kc",
+   "kind": "num_control",
+   "x": 167,
+   "y": 175,
+   "panel": {
+    "x": 20,
+    "y": 220,
+    "w": 190,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Ti (min)",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 0.2,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "ti",
+   "kind": "num_control",
+   "x": 167,
+   "y": 238,
+   "panel": {
+    "x": 20,
+    "y": 304,
+    "w": 190,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Td (min)",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 1,
+    "format": "fixed",
+    "digits": 2
+   },
+   "inputs": {},
+   "id": "td",
+   "kind": "num_control",
+   "x": 167,
+   "y": 301,
+   "panel": {
+    "x": 20,
+    "y": 388,
+    "w": 190,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 20,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "num_const",
+   "x": 40,
+   "y": 89
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "0 to 100 % of heat",
+   "props": {},
+   "inputs": {
+    "output low": 0,
+    "output high": 100,
+    "dt (s)": 0.5
+   },
+   "id": "n7",
+   "kind": "pid",
+   "x": 333,
+   "y": 160
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Door open",
+   "props": {
+    "style": "switch",
+    "action": "switch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "door",
+   "kind": "bool_control",
+   "x": 167,
+   "y": 448,
+   "panel": {
+    "x": 230,
+    "y": 20,
+    "w": 130,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "sub",
+   "x": 360,
+   "y": 345
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 20,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "num_const",
+   "x": 179,
+   "y": 347
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "select",
+   "x": 360,
+   "y": 438
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.05,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "num_const",
+   "x": 174,
+   "y": 389
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.015,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "num_const",
+   "x": 170,
+   "y": 494
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "mul",
+   "x": 520,
+   "y": 353
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n15",
+   "kind": "mul",
+   "x": 520,
+   "y": 203
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.05,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "num_const",
+   "x": 356,
+   "y": 303
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "sub",
+   "x": 639,
+   "y": 211
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n18",
+   "kind": "mul",
+   "x": 817,
+   "y": 219
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.5,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n19",
+   "kind": "num_const",
+   "x": 638,
+   "y": 368
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n20",
+   "kind": "add",
+   "x": 896,
+   "y": 210
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Oven (°C)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 1
+   },
+   "inputs": {},
+   "id": "t",
+   "kind": "num_indicator",
+   "x": 167,
+   "y": 578,
+   "panel": {
+    "x": 380,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Heat (%)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "heat",
+   "kind": "num_indicator",
+   "x": 509,
+   "y": 157,
+   "panel": {
+    "x": 550,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 3
+   },
+   "inputs": {},
+   "id": "n23",
+   "kind": "bundle",
+   "x": 518,
+   "y": 80
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Half a second each turn",
+   "props": {
+    "history": 600,
+    "auto": true,
+    "min": 0,
+    "max": 200,
+    "names": "Set, Oven, Heat (%)"
+   },
+   "inputs": {},
+   "id": "trace",
+   "kind": "chart",
+   "x": 628,
+   "y": 87,
+   "panel": {
+    "x": 230,
+    "y": 104,
+    "w": 620,
+    "h": 358
+   }
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 30
+   },
+   "id": "n25",
+   "kind": "wait",
+   "x": 167,
+   "y": 641
+  },
+  {
+   "parent": "loop1",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 823.8,
+   "y": 641,
+   "panel": {
+    "x": 720,
+    "y": 20,
+    "w": 130,
+    "h": 64
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "want",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "setpoint"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "process variable"
+   },
+   "bend": [
+    132,
+    91,
+    325
+   ],
+   "auto": true
+  },
+  {
+   "id": "w4",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "kc",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "Kc"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "ti",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "Ti (min)"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "td",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "Td (min)"
+   },
+   "bend": [
+    285
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   },
+   "bend": [
+    132,
+    91,
+    328
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "t"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "door",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "s"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "f"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n14",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "n14",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "output"
+   },
+   "to": {
+    "node": "n15",
+    "port": "x"
+   },
+   "bend": [
+    466
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n17",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n17",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n18",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "value"
+   },
+   "to": {
+    "node": "n18",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n20",
+    "port": "x"
+   },
+   "bend": [
+    132,
+    64,
+    888
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n20",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "t0:put"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "t",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "output"
+   },
+   "to": {
+    "node": "heat",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "want",
+    "port": "value"
+   },
+   "to": {
+    "node": "n23",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "loop1",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n23",
+    "port": "element 1"
+   },
+   "bend": [
+    132,
+    91,
+    510
+   ],
+   "auto": true
+  },
+  {
+   "id": "w27",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "output"
+   },
+   "to": {
+    "node": "n23",
+    "port": "element 2"
+   },
+   "bend": [
+    466
+   ],
+   "auto": true
+  },
+  {
+   "id": "w28",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "n23",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "trace",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w29",
+   "parent": "loop1",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop1",
+    "port": "stop"
+   }
+  }
+ ]
+}

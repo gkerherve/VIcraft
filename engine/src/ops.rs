@@ -22,8 +22,8 @@ pub enum Fun {
 }
 
 /// Blocks that are kept as tables from name to function.
-fn tables() -> [&'static [(&'static str, Rule)]; 8] {
-    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL, crate::vision::LABVIEW]
+fn tables() -> [&'static [(&'static str, Rule)]; 9] {
+    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL, crate::vision::LABVIEW, crate::extras::ALL]
 }
 fn listed(kind: &str) -> Option<Fun> {
     tables().iter().enumerate().find_map(|(t, l)| Some(Fun::More(t as u16, l.iter().position(|b| b.0 == kind)? as u16)))

@@ -91,6 +91,10 @@ The shape is the `style`: knob, slider, gauge, tank, thermometer, led, bulb, …
 An Arduino needs the VIcraft sketch on it once (menu Operate, Get the Arduino Sketch). A program opens the board once **before** the loop, passes the `board` wire from block to block, and closes it **after** the loop:
 `arduino_open` → (into the loop) `arduino_analog_read` → (out of the loop) `arduino_close`. `"props": {"port": "Simulated"}` is a pretend board, with a sine at A0, a triangle at A1, a square wave at A2, noise at A3, and pin 2 that goes on and off. Serial works alike: `serial_open`, `serial_write`, `serial_read_line`, `serial_close`; port `Loopback` gives back what is written.
 
+**Instruments** (SCPI, as with VISA in LabVIEW): `visa_open` → `visa_query`, `visa_command`, `visa_query_numbers`, `visa_query_block` → `serial_close`. Names are VISA's: `TCPIP::192.168.0.5::INSTR`, `TCPIP::192.168.0.5::5025::SOCKET`, `ASRL…`; `USB…` and `GPIB…` need a VISA library on the computer. `SimInstrument` is a pretend supply and oscilloscope for trying. `modbus_…` speaks Modbus, `tcp_…` and `udp_…` the network, `http_get` and `http_post` the web.
+
+**Two loops that work together**: `queue_obtain` before both; `queue_put` in the one that measures, `queue_get` in the one that handles; `queue_release` after the first ends the second, by the error that `queue_get` then gives (`error_status` to its `stop`). `notify_…` tells several loops the newest value. `pid` controls, and the blocks of Point By Point work on one value each turn and remember by themselves: no shift register needed.
+
 **Running a program is real.** Outputs, motors, servos and serial commands act on things in the room, and file blocks write to the disk. Try with `Simulated` or `Loopback` first. Before the first run with a real port, or one that writes a file, tell the user what will happen and get their yes; `run_program` refuses until you say so with `user_agreed: true`. `stop_program` ends it at once.
 
 ## Showing the user how it is done

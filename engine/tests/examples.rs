@@ -61,6 +61,9 @@ fn every_block_runs_by_itself() {
             // Left open, an input has its own value; a formula knows its names.
             if (p["type"] == "str" || kind.starts_with("sig_")) && !p["default"].is_null() { continue; }
             let (from, props) = match p["name"].as_str().unwrap() {
+                "Base64" => ("str_const", json!({"value": "SGVsbG8="})),
+                "input string" if kind == "str_scan" => ("str_const", json!({"value": "21.5 C"})),
+                "date/time string" => ("str_const", json!({"value": "2026-05-04 10:20:30"})),
                 "JSON" => ("str_const", json!({"value": "[3, 4]"})),
                 "formulas" => ("array_const", json!({"type": "[str]", "value": ["y1", "-y0"]})),
                 "start values" | "start" if p["type"] == "[dbl]" => ("array_const", json!({"type": "[dbl]", "value": [1, 0]})),

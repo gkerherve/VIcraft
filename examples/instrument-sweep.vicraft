@@ -1,0 +1,823 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Instruments: sweep a supply and draw its curve",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Instrument",
+   "props": {
+    "style": "port",
+    "value": "SimInstrument"
+   },
+   "inputs": {},
+   "id": "who",
+   "kind": "str_control",
+   "x": 40,
+   "y": 140,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 330,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n2",
+   "kind": "visa_open",
+   "x": 147,
+   "y": 148
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "*IDN?"
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "str_const",
+   "x": 141,
+   "y": 208
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "visa_query",
+   "x": 276,
+   "y": 148
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "It says it is",
+   "props": {
+    "style": "shown"
+   },
+   "inputs": {},
+   "id": "idn",
+   "kind": "str_indicator",
+   "x": 408,
+   "y": 158,
+   "panel": {
+    "x": 370,
+    "y": 20,
+    "w": 330,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "*RST;OUTP ON"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "str_const",
+   "x": 245,
+   "y": 236
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "visa_command",
+   "x": 417,
+   "y": 81
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Points",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 31,
+    "min": 2,
+    "max": 200
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_control",
+   "x": 408,
+   "y": 221,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 170,
+    "h": 74
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop9",
+   "kind": "for",
+   "x": 534,
+   "y": 40,
+   "w": 997.0999999999999,
+   "h": 272,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 46,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 77,
+     "index": true
+    },
+    {
+     "id": "t2",
+     "kind": "out",
+     "y": 93,
+     "index": true
+    }
+   ]
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "mul",
+   "x": 664,
+   "y": 100
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.5,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "num_const",
+   "x": 584,
+   "y": 115
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "VOLT "
+   },
+   "inputs": {},
+   "id": "n12",
+   "kind": "str_const",
+   "x": 743,
+   "y": 70
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "precision": 3
+   },
+   "id": "n13",
+   "kind": "num_to_str",
+   "x": 749,
+   "y": 112
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 2
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "str_concat",
+   "x": 847,
+   "y": 76
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "check": true
+   },
+   "id": "n15",
+   "kind": "visa_command",
+   "x": 954,
+   "y": 81
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "MEAS:CURR?"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "str_const",
+   "x": 930,
+   "y": 151
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "visa_query_numbers",
+   "x": 1070,
+   "y": 81
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 0
+   },
+   "id": "n18",
+   "kind": "array_index",
+   "x": 1155,
+   "y": 96
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "mul",
+   "x": 1249,
+   "y": 107
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1000,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n20",
+   "kind": "num_const",
+   "x": 1153,
+   "y": 194
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "Current as it comes (mA)",
+   "props": {
+    "history": 200,
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "ylabel": "mA"
+   },
+   "inputs": {},
+   "id": "now",
+   "kind": "chart",
+   "x": 1328,
+   "y": 111,
+   "panel": {
+    "x": 210,
+    "y": 104,
+    "w": 490,
+    "h": 170
+   }
+  },
+  {
+   "parent": "loop9",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 30
+   },
+   "id": "n22",
+   "kind": "wait",
+   "x": 584,
+   "y": 236
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": "OUTP OFF"
+   },
+   "inputs": {},
+   "id": "n23",
+   "kind": "str_const",
+   "x": 995,
+   "y": 357
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n24",
+   "kind": "visa_command",
+   "x": 1601,
+   "y": 60
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n25",
+   "kind": "serial_close",
+   "x": 1702,
+   "y": 55
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n26",
+   "kind": "bundle",
+   "x": 1601,
+   "y": 120
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Current against voltage",
+   "props": {
+    "auto": true,
+    "min": 0,
+    "max": 10,
+    "xlabel": "Voltage (V)",
+    "ylabel": "Current (mA)"
+   },
+   "inputs": {},
+   "id": "iv",
+   "kind": "xy_graph",
+   "x": 1693,
+   "y": 132,
+   "panel": {
+    "x": 20,
+    "y": 290,
+    "w": 680,
+    "h": 270
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "who",
+    "port": "value"
+   },
+   "to": {
+    "node": "n2",
+    "port": "address"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n2",
+    "port": "port"
+   },
+   "to": {
+    "node": "n4",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "command"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "answer"
+   },
+   "to": {
+    "node": "idn",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "port"
+   },
+   "to": {
+    "node": "n7",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "command"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop9",
+    "port": "N"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "port"
+   },
+   "to": {
+    "node": "loop9",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "loop9",
+    "port": "i"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   },
+   "bend": [
+    572
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n13",
+    "port": "number"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "string 0"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "string"
+   },
+   "to": {
+    "node": "n14",
+    "port": "string 1"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "loop9",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n15",
+    "port": "port"
+   },
+   "bend": [
+    573,
+    65,
+    946
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "string"
+   },
+   "to": {
+    "node": "n15",
+    "port": "command"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "port"
+   },
+   "to": {
+    "node": "n17",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "command"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "numbers"
+   },
+   "to": {
+    "node": "n18",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "element"
+   },
+   "to": {
+    "node": "n19",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "value"
+   },
+   "to": {
+    "node": "n19",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "port"
+   },
+   "to": {
+    "node": "loop9",
+    "port": "t0:put"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "now",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "loop9",
+    "port": "t1:a"
+   },
+   "bend": [
+    738,
+    58,
+    1518.1
+   ],
+   "auto": true
+  },
+  {
+   "id": "w24",
+   "parent": "loop9",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "loop9",
+    "port": "t2:a"
+   },
+   "bend": [
+    1323,
+    142,
+    1518.1
+   ],
+   "auto": true
+  },
+  {
+   "id": "w25",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop9",
+    "port": "t0:out"
+   },
+   "to": {
+    "node": "n24",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n23",
+    "port": "value"
+   },
+   "to": {
+    "node": "n24",
+    "port": "command"
+   },
+   "bend": [
+    1578.6
+   ],
+   "auto": true
+  },
+  {
+   "id": "w27",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n24",
+    "port": "port"
+   },
+   "to": {
+    "node": "n25",
+    "port": "port"
+   }
+  },
+  {
+   "id": "w28",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop9",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n26",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w29",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop9",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "n26",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w30",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n26",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "iv",
+    "port": "value"
+   }
+  }
+ ]
+}

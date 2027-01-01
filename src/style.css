@@ -143,6 +143,10 @@ output.text { background: var(--soft, light-dark(#eef1f4, #282c31)); user-select
 .wire .broken { stroke: var(--ink, light-dark(#1c222b, #d2d5da)); stroke-width: 1.6; stroke-dasharray: 5 4; }
 .wire .cross { fill: light-dark(#cc2f2f, #cc6666); text-anchor: middle; font: 700 14px system-ui; }
 .wire .probe { fill: light-dark(#ffe27a, #f2db87); stroke: light-dark(#6d5a00, #ebce47); }
+.wire .pause-when circle { fill: light-dark(#fff, #2a2a2a); stroke: #d23b2e; stroke-width: 1.5; }
+.wire .pause-when path { stroke: #d23b2e; stroke-width: 2; fill: none; }
+.wire .pause-when.held circle { fill: #d23b2e; }
+.wire .pause-when.held path { stroke: #fff; }
 .wire .probe-n { font: 700 10px system-ui; text-anchor: middle; }
 .wire .value { font: 600 11px system-ui; fill: var(--ink, light-dark(#1c222b, #d2d5da)); paint-order: stroke; stroke: var(--paper, light-dark(#fff, #1d1f23)); stroke-width: 3px; }
 .rubber path { fill: none; stroke: var(--ink, light-dark(#1c222b, #d2d5da)); stroke-width: 1.5; stroke-dasharray: 4 3; }

@@ -364,7 +364,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &item("subvi", "Create Sub-VI from Selection", "")?, &item("icon", "Edit Icon…", "")?, &item("back", "Close the Sub-VI", "")?,
     ])?;
     let operate = Submenu::with_items(app, "Operate", true, &[
-        &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("step", "Step", "F10")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
+        &item("run", "Run", "CmdOrCtrl+R")?, &item("pause", "Pause / Go On", "CmdOrCtrl+P")?, &item("step", "Step Into", "F11")?, &item("step-over", "Step Over", "F10")?, &item("step-out", "Step Out", "Shift+F11")?, &item("abort", "Stop", "CmdOrCtrl+.")?, &line()?, &item("highlight", "Highlight Execution", "")?, &item("retain", "Retain Wire Values", "")?, &line()?, &item("firmware", "Get the Arduino Sketch…", "")?,
     ])?;
     let view = Submenu::with_items(app, "View", true, &[
         &item("zoom-in", "Zoom In", "CmdOrCtrl+=")?, &item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?, &item("zoom-all", "Show All of the Diagram", "CmdOrCtrl+0")?, &line()?, &item("palette", "Floating Palette", "CmdOrCtrl+K")?, &item("help", "Help Window", "Ctrl+H")?, &item("grid", "Snap to Grid", "CmdOrCtrl+G")?,

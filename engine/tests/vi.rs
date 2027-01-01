@@ -146,3 +146,32 @@ fn damaged_files_are_refused_without_a_crash() {
         }
     }
 }
+
+/// A queue is made for the DBL, gets 3.5, and gives it to an Increment.
+#[test]
+fn queues_come_over() {
+    let panel = Node(ITEM, vec![(-2, 29), (-3, 7)], vec![Node(268, vec![(-5, 2)], vec![number(20, 2.0), number(30, 3.5)])]);
+    let blocks = vec![
+        prim(40, 9108, vec![parm(41, 1, true, 1), parm(43, 8, false, 2)]),
+        prim(60, 9111, vec![parm(61, 0, true, 2), parm(63, 1, true, 1), parm(65, 8, false, 2)]),
+        prim(70, 9113, vec![parm(71, 0, true, 2), parm(73, 9, false, 1)]),
+        prim(80, 1057, vec![parm(81, 0, false, 1), parm(83, 1, true, 1)]),
+        panel,
+    ];
+    let root = Node(214, vec![(-2, 27), (-3, 3)], vec![Node(164, vec![(-5, 5)], blocks), Node(233, vec![(-5, 5)], vec![wire(90, &[20, 41]), wire(91, &[43, 61]), wire(92, &[30, 63]), wire(93, &[65, 71]), wire(94, &[73, 83])])]);
+    let mut heap = vec![];
+    write(&Node(-7, vec![(-2, 126), (-3, 2)], vec![root]), &mut heap);
+    heap = [&(heap.len() as u32).to_be_bytes()[..], &heap].concat();
+    let types = [&2u32.to_be_bytes()[..], &[0, 4, 0, 10], &[0, 10, 0, 0x70, 0, 18, 0, 1, 0, 0], &[0, 2, 0, 0, 0, 1]].concat();
+    let v = open(&file(&[("BDHb", pack(&heap)), ("VCTP", pack(&types)), ("DTHP", vec![0, 1, 0, 1])])).unwrap();
+    assert_eq!(v["notes"], serde_json::json!([]));
+    let p = &v["program"];
+    let (_, r) = check(&serde_json::from_value(p.clone()).unwrap());
+    assert!(r.problems.is_empty(), "{:?} {p}", r.problems);
+    assert!(r.types.values().any(|t| t == "queue[dbl]"));
+    let inc = p["nodes"].as_array().unwrap().iter().find(|n| n["kind"] == "inc").unwrap()["id"].as_str().unwrap();
+    let app = vicraft_engine::api::App::default();
+    app.call("run", serde_json::json!({ "program": p, "watch": 1 })).unwrap();
+    for _ in 0..2000 { if app.call("snapshot", serde_json::json!({})).unwrap()["running"] == false { break } std::thread::sleep(std::time::Duration::from_millis(1)) }
+    assert_eq!(app.call("snapshot", serde_json::json!({})).unwrap()["wires"][format!("{inc}:x+1")], 4.5);
+}

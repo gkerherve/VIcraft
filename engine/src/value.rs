@@ -16,6 +16,8 @@ pub enum Type {
     Img,
     Arr(Box<Type>),
     Cluster(Parts),
+    /// A queue of these; true: a notifier, which keeps only the last.
+    Queue(Box<Type>, bool),
 }
 
 /// The elements of a cluster. Their names do not make it another type.
@@ -98,6 +100,8 @@ impl Type {
             "board" => Type::Board,
             "task" => Type::Task,
             "img" => Type::Img,
+            _ if s.starts_with("queue[") => Type::Queue(Box::new(Type::parse(s[6..].strip_suffix(']')?)?), false),
+            _ if s.starts_with("notifier[") => Type::Queue(Box::new(Type::parse(s[9..].strip_suffix(']')?)?), true),
             _ if s.starts_with('{') => {
                 let (s, mut deep, mut from, mut parts, mut names) = (s.strip_prefix('{')?.strip_suffix('}')?, 0, 0, vec![], vec![]);
                 for (k, c) in s.char_indices().chain([(s.len(), ',')]) {
@@ -127,7 +131,7 @@ impl Type {
             Type::Bool => Value::Bool(false),
             Type::Str => Value::text(""),
             Type::Err => Value::Err(None),
-            Type::Serial | Type::Board | Type::Task | Type::Img => Value::Empty,
+            Type::Serial | Type::Board | Type::Task | Type::Img | Type::Queue(..) => Value::Empty,
             Type::Arr(t) => Value::array(t, vec![]),
             Type::Cluster(t) => Value::Group(Arc::new(t.iter().map(|t| t.blank()).collect())),
         }
@@ -139,7 +143,8 @@ impl Type {
             Type::Bool => "a Boolean".into(),
             Type::Str => "a string".into(),
             Type::Err => "an error".into(),
-            Type::Serial => "a serial port".into(),
+            Type::Serial => "an instrument or serial port".into(),
+            Type::Queue(_, note) => if *note { "a notifier" } else { "a queue" }.into(),
             Type::Board => "an Arduino".into(),
             Type::Task => "a DAQmx task".into(),
             Type::Img => "a picture".into(),
@@ -164,6 +169,7 @@ impl fmt::Display for Type {
             Type::Task => f.write_str("task"),
             Type::Img => f.write_str("img"),
             Type::Arr(t) => write!(f, "[{t}]"),
+            Type::Queue(t, note) => write!(f, "{}[{t}]", if *note { "notifier" } else { "queue" }),
             Type::Cluster(p) => {
                 f.write_str("{")?;
                 for (k, t) in p.iter().enumerate() {
@@ -200,6 +206,7 @@ pub enum Value {
     List(Arc<Vec<Value>>),
     Group(Arc<Vec<Value>>),
     Img(Arc<crate::image::Image>),
+    Queue(crate::queue::Ref),
     Empty,
 }
 
@@ -314,6 +321,7 @@ impl Value {
             Value::Err(Some(e)) => json!(e.message),
             Value::Dev(k) => json!(format!("connection {}", k + 1)),
             Value::Img(m) => json!(format!("{} × {} pixels{}", m.w, m.h, if m.n == 3 { ", colour" } else { "" })),
+            Value::Queue(q) => json!(q.shown()),
             Value::Empty => json!("nothing yet"),
             v => json!((0..v.len().min(200)).map(|k| v.item(k).unwrap().to_json()).collect::<Vec<_>>()),
         }

@@ -202,6 +202,9 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     (w, _) => Ok(w.clone().map(Type::arr)),
                 },
                 "any" => Ok(None),
+                "queue[T]" => if matches!(h, Type::Queue(_, false)) { Ok(None) } else { Err("a queue".into()) },
+                "notifier[T]" => if matches!(h, Type::Queue(_, true)) { Ok(None) } else { Err("a notifier".into()) },
+                "[[T]]" => if depth(h) > 1 { Ok(None) } else { Err("a 2D array".into()) },
                 "cluster" => match h {
                     Type::Cluster(_) if n.kind != "unbundle" => match &elements(h) {
                         None if n.kind == "cluster_to_array" => Err("a cluster whose elements are all of one type".into()),
@@ -249,7 +252,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
 
 /// Whether it can be written down and read again: no connection to a device.
 fn written(t: &Type) -> bool {
-    match t { Type::Err | Type::Serial | Type::Board | Type::Task | Type::Img => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
+    match t { Type::Err | Type::Serial | Type::Board | Type::Task | Type::Img | Type::Queue(..) => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
 }
 /// The text of a Formula Node, read for what is wired to it.
 pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, String> {
@@ -265,11 +268,13 @@ fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Opt
     for p in ins {
         let Some(have) = g.type_at(t, k, &p.name) else { continue };
         match p.ty.as_str() {
+            // A queue takes only what it was made for.
+            "queue[T]" | "notifier[T]" => if let Type::Queue(t, _) = have { elem = Some((**t).clone()) },
             "T" | "[T]" => {
                 let e = if p.ty == "T" { Some(have.clone()) } else { have.item().cloned() };
                 elem = match (elem, e) {
                     // An array keeps its type when one of its elements is replaced.
-                    (Some(a), Some(_)) if n_kind == "array_replace" => Some(a),
+                    (Some(a), Some(_)) if n_kind == "array_replace" || n_kind.starts_with("queue_") || n_kind.starts_with("notify_") => Some(a),
                     (Some(a), Some(b)) => Some(meet(&a, &b).unwrap_or(a)),
                     (a, b) => a.or(b),
                 };
@@ -299,6 +304,10 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
             "given" => Type::parse(n.text("type")),
             "T" => elem.clone(),
             "[T]" => elem.clone().map(Type::arr),
+            "[[T]]" => elem.clone().map(|t| t.arr().arr()),
+            "row" => g.type_at(t, k, "table").and_then(Type::item).cloned(),
+            "queue[T]" => elem.clone().map(|t| Type::Queue(Box::new(t), false)),
+            "notifier[T]" => elem.clone().map(|t| Type::Queue(Box::new(t), true)),
             "N" | "L" => num.clone(),
             "D" | "I" if num.as_ref().is_some_and(|t| !t.is_num() && numbers(t)) => num.clone(),
             "D" => num.as_ref().map(|t| t.reshaped(Type::Dbl)),

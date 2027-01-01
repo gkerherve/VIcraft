@@ -27,6 +27,9 @@ export interface Live {
   paused?: boolean
   /** The node it is paused before. */
   at?: string | null
+  /** The same with the sub-VIs it is in ("a/b"), and the wire whose value paused it. */
+  deep?: string | null
+  because?: string | null
   /** Seconds it has run, and of processor time used. */
   time?: number
   cpu?: number | null
@@ -71,6 +74,8 @@ export interface MenuItem {
   find?: Entry[]
 }
 
+export interface Pause { op: 'gt' | 'lt' | 'eq' | 'nan' | 'true' | 'false' | 'has' | 'error'; value?: number | string }
+const retainKey = 'vicraft-retain'
 export type Tool = 'auto' | 'select' | 'wire' | 'hand' | 'ask' | 'probe' | 'break'
 
 interface State {
@@ -107,6 +112,10 @@ interface State {
   grid: boolean
   /** Outputs ("node:port") whose values are shown. */
   probes: string[]
+  /** Wires ("node:port") whose value pauses the program. */
+  pauses: Record<string, Pause>
+  /** The values on wires are kept, also after the run. */
+  retain: boolean
   running: boolean
   paused: boolean
   showProblems: boolean
@@ -130,7 +139,7 @@ const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
   equation: null, theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
-  probes: [], connecting: false, running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  probes: [], pauses: {}, retain: localStorage.getItem(retainKey) === 'on', connecting: false, running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state
@@ -370,7 +379,7 @@ export async function checkNow() {
   }
 }
 
-const level = () => (state.highlight ? 2 : state.probes.length || state.tool === 'ask' || state.paused || state.doc.nodes.some((n) => n.stop) || Object.values(state.doc.subs ?? {}).some((p) => p.nodes.some((n) => n.stop)) ? 1 : 0)
+const level = () => (state.highlight ? 2 : state.probes.length || state.retain || Object.keys(state.pauses).length || state.tool === 'ask' || state.paused || state.doc.nodes.some((n) => n.stop) || Object.values(state.doc.subs ?? {}).some((p) => p.nodes.some((n) => n.stop)) ? 1 : 0)
 /** To the block or the wire that is wrong: into view, selected and flashing. */
 export function goToProblem(p: Problem) {
   const id = p.node ?? p.wire
@@ -390,7 +399,7 @@ export async function run() {
   try {
     shots.clear()
     shining = []
-    await call('run', { program: state.doc, watch: level(), window: subKey })
+    await call('run', { program: state.doc, watch: level(), conditions: state.pauses, window: subKey })
     set({ running: true, paused: false, showProblems: false, message: null })
     poll()
   } catch (e) {
@@ -407,8 +416,20 @@ export async function pause() {
     say(e)
   }
 }
-export async function step() {
-  if (state.running && state.paused) await call('step').catch(say)
+export async function step(how: 'into' | 'over' | 'out' = 'into') {
+  if (state.running && state.paused) await call('step', { how }).catch(say)
+}
+/** The program pauses when this wire carries such a value; null: no more. */
+export function pauseWhen(wire: string, when: Pause | null) {
+  const { [wire]: _, ...rest } = state.pauses
+  set({ pauses: when ? { ...rest, [wire]: when } : rest })
+  call('conditions', { all: state.pauses, window: subKey }).catch(say)
+  call('watch', { level: level() }).catch(say)
+}
+export function toggleRetain() {
+  set({ retain: !state.retain })
+  localStorage.setItem(retainKey, state.retain ? 'on' : 'off')
+  call('watch', { level: level() }).catch(say)
 }
 export function setTool(tool: Tool) {
   set({ tool, wiring: null, placing: null, drawing: null })
@@ -625,7 +646,7 @@ async function put(doc: Doc, path: string | null) {
   doc = layWires(tidy(doc))
   known.clear()
   tellSubs({ t: 'close' })
-  set({ iconOf: null, doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], message: null, showProblems: false, wiring: null })
+  set({ iconOf: null, doc, saved: doc, path, past: [], future: [], selected: new Set(), probes: [], pauses: {}, message: null, showProblems: false, wiring: null })
   setLive(nothing)
   check()
 }

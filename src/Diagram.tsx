@@ -2,7 +2,7 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { type Doc, isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, rowed } from './model'
+import { type Doc, isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, queueOf, rowed } from './model'
 import { blank, chosen, inShort, isCluster, parts } from './clusters'
 import { findOther, inApp } from './link'
 import { toolsWindow } from './toolsLink'
@@ -22,6 +22,7 @@ import { Film } from './Film'
 import { hasFormula } from './equation'
 import { CodeNode } from './Code'
 import { createSub, openInside, toggleBreak, toggleHelp, openSub, type MenuItem, edit, get, quietly, toggleGrid, set, setProbes, use, useLive, clusterAt } from './store'
+import { type Pause, pauseWhen } from './store'
 
 const key = (e: { node: string; port: string }) => `${e.node}:${e.port}`
 const snap = (v: number) => Math.round(v / 2) * 2
@@ -190,6 +191,8 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
   const chosen = use((s) => s.selected.has(w.id))
   const probe = use((s) => s.probes.indexOf(key(w.from)))
   const value = useLive((l) => l.wires?.[key(w.from)])
+  const pause = use((s) => s.pauses[key(w.from)]), retain = use((s) => s.retain)
+  const held = useLive((l) => l.because === key(w.from) && !!l.paused)
   const lit = use((s) => (s.highlight || s.paused) && s.running)
   const film = use((s) => s.highlight && s.running)
   const pts = route(a, b, w.bend)
@@ -221,19 +224,33 @@ const WireView = memo(function WireView({ w, a, b }: { w: Wire; a: Term; b: Term
       // As in LabVIEW: what the wire carries, shown on the front panel. Also for a broken wire.
       { text: 'Create an indicator', off: !E.wireEnds(get().doc, w), do: ((at) => () => { const from = E.wireEnds(get().doc, w)?.[0]; if (from) create(from, 'indicator', at) })(toWorld(e.clientX, e.clientY)) },
       { text: 'Probe', ticked: probe >= 0, do: () => setProbes(probe >= 0 ? get().probes.filter((p) => p !== key(w.from)) : [...get().probes, key(w.from)]) },
+      ...pauseMenu(key(w.from), type),
       { text: 'Clean up wire', off: !w.bend, do: () => edit((q) => layWires(E.cleanWire(q, w.id))) },
       { text: 'Delete wire', do: () => edit((q) => E.remove(q, new Set([w.id]))) },
     ])}>
-      <title>{broken ?? typeName(type ?? '')}</title>
+      <title>{broken ?? typeName(type ?? '') + (retain && value !== undefined && !isLink(type) ? ` = ${brief(value)}` : '')}</title>
       {pts.slice(1).map((p, k) => <path key={k} d={`M${pts[k].join(' ')}L${p.join(' ')}`} className={`hit ${k % 2 ? 'upright' : ''}`} onPointerDown={(e) => down(e, k)} />)}
       {broken ? <><path d={d} className="broken" /><text x={at[0]} y={at[1] + 5} className="cross">✕</text></> : <path d={d} stroke={colour} strokeWidth={width} className={type?.includes('{') ? 'cluster' : `of-${(type ?? '').replace(/[[\]]/g, '')}`} />}
       {!broken && <path d={d} className="shine" strokeWidth={Math.max(0.8, width * 0.35)} />}
       {probe >= 0 && <g transform={`translate(${at[0]} ${at[1]})`}><circle r="8" className="probe" /><text y="3.5" className="probe-n">{probe + 1}</text></g>}
-      {lit && value !== undefined && type !== 'board' && type !== 'serial' && type !== 'task' && value !== 'no error' && !film && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
+      {pause && <g transform={`translate(${at[0] + (probe >= 0 ? 20 : 0)} ${at[1]})`} className={held ? 'pause-when held' : 'pause-when'}><circle r="8" /><path d="M-2.500 -3.500V3.500M2.500 -3.500V3.500" /></g>}
+      {lit && value !== undefined && !isLink(type) && value !== 'no error' && !film && <text x={a.x + 4} y={a.y - 5} className="value">{brief(value)}</text>}
       {film && !broken && <Film from={key(w.from)} d={d} colour={colour} text={said} />}
     </g>
   )
 }, (p, q) => p.w === q.w && p.a.x === q.a.x && p.a.y === q.a.y && p.b.x === q.b.x && p.b.y === q.b.y)
+
+const isLink = (t?: string) => ['board', 'serial', 'task'].includes(t ?? '') || !!queueOf(t)
+/** As LabVIEW's conditional probe: pause when the value is such. */
+function pauseMenu(wire: string, type?: string) {
+  const now = () => get().pauses[wire], is = (op: Pause['op']) => now()?.op === op
+  const plain = (text: string, op: Pause['op']) => ({ text, ticked: is(op), do: () => pauseWhen(wire, is(op) ? null : { op }) })
+  const num = (text: string, op: Pause['op']) => ({ text, ticked: is(op), field: { value: is(op) ? (now().value as number) : 0, number: true, give: (value: number) => pauseWhen(wire, { op, value }) } })
+  const list = type === 'dbl' || type === 'i32' ? [num('Greater than', 'gt'), num('Less than', 'lt'), num('Equal to', 'eq'), ...(type === 'dbl' ? [plain('Not a number', 'nan')] : [])]
+    : type === 'bool' ? [plain('TRUE', 'true'), plain('FALSE', 'false')] : type === 'err' ? [plain('An error', 'error')]
+    : type === 'str' ? [{ text: 'Text contains', ticked: is('has'), field: { value: is('has') ? String(now().value) : '', give: (value: string) => pauseWhen(wire, value ? { op: 'has', value } : null) } }] : []
+  return list.length ? [{ text: 'Pause when the value is…', ticked: !!now(), sub: () => [...list, { text: 'Never', off: !now(), do: () => pauseWhen(wire, null) }] }] : []
+}
 
 /** Beside a dot: nothing for a connection or an empty error. */
 const said = (v: any) => (v === null || v === undefined || v === 'no error' || (typeof v === 'object' && !Array.isArray(v)) ? '' : brief(v))

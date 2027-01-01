@@ -6,7 +6,8 @@ import { role, subKey } from './link'
 import { examples, groupOf, groups } from './examples'
 import { lessons } from './lessons'
 import { teach } from './mcp'
-import { getLive, open, set, chooseTheme, use, useLive } from './store'
+import { type Doc, type Node, type Part, spec } from './model'
+import { type Pause, getLive, open, set, chooseTheme, use, useLive } from './store'
 import { openMenu } from './Diagram'
 import { themeOf, themes } from './theme'
 import { tools } from './Tools'
@@ -38,15 +39,33 @@ function useWork(running: boolean) {
 
 const menu = (on: string) => themes.map((t) => ({ text: t.name, ticked: t.id === on, dot: t.dot, do: () => chooseTheme(t.id) }))
 
+/** In which sub-VI it is paused, and before which block. */
+export function whereAt(doc: Doc, deep?: string | null) {
+  if (!deep) return ''
+  const path = deep.split('/')
+  let part: Part | undefined = doc
+  const names: string[] = []
+  for (const id of path.slice(0, -1)) {
+    const n: Node | undefined = part?.nodes.find((q) => q.id === id)
+    part = n && doc.subs?.[n.props.sub]
+    if (!part) return ''
+    names.push(part.name)
+  }
+  const n = part?.nodes.find((q) => q.id === path[path.length - 1])
+  return `${names.length ? ` in ${names.join(' ▸ ')}` : ''}${n ? ` before ${n.label || n.ports?.title || spec(n.kind).title}` : ''}`
+}
+const whyPaused = (p?: Pause) => (!p ? 'a wire' : { gt: `above ${p.value}`, lt: `below ${p.value}`, eq: `equal to ${p.value}`, nan: 'not a number', true: 'TRUE', false: 'FALSE', has: `contains “${p.value}”`, error: 'an error' }[p.op])
+
 export function StatusBar() {
   const running = use((s) => s.running), paused = use((s) => s.paused), wrong = use((s) => s.problems.length)
   const tool = use((s) => s.tool), chosen = use((s) => s.selected.size)
   const time = useLive((l) => l.time), work = useWork(running)
+  const deep = useLive((l) => (l.paused ? l.deep : null)), because = useLive((l) => (l.paused ? l.because : null)), doc = use((s) => s.doc), pauses = use((s) => s.pauses)
   const load = work?.load, theme = themeOf(use((s) => s.theme))
   return (
     <footer className="status">
       {role === 'diagram' && !subKey && <select className="examples" value="" aria-label="Examples" data-tip="Examples|Ready-made programs to open, and lessons that show how it is done." onChange={(e) => { const l = lessons.find((x) => x.name === e.target.value); if (l) void teach(l); else open(examples.find((x) => x.name === e.target.value)!.text) }}><option value="" disabled>Examples</option>{groups.map((g) => <optgroup key={g} label={g}>{examples.filter((x) => groupOf(x.name) === g).map((x) => <option key={x.name}>{x.name}</option>)}</optgroup>)}<optgroup label="Show me how">{lessons.map((l) => <option key={l.name}>{l.name}</option>)}</optgroup></select>}
-      <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status"><i />{paused ? 'Paused' : running ? 'Running' : 'Stopped'}</span>
+      <span className={`state ${paused ? 'paused' : running ? 'running' : ''}`} role="status"><i />{paused ? `Paused${whereAt(doc, deep)}${because ? `: ${whyPaused(pauses[because])}` : ''}` : running ? 'Running' : 'Stopped'}</span>
       {time !== undefined && time > 0 && <span className="time" data-tip={running ? 'Time since the start' : 'How long the last run took'}>{clock(time)}</span>}
       {running && !paused && work && work.turns > 0 && <span className="speed" data-tip="Loop speed|Turns a second of the fastest loop.">{short(work.turns)} turns/s</span>}
       {load !== undefined && <span className="load" data-tip="Work|How hard the program works the processor. 100 % is one core kept fully busy; loops that run side by side can go above it."><b><u style={{ width: `${Math.min(100, load)}%` }} className={load > 90 ? 'full' : ''} /></b>{Math.round(load)} %</span>}

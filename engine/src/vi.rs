@@ -247,6 +247,9 @@ enum Ty {
     /// An image of NI Vision, and a camera of IMAQdx: here a picture, and the camera's name.
     Image,
     Camera,
+    /// A queue (true: a notifier), and a connection of TCP or UDP.
+    Queue(Box<Ty>, bool),
+    Net,
     Other,
 }
 struct Types {
@@ -325,7 +328,9 @@ impl Types {
             0x54 if u16_at(b, 0) == Some(6) => Ty::Time,
             0x54 if u16_at(b, 0) == Some(3) => Ty::Wave,
             0x70 => match u16_at(b, 0) {
-                Some(2) => Ty::File, Some(14) => Ty::Visa,
+                Some(2) => Ty::File, Some(14) => Ty::Visa, Some(5 | 16) => Ty::Net,
+                // One element, and what type it is of.
+                Some(n @ (17 | 18)) if u16_at(b, 2) == Some(1) => short(b, &mut 4).and_then(at).map_or(Ty::Ref, |t| Ty::Queue(Box::new(t.1), n == 17)),
                 Some(0x15) if b.get(3..).is_some_and(|q| q.starts_with(b"Task") || q.starts_with(b"DAQmx")) => Ty::Task,
                 Some(0x15) if b.get(3..).is_some_and(|q| q.starts_with(b"IMAQdx")) => Ty::Camera,
                 Some(29) if b.get(3..).is_some_and(|q| q.starts_with(b"IMAQImage")) => Ty::Image,
@@ -362,6 +367,8 @@ fn wire_type(t: &Ty) -> Option<String> {
         Ty::Cluster(_) if is_error(t) => "err".into(),
         // A reference among the elements (a camera, an image, a control) stands as its name, so that the rest still works.
         Ty::Cluster(q) => format!("{{{}}}", q.iter().map(|q| wire_type(&q.1).unwrap_or_else(|| "str".into())).collect::<Vec<_>>().join(",")),
+        Ty::Net => "serial".into(),
+        Ty::Queue(t, note) => format!("{}[{}]", if *note { "notifier" } else { "queue" }, wire_type(t)?),
         Ty::Ref | Ty::Other => return None,
     })
 }
@@ -385,7 +392,7 @@ fn shown(t: &Ty) -> bool {
 fn nothing(t: &Ty) -> Value {
     match t {
         Ty::Bool(_) => json!(false),
-        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Camera | Ty::Ref | Ty::Other => json!(""),
+        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Camera | Ty::Ref | Ty::Queue(..) | Ty::Net | Ty::Other => json!(""),
         Ty::Image => Value::Null,
         Ty::Arr(..) => json!([]),
         Ty::Cluster(q) => json!(q.iter().map(|q| nothing(&q.1)).collect::<Vec<_>>()),
@@ -556,7 +563,67 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
         1227 => ("sinc", &[(1, "x"), (0, "sinc x")]),
         1228 => ("atan2", &[(2, "y"), (1, "x"), (0, "atan2")]),
         1300 => ("tick", &[(0, "ms")]),
-        1181 | 1182 => ("str_format", &[(2, "input 0"), (0, "string")]),
+        1181 => ("num_to_hex", &[(2, "number"), (1, "width"), (0, "string")]),
+        1182 => ("num_to_oct", &[(2, "number"), (1, "width"), (0, "string")]),
+        1185 => ("hex_to_num", &[(4, "string"), (3, "offset"), (2, "default"), (1, "offset past number"), (0, "number")]),
+        1186 => ("oct_to_num", &[(4, "string"), (3, "offset"), (2, "default"), (1, "offset past number"), (0, "number")]),
+        1073 => two!("xnor", "result"),
+        1080 => ("implies", &[(2, "x"), (1, "y"), (0, "x implies y?")]),
+        1081 => ("shift_bits", &[(1, "x"), (2, "y"), (0, "x ≪ y")]),
+        1082 => ("rotate_bits", &[(1, "x"), (2, "y"), (0, "rotated")]),
+        1083 => ("first_call", &[(0, "first call?")]),
+        1119 => ("is_digit", &[(1, "char"), (0, "digit?")]),
+        1123 => ("is_hex", &[(1, "char"), (0, "hex?")]),
+        1124 => ("is_printable", &[(1, "char"), (0, "printable?")]),
+        1125 => ("is_space", &[(1, "char"), (0, "space?")]),
+        1128 => ("is_nan", &[(1, "x"), (0, "NaN?")]),
+        1150 => ("mantissa", &[(0, "number"), (1, "mantissa"), (2, "exponent")]),
+        1170 => ("split_number", &[(0, "x"), (1, "hi"), (2, "lo")]),
+        1171 => ("join_numbers", &[(2, "hi"), (1, "lo"), (0, "x")]),
+        1511 => ("str_pick", &[(4, "string"), (3, "true string"), (2, "false string"), (1, "selector"), (0, "output string")]),
+        1536 => ("str_rotate", &[(1, "string"), (0, "first char last")]),
+        1537 => ("str_reverse", &[(1, "string"), (0, "reversed")]),
+        3913 => ("str_overwrite", &[(5, "string"), (4, "substring"), (3, "offset"), (2, "length"), (1, "result string"), (0, "replaced substring")]),
+        1906 => ("array_rotate", &[(1, "array"), (2, "n"), (0, "rotated")]),
+        1908 => ("array_split", &[(3, "array"), (2, "index"), (1, "first subarray"), (0, "second subarray")]),
+        23063 => ("array_empty", &[(1, "array"), (0, "empty?")]),
+        23064 => ("near", &[(3, "x"), (1, "y"), (2, "tolerance"), (0, "x ≈ y?")]),
+        23065 => ("sort_clusters", &[(1, "array"), (0, "sorted")]),
+        23050 => ("acsc", &[(1, "x"), (0, "acsc x")]),
+        23051 => ("asec", &[(1, "x"), (0, "asec x")]),
+        23052 => ("acot", &[(1, "x"), (0, "acot x")]),
+        23053 => ("csch", &[(1, "x"), (0, "csch x")]),
+        23054 => ("sech", &[(1, "x"), (0, "sech x")]),
+        23055 => ("coth", &[(1, "x"), (0, "coth x")]),
+        24201 => ("json_write", &[(0, "value"), (8, "JSON"), (3, "=error in"), (11, ">=error in")]),
+        24202 => ("json_read", &[(0, "JSON"), (1, "type and defaults"), (8, "value"), (3, "=error in"), (11, ">=error in")]),
+        // An address on the network is a text here.
+        1710 => ("", &[(2, "x"), (0, ">x")]),
+        1711 => ("", &[(1, "x"), (0, ">x")]),
+        1713 | 1726 => ("serial_close", &[(11, "port"), (8, "error in"), (0, "error out")]),
+        1714 => ("serial_write", &[(11, "port"), (10, "text"), (8, "error in"), (3, "port"), (2, "written"), (0, "error out")]),
+        1715 => ("tcp_open", &[(11, "address"), (10, "remote port"), (9, "timeout ms"), (8, "error in"), (3, "port"), (0, "error out")]),
+        1716 => ("serial_read", &[(11, "port"), (10, "byte count"), (9, "timeout ms"), (8, "error in"), (3, "port"), (2, "text"), (0, "error out")]),
+        1723 => ("udp_open", &[(11, "local port"), (8, "error in"), (3, "port"), (0, "error out")]),
+        1724 => ("udp_read", &[(11, "port"), (9, "timeout ms"), (8, "error in"), (3, "port"), (2, "text"), (6, "address"), (4, "from port"), (0, "error out")]),
+        1725 => ("udp_write", &[(11, "port"), (7, "address"), (5, "remote port"), (10, "text"), (8, "error in"), (3, "port"), (0, "error out")]),
+        1927 => ("visa_clear", &[(11, "port"), (8, "error in"), (3, "port"), (0, "error out")]),
+        1928 => ("visa_status", &[(11, "port"), (8, "error in"), (3, "port"), (2, "status"), (0, "error out")]),
+        1929 => ("visa_trigger", &[(11, "port"), (8, "error in"), (3, "port"), (0, "error out")]),
+        9101 => ("notify_obtain", &[(0, "name"), (1, "element data type"), (3, "error in"), (8, "notifier"), (10, "created new?"), (11, "error out")]),
+        9102 => ("notify_release", &[(0, "notifier"), (2, "force destroy?"), (3, "error in"), (8, "notifier name"), (9, "last notification"), (11, "error out")]),
+        9104 => ("notify_send", &[(0, "notifier"), (1, "notification"), (3, "error in"), (8, "notifier"), (11, "error out")]),
+        9105 => ("notify_wait", &[(0, "notifier"), (1, "ignore previous"), (2, "timeout ms"), (3, "error in"), (8, "notifier"), (9, "notification"), (10, "timed out?"), (11, "error out")]),
+        9107 => ("notify_cancel", &[(0, "notifier"), (3, "error in"), (8, "notifier"), (9, "cancelled notification"), (11, "error out")]),
+        9108 => ("queue_obtain", &[(4, "max queue size"), (0, "name"), (1, "element data type"), (3, "error in"), (8, "queue"), (10, "created new?"), (11, "error out")]),
+        9109 => ("queue_release", &[(0, "queue"), (2, "force destroy?"), (3, "error in"), (8, "queue name"), (9, "remaining elements"), (11, "error out")]),
+        9110 => ("queue_status", &[(0, "queue"), (3, "error in"), (4, "max queue size"), (6, "name"), (7, "elements in queue"), (8, "queue"), (9, "pending remove"), (10, "pending insert"), (11, "error out")]),
+        9111 => ("queue_put", &[(0, "queue"), (1, "element"), (2, "timeout ms"), (3, "error in"), (8, "queue"), (10, "timed out?"), (11, "error out")]),
+        9112 => ("queue_peek", &[(0, "queue"), (2, "timeout ms"), (3, "error in"), (8, "queue"), (9, "element"), (10, "timed out?"), (11, "error out")]),
+        9113 => ("queue_get", &[(0, "queue"), (2, "timeout ms"), (3, "error in"), (8, "queue"), (9, "element"), (10, "timed out?"), (11, "error out")]),
+        9114 => ("queue_flush", &[(0, "queue"), (3, "error in"), (8, "queue"), (9, "remaining elements"), (11, "error out")]),
+        9129 => ("queue_put_front", &[(0, "queue"), (1, "element"), (2, "timeout ms"), (3, "error in"), (8, "queue"), (10, "timed out?"), (11, "error out")]),
+        9130 => ("queue_put_lossy", &[(0, "queue"), (1, "element"), (3, "error in"), (8, "queue"), (9, "overflow element"), (10, "overflow?"), (11, "error out")]),
         1340 => ("dlg_message", &[(2, "message"), (1, "button")]),
         1341 => ("dlg_choice", &[(3, "message"), (2, "true button"), (1, "false button"), (0, "true?")]),
         1350 | 1352 => ("stop_all", &[(0, "stop?")]),
@@ -652,7 +719,23 @@ fn library(name: &str) -> Option<(&'static str, &'static [(i64, &'static str)])>
         "Write Delimited Spreadsheet.vi" => ("file_write_sheet", &[(0, "path"), (4, ">path"), (5, "rows"), (9, "append"), (11, "error in"), (15, "error out")]),
         "Read Delimited Spreadsheet.vi" => ("file_read_sheet", &[(0, "path"), (4, ">path"), (6, "rows"), (11, "error in"), (15, "error out")]),
         "File Dialog" => ("dlg_file", &[(0, ""), (1, "title"), (7, "name"), (12, "endings"), (14, ""), (4, "path"), (10, "cancelled?"), (11, "error in"), (15, "error out")]),
+        "Std Deviation and Variance.vi" => ("std", &[(0, "X"), (3, "σ")]),
+        "Check if File or Folder Exists.vi" => ("file_info", &[(11, "path"), (8, "error in"), (3, ">path"), (2, "exists?"), (0, "error out")]),
+        "Clear Errors.vi" => ("err_clear", &[(4, "error in"), (3, "error?"), (0, "no error")]),
+        "High Resolution Relative Seconds.vi" => ("time", &[(0, "seconds")]),
         "Elapsed Time" => ("elapsed", &[(0, "time target"), (2, "reset"), (16, "elapsed time"), (17, "time has elapsed")]),
+        _ => return None,
+    })
+}
+/// Others, whose terminals go by the start of their names; "" is left out.
+fn by_words(name: &str) -> Option<(&'static str, &'static [(&'static str, &'static str)])> {
+    Some(match name {
+        "Median.vi" => ("median", &[("x", "X"), ("median", "median"), ("error", "")]),
+        "RMS.vi" => ("sig_rms", &[("x", "X"), ("rms value", "rms"), ("error", "")]),
+        "Dot Product.vi" => ("dot", &[("x vector", "a"), ("y vector", "b"), ("x * y", "a·b"), ("error", "")]),
+        "Linear Fit.vi" => ("sig_fit", &[("y", "Y"), ("x", "X"), ("best linear fit", "fit"), ("slope", "slope"), ("intercept", "intercept"), ("error", "")]),
+        "TCP Listen.vi" => ("tcp_listen", &[("port", "local port"), ("timeout ms", "timeout ms"), ("error in", "error in"), ("connection id", "port"), ("remote address", "from"), ("error out", "error out")]),
+        "PID.vi" | "PID (DBL).vi" => ("pid", &[("setpoint", "setpoint"), ("process variable", "process variable"), ("pid gains", "gains"), ("output range", "range"), ("dt (s)", "dt (s)"), ("reinitialize", "reinitialize?"), ("output", "output"), ("dt out", "dt out (s)")]),
         _ => return None,
     })
 }
@@ -806,7 +889,7 @@ impl Import<'_, '_> {
             self.end(q, id, port);
         }
         // These only show an error; without them a program does the same.
-        let needed = !matches!(title, "Simple Error Handler.vi" | "General Error Handler.vi");
+        let needed = !matches!(title, "Simple Error Handler.vi" | "General Error Handler.vi" | "Beep.vi");
         let key = match self.shared.subs.iter().find(|(_, p)| p["sign"] == json!(sign)) {
             Some((k, _)) => k.clone(),
             None => {
@@ -1054,7 +1137,7 @@ impl Import<'_, '_> {
                 let number = whole(t.data(o, PRIMITIVE));
                 let found = primitive(number).filter(|(_, ports)| {
                     // Any wire on a terminal that VIcraft's block has not got makes it another block.
-                    let all = terms.iter().filter(|q| self.wired.contains(q)).all(|&q| ports.iter().any(|p| p.0 == index(q)) || matches!((number, index(q)), (1180 | 1181 | 1182, 1) | (1183 | 1505 | 1506, 1 | 3) | (1538, 1) | (1539, 1 | 2 | 4) | (1540, 1 | 3) | (8050 | 8070 | 8080, 7) | (8050, 6 | 10) | (1427, _)));
+                    let all = terms.iter().filter(|q| self.wired.contains(q)).all(|&q| ports.iter().any(|p| p.0 == index(q)) || matches!((number, index(q)), (1180 | 1181 | 1182, 1) | (1183 | 1505 | 1506, 1 | 3) | (1538, 1) | (1539, 1 | 2 | 4) | (1540, 1 | 3) | (8050 | 8070 | 8080, 7) | (8050, 6 | 10) | (1427, _) | (1713, 3 | 10) | (1714 | 1725, 9) | (1715, 6) | (1716, 7) | (1723, 7 | 9) | (1724, 10) | (9101 | 9108, 2) | (24201 | 24202, 6)));
                     all
                 });
                 let Some((kind, ports)) = found else {
@@ -1080,7 +1163,15 @@ impl Import<'_, '_> {
                     }
                 }
                 let lines = number == 8070 && t.flags(o) & 0x400_0000 != 0;
-                if how.is_none() || number == 3914 && t.flags(o) & 0x200_0000 != 0 || lines || number == 1901 && matches!(ty(self, 3), Some(Ty::Arr(2.., _))) {
+                let num = |t: Option<Ty>, good: &[u8]| matches!(t, Some(Ty::Num(n)) if good.contains(&n));
+                let other = match number {
+                    // VIcraft counts in 32 bits.
+                    1082 | 1170 => !num(ty(self, if number == 1082 { 1 } else { 0 }), &[3, 7]),
+                    1171 => !num(ty(self, 2), &[2, 6]),
+                    1128 => !matches!(ty(self, 1), Some(Ty::Num(_))),
+                    _ => false,
+                };
+                if other || how.is_none() || number == 3914 && t.flags(o) & 0x200_0000 != 0 || lines || number == 1901 && matches!(ty(self, 3), Some(Ty::Arr(2.., _))) {
                     return self.missing(at, &id, known_as(number).unwrap_or(""), place, &terms);
                 }
                 if number == 8080 && matches!(ty(self, 10), Some(Ty::Arr(..))) {
@@ -1163,7 +1254,14 @@ impl Import<'_, '_> {
                         self.say(format!("the File Dialog {}; change that at its input “what” if it is not right.", if what == 1 { "saves" } else { "opens a file" }));
                     }
                     1114..=1116 => self.nodes[k]["inputs"] = json!({ "y": 0 }),
-                    1181 | 1182 => self.nodes[k]["inputs"] = json!({ "format string": if number == 1181 { "%x" } else { "%o" } }),
+                    // Standard: all the bytes asked for, or what there is when the time is over. CRLF: up to the end of a line.
+                    1716 => {
+                        let mode = on(self, 7).map_or(Some(0), |q| self.constant_into(q).and_then(|v| v.as_i64()));
+                        self.nodes[k]["inputs"] = json!({ "timeout ms": 25000, "line feed ends it": mode == Some(2) });
+                        if !matches!(mode, Some(0 | 1 | 2)) { self.say("TCP Read has another mode here; VIcraft waits for all the bytes asked for.".into()) }
+                    }
+                    1715 => self.nodes[k]["inputs"] = json!({ "timeout ms": 60000 }),
+                    1724 => self.nodes[k]["inputs"] = json!({ "timeout ms": 25000 }),
                     1505 => self.nodes[k]["inputs"] = json!({ "format string": "%.6e" }),
                     1427 | 1435 => self.nodes[k]["inputs"] = json!({ "which": if number == 1435 { 1 } else { 3 } }),
                     // A new file is empty; "open or create" leaves what is there.
@@ -1392,6 +1490,27 @@ impl Import<'_, '_> {
                 self.end(terms[4], &id, ">=error in");
                 for (k, &q) in terms[5..].iter().enumerate() {
                     self.end(q, &id, format!("input {k}"));
+                }
+            }
+            // Scan From String: format, text, rest, where to begin, where it ended, error, then a default and a value for each %.
+            144 | 146 if terms.len() >= 9 && terms.len() % 2 == 1 && terms[7..].chunks(2).all(|q| self.is_input(q[0]) && !self.is_input(q[1])) => {
+                let texts = |s: &Self, q: usize| matches!(ty_of(s, q), Some(Ty::Str | Ty::Path));
+                let usual: String = terms[7..].chunks(2).map(|q| if texts(self, q[1]) { "%s" } else { "%f" }).collect();
+                let k = self.put(at, &id, "str_scan", x, y, "", json!({}));
+                self.nodes[k]["inputs"] = json!({ "format string": usual });
+                for (q, p) in [(0, "format string"), (1, "input string"), (2, "remaining string"), (3, "offset"), (4, "offset past scan"), (5, "=error in"), (6, ">=error in")] { self.end(terms[q], &id, p) }
+                let (mut a, mut b) = (0, 0);
+                for (j, q) in terms[7..].chunks(2).enumerate() {
+                    let text = texts(self, q[1]);
+                    let n = if text { &mut b } else { &mut a };
+                    let one = format!("{id}r{j}");
+                    let m = self.put(at, &one, "array_index", x + 45.0, y + 32.0 * j as f64, "", json!({}));
+                    self.nodes[m]["inputs"] = json!({ "index": *n });
+                    *n += 1;
+                    self.join(at, (&id, if text { "texts" } else { "numbers" }), (&one, "array"));
+                    self.end(q[1], &one, "element");
+                    // What a default is for does not come up: without a number the program stops.
+                    if self.wired.contains(&q[0]) { self.mute.insert(q[0]); }
                 }
             }
             // One row, one column or one element of a table.
@@ -2007,6 +2126,24 @@ impl Import<'_, '_> {
             }
             if found.iter().all(|q| q.1.is_some()) {
                 return self.from_library(at, id, kind, place, found.into_iter().map(|(q, p)| (q, p.unwrap())).collect());
+            }
+        }
+        if let Some((kind, ports)) = by_words(name) {
+            // The longest start that goes with it, and an exact one before all.
+            let port = |s: &Self, q: usize| { let n = called(s, q).to_lowercase(); ports.iter().filter(|p| n == p.0 || p.0.len() > 1 && n.starts_with(p.0)).max_by_key(|p| p.0.len()).map(|p| p.1) };
+            let found: Vec<(usize, Option<&str>)> = terms.iter().filter(|q| self.wired.contains(q)).map(|&q| (q, port(self, q))).collect();
+            if !found.is_empty() && found.iter().all(|q| q.1.is_some()) {
+                let mut found: Vec<(usize, &str)> = found.into_iter().map(|(q, p)| (q, p.unwrap())).collect();
+                // The PID's settings come as clusters.
+                for (what, parts) in [("gains", &["Kc", "Ti (min)", "Td (min)"][..]), ("range", &["output high", "output low"][..])] {
+                    let Some(&(q, _)) = found.iter().find(|f| f.1 == what) else { continue };
+                    let taken = format!("{id}{what}");
+                    self.put(at, &taken, "unbundle", place[0] - 45.0, place[1] + if what == "range" { 40.0 } else { 0.0 }, "", json!({ "n": parts.len() }));
+                    self.end(q, &taken, "cluster");
+                    for (k, p) in parts.iter().enumerate() { self.join(at, (&taken, &format!("element {k}")), (id, p)) }
+                    found.retain(|f| f.1 != what);
+                }
+                return self.from_library(at, id, kind, place, found);
             }
         }
         if let Some((bytes, path)) = (self.shared.find)(name, self.from) {
@@ -2837,4 +2974,30 @@ pub fn open_file(path: &Path) -> Result<Value, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
     let name = path.file_stem().map_or("VI".into(), |n| n.to_string_lossy().into_owned());
     open(&bytes, &name, path, &mut beside).map_err(|e| format!("{name}: {e}"))
+}
+
+#[cfg(test)]
+mod ports {
+    use super::*;
+    /// Each port named here is one of the block's.
+    #[test]
+    fn the_blocks_have_them() {
+        let bad = |kind: &str, port: &str, own: bool| {
+            if kind.is_empty() { return false }
+            let n: crate::model::Node = serde_json::from_value(json!({ "id": "a", "kind": kind, "props": {}, "inputs": {} })).unwrap();
+            let s = crate::model::spec(kind).unwrap_or_else(|| panic!("no block {kind}"));
+            own && !port.starts_with(['=', '>']) && !port.is_empty() && !s.inputs(&n).iter().chain(s.outputs(&n).iter()).any(|p| p.name == port)
+        };
+        let mut all = vec![];
+        for id in 1000..25000 { if let Some((kind, ports)) = primitive(id) { all.extend(ports.iter().filter(|p| bad(kind, p.1, true)).map(|p| format!("{id} {kind}: {}", p.1))) } }
+        for name in ["Median.vi", "RMS.vi", "Dot Product.vi", "Linear Fit.vi", "TCP Listen.vi", "PID.vi"] {
+            let (kind, ports) = by_words(name).unwrap();
+            all.extend(ports.iter().filter(|p| !matches!(p.1, "gains" | "range") && bad(kind, p.1, true)).map(|p| format!("{name}: {}", p.1)));
+        }
+        for name in ["Std Deviation and Variance.vi", "Check if File or Folder Exists.vi", "Clear Errors.vi", "High Resolution Relative Seconds.vi"] {
+            let (kind, ports) = library(name).unwrap();
+            all.extend(ports.iter().filter(|p| bad(kind, p.1, true)).map(|p| format!("{name}: {}", p.1)));
+        }
+        assert!(all.is_empty(), "{all:#?}");
+    }
 }

@@ -51,6 +51,8 @@ pub enum Op {
     Recall(u32), Keep(u32),
     /// Elapsed Time, which remembers when it started. Stop.
     Elapsed(u32), End,
+    /// One of `extras::KEEPS`, and where it keeps what it remembers.
+    Point(u32, u32),
     /// A place in memory, for local variables in a sub-VI.
     Look(u32), Put(u32),
     /// A graph's cursor: the list of them, what the graph shows, which one (or the active one), which of its numbers.
@@ -64,12 +66,35 @@ pub enum Dev {
     Pulse, Distance, Count, I2cScan, I2cRead, I2cWrite, Command, Info,
     FileWrite, FileRead, FileRow, FileTable, FileVamas,
     Daq(crate::daq::Daq),
+    Visa(Visa),
     /// One of `files::ALL`, and one of `ASKS`.
     File(u16), Ask(u16),
     /// The next picture, for this node; and to let go of the camera.
     Camera(u32), CameraClose,
     /// One of `Compiled::pythons`; System Exec.
     Python(u32), Exec,
+    /// A queue or a notifier, and which node asks.
+    Queue(crate::queue::Act, u32),
+    /// The web; true: something is sent.
+    Http(bool),
+}
+
+/// Instruments and the network.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Visa { Open, Query, Numbers, Block, Command, Status, Clear, Trigger, Find, TcpOpen, TcpListen, UdpOpen, UdpWrite, UdpRead, ModbusRead, ModbusWrite }
+impl Visa {
+    fn of(kind: &str) -> Option<Visa> {
+        use Visa::*;
+        Some(match kind {
+            "visa_open" => Open, "visa_query" => Query, "visa_query_numbers" => Numbers, "visa_query_block" => Block, "visa_command" => Command,
+            "visa_status" => Status, "visa_clear" => Clear, "visa_trigger" => Trigger, "visa_find" => Find,
+            "tcp_open" => TcpOpen, "tcp_listen" => TcpListen, "udp_open" => UdpOpen, "udp_write" => UdpWrite, "udp_read" => UdpRead,
+            "modbus_read" => ModbusRead, "modbus_write" => ModbusWrite,
+            _ => return None,
+        })
+    }
+    /// The first output is its own, not the connection it was given.
+    pub fn opens(self) -> bool { matches!(self, Visa::Open | Visa::Find | Visa::TcpOpen | Visa::TcpListen | Visa::UdpOpen) }
 }
 
 /// The questions a program can put to whoever sits before it.
@@ -203,6 +228,8 @@ pub struct Compiled {
     /// What each event structure waits for.
     pub events: Vec<Vec<Watched>>,
     pub ids: Vec<String>,
+    /// The structure or sub-VI that each node is in.
+    pub within: Vec<Option<u32>>,
     pub labels: Vec<String>,
     /// The labels of outputs with a wire on the diagram shown: not those in sub-VIs.
     pub wired: HashSet<String>,
@@ -385,7 +412,7 @@ fn build(p: &Program, bad: &mut Vec<Problem>, report: &mut Report) -> Option<Com
 
     let mut c = Builder {
         g: &g, home: &home, types: &types, bad, report,
-        done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), stops: (0..nodes.len() as u32).filter(|&k| nodes[k as usize].stop).collect(), ..Default::default() },
+        done: Compiled { ids: nodes.iter().map(|n| n.id.clone()).collect(), within: { let at: HashMap<&str, u32> = nodes.iter().enumerate().map(|(k, n)| (n.id.as_str(), k as u32)).collect(); nodes.iter().map(|n| at.get(n.parent.as_deref()?).copied()).collect() }, stops: (0..nodes.len() as u32).filter(|&k| nodes[k as usize].stop).collect(), ..Default::default() },
         number: HashMap::new(),
         cells: HashMap::new(),
         outside: HashMap::new(),
@@ -787,6 +814,9 @@ impl Builder<'_> {
             "metronome" => Op::Metronome,
             "tick" => Op::Tick,
             "elapsed" => { self.done.delays.push(1); Op::Elapsed(self.done.delays.len() as u32 - 1) }
+            k if let Some(q) = crate::extras::KEEPS.iter().position(|q| *q == k) => { self.done.delays.push(1); Op::Point(q as u32, self.done.delays.len() as u32 - 1) }
+            "http_get" => Op::Dev(Dev::Http(false)),
+            "http_post" => Op::Dev(Dev::Http(true)),
             "stop_all" => Op::End,
             "time" => Op::Time,
             "num_control" if n.text("rep") == "i32" => Op::ReadInt(p.num(&n.id, n.num("value", 0.0))),
@@ -802,6 +832,8 @@ impl Builder<'_> {
             }
             "serial_open" => Op::Dev(Dev::SerialOpen(port(&mut self.done))),
             k if let Some(d) = crate::daq::Daq::of(k) => Op::Dev(Dev::Daq(d)),
+            q if let Some(a) = crate::queue::Act::of(q) => Op::Dev(Dev::Queue(a, k as u32)),
+            k if let Some(v) = Visa::of(k) => Op::Dev(Dev::Visa(v)),
             "serial_write" => Op::Dev(Dev::SerialWrite),
             "serial_read" => Op::Dev(Dev::SerialRead),
             "serial_read_line" => Op::Dev(Dev::SerialReadLine),

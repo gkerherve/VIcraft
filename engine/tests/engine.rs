@@ -651,6 +651,49 @@ fn breakpoints_and_single_steps() {
     wait(&app, |s| s["running"] == false && s["paused"] == false);
 }
 
+#[test]
+fn steps_into_over_and_out_and_conditions() {
+    let part = program(&[("x", "num_const", "", n(2.0)), ("q", "square", "", none()), ("r", "num_indicator", "", none())], &["x.value>q.x", "q.x²>r.value"]);
+    let build = || {
+        let mut p = with_subs(program(&[("k", "num_const", "", i(3)), ("f", "for", "", none()), ("a", "inc", "f", none()), ("o", "num_indicator", "f", none()), ("s", "subvi", "", json!({"sub": "p"})), ("t", "sqrt", "", none()), ("v", "num_indicator", "", none())],
+            &["k.value>f.N", "f|f.i>a.x", "f|a.x+1>o.value", "s.r>t.x", "t.√x>v.value"]), &[("p", "P", part.clone())]);
+        p["nodes"][4]["stop"] = json!(true);
+        p
+    };
+    let app = App::default();
+    let step = |how: &str| { app.call("step", json!({"how": how})).unwrap(); };
+    let deep = |id: &'static str| wait(&app, |s| s["deep"] == id);
+    // Into the sub-VI, then out of it: to what comes after, with all of it done.
+    app.call("run", json!({ "program": build() })).unwrap();
+    deep("s");
+    step("into");
+    deep("s/q");
+    step("out");
+    let s = wait(&app, |s| s["paused"] == true && s["deep"] != "s/q" && s["deep"] != "s");
+    assert!(!s["deep"].as_str().unwrap().starts_with("s/"), "{s}");
+    app.call("abort", json!({})).unwrap();
+    wait(&app, |s| s["running"] == false);
+    // Over it.
+    app.call("run", json!({ "program": build() })).unwrap();
+    deep("s");
+    step("over");
+    let s = wait(&app, |s| s["paused"] == true && s["deep"] != "s");
+    assert!(!s["deep"].as_str().unwrap().starts_with("s/"), "{s}");
+    // Out of the program: on to its end.
+    while app.call("snapshot", json!({})).unwrap()["running"] == true { step("out"); std::thread::sleep(std::time::Duration::from_millis(5)) }
+    assert_eq!(app.call("snapshot", json!({})).unwrap()["values"]["v"], 2.0);
+
+    // A loop that pauses once i + 1 is above 2, and says which wire did it.
+    let mut p = build();
+    p["nodes"][4]["stop"] = json!(false);
+    app.call("run", json!({ "program": p, "watch": 1, "conditions": {"a:x+1": {"op": "gt", "value": 2}} })).unwrap();
+    let s = wait(&app, |s| s["paused"] == true);
+    assert_eq!((&s["because"], &s["wires"]["a:x+1"], &s["at"]), (&json!("a:x+1"), &json!(3), &json!("o")));
+    app.call("conditions", json!({"all": {}})).unwrap();
+    app.call("pause", json!({"on": false})).unwrap();
+    assert_eq!(wait(&app, |s| s["running"] == false)["values"]["o"], 3.0);
+}
+
 /// A loop round an event structure: Gain, OK and the timeout, which counts.
 fn eventful(timeout: i32) -> Value {
     let mut p = program(&[

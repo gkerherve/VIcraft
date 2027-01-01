@@ -5,6 +5,121 @@ import json, os, re
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine", "catalogue.json")
 
 TEXT = r"""
+# Synchronization
+queue_obtain | Obtain Queue | Q+ | element data type:T, name:str=, max queue size:i32=-1 | queue:queue[T], created new?:bool | Makes a queue for values like the one wired to “element data type”. With a name, every Obtain Queue with that name gets the same one. −1: it may grow for ever.
+queue_put | Enqueue Element | →Q | queue:queue[T], element:T, timeout ms:i32=-1 | queue:queue[T], timed out?:bool | Puts a value at the end of the queue. If the queue is full it waits for room; −1: for ever.
+queue_put_front | Enqueue Element At Opposite End | →Q! | queue:queue[T], element:T, timeout ms:i32=-1 | queue:queue[T], timed out?:bool | Puts a value at the front: it is the next to be taken out.
+queue_put_lossy | Lossy Enqueue Element | →Q~ | queue:queue[T], element:T | queue:queue[T], overflow element:T, overflow?:bool | Never waits. If the queue is full the oldest value goes, and comes out here.
+queue_get | Dequeue Element | Q→ | queue:queue[T], timeout ms:i32=-1 | queue:queue[T], element:T, timed out?:bool | Takes the oldest value out. If there is none it waits; −1: for ever. Use it in a loop of its own.
+queue_peek | Preview Queue Element | Q? | queue:queue[T], timeout ms:i32=-1 | queue:queue[T], element:T, timed out?:bool | The oldest value, which stays in the queue.
+queue_flush | Flush Queue | Q0 | queue:queue[T] | queue:queue[T], remaining elements:[T] | Takes everything out at once.
+queue_status | Get Queue Status | Q# | queue:queue[T] | queue:queue[T], elements in queue:i32, max queue size:i32, pending remove:i32, pending insert:i32, name:str | How many values wait in the queue, and how many blocks wait for it.
+queue_release | Release Queue | Q× | queue:queue[T], force destroy?:bool=false | queue name:str, remaining elements:[T] | Ends the queue. Blocks that wait for it get an error, by which their loops can stop.
+notify_obtain | Obtain Notifier | N+ | element data type:T, name:str= | notifier:notifier[T], created new?:bool | Makes a notifier, which tells all who wait for it the last value it was sent.
+notify_send | Send Notification | →N | notifier:notifier[T], notification:T | notifier:notifier[T] | All blocks that wait for the notifier get this value.
+notify_wait | Wait on Notification | N→ | notifier:notifier[T], timeout ms:i32=-1, ignore previous:bool=false | notifier:notifier[T], notification:T, timed out?:bool | Waits until something is sent. With “ignore previous”, what was sent before does not count.
+notify_cancel | Cancel Notification | N0 | notifier:notifier[T] | notifier:notifier[T], cancelled notification:T | Takes back what was sent last.
+notify_release | Release Notifier | N× | notifier:notifier[T], force destroy?:bool=false | notifier name:str, last notification:T | Ends the notifier. Blocks that wait for it get an error.
+# Control
+pid | PID | PID | setpoint:dbl, process variable:dbl, Kc:dbl=1, Ti (min):dbl=0.01, Td (min):dbl=0, output low:dbl=-100, output high:dbl=100, dt (s):dbl=-1, reinitialize?:bool=false | output:dbl, dt out (s):dbl | A PID controller, as in LabVIEW's PID toolkit: times in minutes, limits for the output, no wind-up. dt −1: measured by itself.
+hysteresis | On/Off With Hysteresis | ⎍⇅ | x:dbl, off at or below:dbl=0, on at or above:dbl=1 | on?:bool | A thermostat: between the two limits it stays as it was.
+rate_limit | Limit Rate | ⟋ | x:dbl, most per second:dbl=1 | y:dbl, reached?:bool | Follows x, but no faster than this.
+ramp_to | Ramp To Setpoint | ⟋_ | setpoint:dbl, per second:dbl=1, start at:dbl=0 | y:dbl, reached?:bool | Goes from the start to the setpoint at an even speed.
+# Point By Point
+pt_mean | Mean PtByPt | x̄₁ | x:dbl, sample length:i32=10, initialize:bool=false | mean:dbl, standard deviation:dbl | Of the last values that came, one each turn of the loop.
+pt_low | Low-Pass PtByPt | ∿₁ | x:dbl, time constant (s):dbl=1, initialize:bool=false | filtered x:dbl | A first-order low-pass filter for one value each turn.
+pt_diff | Derivative PtByPt | dx₁ | x:dbl | dx/dt:dbl | How fast x changes per second since the last turn.
+pt_int | Integral PtByPt | ∫₁ | x:dbl, initialize:bool=false | integral:dbl | The sum of x over time since the start.
+pt_max | Max & Min PtByPt | ↕₁ | x:dbl, initialize:bool=false | max:dbl, min:dbl | The largest and smallest value since the start.
+counter | Count Trues | 123 | count?:bool, reset:bool=false | count:i32 | One more each turn that gives True.
+edge | Boolean Crossing | ⎍ | Boolean:bool | rose?:bool, fell?:bool | True for one turn when the input changes.
+on_delay | On-Delay Timer | ⏲ | Boolean:bool, seconds:dbl=1 | done?:bool, since (s):dbl | True once the input has been True this long.
+# Network
+http_get | HTTP GET | GET | url:str, headers:str=, timeout ms:i32=10000 | body:str, status:i32 | Fetches a web page or asks a web service. Headers: one a line, “Name: value”. Read JSON with Get From JSON.
+http_post | HTTP POST | POST | url:str, body:str=, content type:str=application/json, headers:str=, timeout ms:i32=10000 | answer:str, status:i32 | Sends text to a web service and gives its answer.
+# Data Manipulation
+shift_bits | Logical Shift | x≪y | x:N, y:N=1 | x ≪ y:I | Moves the bits of a whole number y places to the left; below 0: to the right.
+rotate_bits | Rotate | x↺y | x:N, y:N=1 | rotated:I | As a shift, but what falls out comes in on the other side. Of 32 bits.
+bit_and | Bitwise And | &⁰¹ | x:N, y:N | x & y:I | And, bit by bit, of whole numbers.
+bit_or | Bitwise Or | ∣⁰¹ | x:N, y:N | x or y:I | Or, bit by bit, of whole numbers.
+bit_xor | Bitwise Exclusive Or | ⊕⁰¹ | x:N, y:N | x xor y:I | Exclusive or, bit by bit, of whole numbers.
+bit_not | Bitwise Not | ¬⁰¹ | x:N | not x:I | Turns every bit round.
+split_number | Split Number | hi.lo | x:i32 | hi:i32, lo:i32 | The upper and the lower 16 bits.
+join_numbers | Join Numbers | (hi.lo) | hi:i32, lo:i32 | x:i32 | Makes one 32-bit number of two with 16 bits.
+mantissa | Mantissa & Exponent | m·2ᵉ | number:dbl | mantissa:dbl, exponent:dbl | The number as mantissa × 2^exponent.
+str_checksum | Checksum | CRC | string:str, kind:i32=0{CRC-16 Modbus,CRC-16 CCITT,CRC-32,XOR of the bytes,Sum of the bytes} | checksum:dbl | What many instruments want at the end of a message.
+base64_write | Base64 Encode | →B64 | string:str | Base64:str | Bytes as plain letters, for the web.
+base64_read | Base64 Decode | B64→ | Base64:str | string:str | The bytes again.
+url_escape | Escape URL | %20 | string:str | escaped:str | Makes a text fit to stand in a web address.
+# Comparison
+ne0 | Not Equal To 0? | ≠0 | x:N | x ≠ 0?:B | True unless x is 0.
+ge0 | Greater Or Equal To 0? | ≥0 | x:N | x ≥ 0?:B | True for 0 and above.
+le0 | Less Or Equal To 0? | ≤0 | x:N | x ≤ 0?:B | True for 0 and below.
+is_nan | Not A Number? | NaN? | x:N | NaN?:B | True where x is no number, as after 0/0.
+near | Floating Point Equal | ≈ | x:dbl, y:dbl, tolerance:dbl=0 | x ≈ y?:bool | Equal but for rounding. Tolerance 0: a few times the smallest step of a DBL.
+is_empty | Empty String/Path? | ""? | string:str | empty?:bool | True for a text with nothing in it.
+array_empty | Empty Array? | []? | array:[any] | empty?:bool | True for an array with nothing in it.
+is_digit | Decimal Digit? | 0-9? | char:str | digit?:bool | Whether the first character is 0 to 9.
+is_hex | Hex Digit? | 0-F? | char:str | hex?:bool | Whether the first character is 0 to 9 or A to F.
+is_space | White Space? | ␣? | char:str | space?:bool | Whether the first character is a space, a tab or the end of a line.
+is_printable | Printable? | Aa? | char:str | printable?:bool | Whether the first character can be seen on paper.
+# Boolean
+implies | Implies | ⇒ | x:L, y:L | x implies y?:L | False only for x True and y False.
+xnor | Not Exclusive Or | =⁰¹ | x:L, y:L | result:L | True where both are the same.
+# Array
+array_rotate | Rotate 1D Array | ↻[] | array:[T], n:i32=1 | rotated:[T] | The last n elements come first.
+array_split | Split 1D Array | []|[] | array:[T], index:i32=0 | first subarray:[T], second subarray:[T] | Cuts before this element.
+array_insert | Insert Into Array | [+] | array:[T], new element:T, index:i32=-1 | output array:[T] | Puts one element in before the index; −1: at the end.
+array_insert_many | Insert Array Into Array | [+[]] | array:[T], new elements:[T], index:i32=-1 | output array:[T] | Puts all these in before the index; −1: at the end.
+array_interleave | Interleave 1D Arrays | abab | array 0:[T], array 1:[T] | interleaved:[T] | One of the first, one of the second, and so on.
+array_deal | Decimate 1D Array | a|b | array:[T] | even elements:[T], odd elements:[T] | Deals the elements out to two arrays.
+array_reshape | Reshape Array | ▦ | array:[T], rows:i32=1, columns:i32=1 | table:[[T]] | A table, filled row by row. What is missing is 0.
+array_flatten | Table To 1D Array | ▦→[] | table:[[T]] | array:row | All rows one after the other.
+array_unique | Remove Duplicates | {} | array:[T] | each once:[T] | Keeps the first of equal elements.
+# String
+num_to_hex | Number To Hexadecimal String | 1→x | number:dbl, width:i32=1 | string:str | Filled with 0 up to the width.
+num_to_oct | Number To Octal String | 1→o | number:dbl, width:i32=1 | string:str | Filled with 0 up to the width.
+num_to_bin | Number To Binary String | 1→b | number:dbl, width:i32=1 | string:str | Filled with 0 up to the width.
+num_to_exp | Number To Exponential String | 1→e | number:dbl, precision:i32=6 | string:str | Such as 1.234000E+5.
+num_to_eng | Number To Engineering String | 1→E3 | number:dbl, precision:i32=6 | string:str | The exponent goes in steps of 3: 123.4E+3.
+hex_to_num | Hexadecimal String To Number | x→1 | string:str, offset:i32=0, default:dbl=0 | number:dbl, offset past number:i32 | Reads FF or 0xFF.
+oct_to_num | Octal String To Number | o→1 | string:str, offset:i32=0, default:dbl=0 | number:dbl, offset past number:i32 | Reads digits from 0 to 7.
+bin_to_num | Binary String To Number | b→1 | string:str, offset:i32=0, default:dbl=0 | number:dbl, offset past number:i32 | Reads 0 and 1.
+str_scan | Scan From String | %→ | input string:str, format string:str=%f, offset:i32=0 | number:dbl, text:str, numbers:[dbl], texts:[str], remaining string:str, offset past scan:i32 | Takes a text apart, such as “T=%f C, %s”. %d %f %x %s %c %[a-z]; %* leaves one out.
+str_reverse | Reverse String | cba | string:str | reversed:str | The last character first.
+str_rotate | Rotate String | bca | string:str | first char last:str | The first character goes to the end.
+str_pick | Append True/False String | T/F… | string:str=, true string:str=, false string:str=, selector:bool | output string:str | Adds one of two texts.
+str_overwrite | Replace Substring | a[b]c | string:str, substring:str, offset:i32=0, length:i32=-1 | result string:str, replaced substring:str | Puts a text in the place of another. Length −1: as long as the new one.
+# Timing
+first_call | First Call? | 1st? | | first call?:bool | True the first time this block runs since the program started.
+date_parts | Seconds To Date/Time | 🗓→ | time stamp:dbl=0, UTC?:bool=false | year:i32, month:i32, day:i32, hour:i32, minute:i32, second:dbl, day of week:i32, day of year:i32 | 0: now. Sunday is day 1 of the week.
+date_make | Date/Time To Seconds | →🗓 | year:i32=2000, month:i32=1, day:i32=1, hour:i32=0, minute:i32=0, second:dbl=0, UTC?:bool=false | time stamp:dbl | Seconds since 1904, as all times here.
+date_read | Scan Date/Time String | %→🗓 | date/time string:str, time format string:str=%Y-%m-%d %H:%M:%S, UTC?:bool=false | time stamp:dbl | Reads a date that was written down.
+# Dialog & Error
+err_make | Make Error | !+ | message:str=Something is wrong., error?:bool=true, error in:err | error out:err | An error of your own. One that comes in goes on unchanged.
+err_clear | Clear Errors | !× | error in:err | error?:bool, message:str, no error:err | Tells of the error and lets the rest go on without it.
+# Signal Measurement
+v_to_dbm | Volts To dBm | V→dBm | V rms:N | dBm:D | Power in 50 Ω.
+dbm_to_v | dBm To Volts | dBm→V | dBm:N | V rms:D | In 50 Ω.
+percent_of | Percent Of | % | x:N, y:N | 100·x/y:D | How many percent of y x is.
+# Instruments
+visa_open | VISA Open | OPEN | address:str | port:serial | Opens an instrument by its VISA address: TCPIP::192.168.0.5::INSTR, TCPIP::192.168.0.5::5025::SOCKET, USB0::…::INSTR, GPIB0::12::INSTR, a serial port, or SimInstrument. Write, Read, Flush and Close of the Serial group work on it too.
+visa_query | Query | ? | port:serial, command:str=*IDN?, timeout ms:i32=5000 | port:serial, answer:str | Sends a command and waits for the line that comes back.
+visa_query_numbers | Query Numbers | ?1.2 | port:serial, command:str=READ?, timeout ms:i32=5000 | port:serial, numbers:[dbl] | Sends a command and reads the numbers in the answer, such as “+1.2E0,3.4”.
+visa_query_block | Query Waveform | ?∿ | port:serial, command:str=CURV?, format:i32=2{U8,I8,I16 big-endian,I16 little-endian,I32 big-endian,I32 little-endian,SGL big-endian,SGL little-endian,DBL big-endian,DBL little-endian}, timeout ms:i32=10000 | port:serial, data:[dbl] | Sends a command and reads a binary block (#…), as oscilloscopes send their curves.
+visa_command | Command | ! | port:serial, command:str, check:bool=false | port:serial | Sends a command with a line feed. With “check” it then asks SYST:ERR? and gives what the instrument complains about as an error.
+visa_status | Read Status Byte | STB | port:serial | port:serial, status:i32 | The status byte of an instrument (serial poll).
+visa_clear | Device Clear | CLR | port:serial | port:serial | Ends what the instrument is doing and empties its buffers.
+visa_trigger | Assert Trigger | TRG | port:serial | port:serial | Gives the instrument its trigger.
+visa_find | Find Instruments | LIST | seconds:dbl=1 | addresses:[str] | The addresses of the serial ports, of what the VISA library sees, and of the instruments that answer on the network.
+# Network
+tcp_open | TCP Open Connection | TCP | address:str=127.0.0.1, remote port:i32=5025, timeout ms:i32=5000 | port:serial | Connects to a program or instrument on the network. Write, Read, Read Line and Close of the Serial group work on it.
+tcp_listen | TCP Listen | TCP… | local port:i32=6340, timeout ms:i32=60000 | port:serial, from:str | Waits until somebody connects to this port of this computer.
+udp_open | UDP Open | UDP | local port:i32=0 | port:serial | Opens a UDP socket. Port 0: any free one.
+udp_write | UDP Write | UDP→ | port:serial, text:str, address:str=127.0.0.1, remote port:i32=61557 | port:serial | Sends one datagram. The address 255.255.255.255 reaches everybody on the network.
+udp_read | UDP Read | →UDP | port:serial, timeout ms:i32=5000 | port:serial, text:str, address:str, from port:i32 | Waits for one datagram, and tells who sent it.
+modbus_read | Modbus Read | MB→ | port:serial, unit:i32=1, table:i32=2{Coils,Discrete inputs,Holding registers,Input registers}, address:i32=0, count:i32=1, values are:i32=0{0 to 65535,−32768 to 32767,32-bit whole,32-bit float}, low word first:bool=false, timeout ms:i32=1000 | port:serial, values:[dbl] | Reads from a PLC, drive or sensor: RTU over a serial port, TCP over TCP Open Connection with port 502. The first address is 0.
+modbus_write | Modbus Write | →MB | port:serial, unit:i32=1, table:i32=1{Coils,Holding registers}, address:i32=0, values:[dbl], values are:i32=0{0 to 65535,−32768 to 32767,32-bit whole,32-bit float}, low word first:bool=false, timeout ms:i32=1000 | port:serial | Writes coils or holding registers of a PLC or drive.
 # Constants
 c_pi | Pi | π | | π:dbl | 3.14159…
 c_2pi | 2 Pi | 2π | | 2π:dbl | A full turn in radians.
@@ -372,7 +487,7 @@ def spec(text, inputs):
     out = []
     for q in filter(None, (s.strip() for s in re.split(r", (?![^{]*\})", text))):
         name, rest = q.split(":", 1) if not q.startswith("x °") else q.split(":", 1)
-        m = re.fullmatch(r"(\{.*?\}|\[.*?\]+|[A-Za-z0-9]+)(?:=([^{]*))?(?:\{(.*)\})?", rest)
+        m = re.fullmatch(r"(\{.*?\}|(?:queue|notifier)\[T\]|\[.*?\]+|[A-Za-z0-9]+)(?:=([^{]*))?(?:\{(.*)\})?", rest)
         d = dict(name=name, type=m[1])
         if m[2] is not None: d["default"] = {"dbl": float, "i32": int, "N": float, "bool": lambda s: s == "true"}.get(m[1], str)(m[2])
         if m[3]: d["choices"] = m[3].split(",")
@@ -386,7 +501,9 @@ def blocks():
         q = line.split(" | ") if " | | " not in line else line.replace(" | | ", " |  | ").split(" | ")
         kind, title, symbol, ins, outs, about = q
         ins, outs = spec(ins, True), spec(outs, False)
-        if kind.startswith(("file_", "dlg_")): ins.append({"name": "error in", "type": "err", "default": None}); outs.append({"name": "error out", "type": "err"})
+        if kind.startswith(("file_", "dlg_", "visa_", "tcp_", "udp_", "modbus_", "queue_", "notify_", "http_")): ins.append({"name": "error in", "type": "err", "default": None}); outs.append({"name": "error out", "type": "err"})
+        for q in ins:
+            if q["type"] == "err": q.setdefault("default", None)
         out.append(dict(kind=kind, title=title, group=group, symbol=symbol, **{"in": ins, "out": outs}, help=about))
     return out
 

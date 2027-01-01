@@ -24,7 +24,7 @@ impl App {
     pub fn call(&self, op: &str, args: Value) -> Result<Value, String> {
         match op {
             "ports" => Ok(json!({
-                "serial": with(serial::LOOPBACK),
+                "serial": with(serial::LOOPBACK).into_iter().chain([crate::visa::PRETEND.to_string()]).collect::<Vec<_>>(),
                 "board": with(board::SIMULATED),
                 "python": crate::outside::pythons(),
             })),
@@ -55,7 +55,7 @@ impl App {
                 self.end();
                 *self.window.lock().unwrap() = from.into();
                 let mut now = self.current.lock().unwrap();
-                let (run, t) = Run::start(c, args["watch"].as_u64().unwrap_or(0) as u8);
+                let (run, t) = Run::start_with(c, args["watch"].as_u64().unwrap_or(0) as u8, &args["conditions"]);
                 *now = Some((run, Some(t)));
                 Ok(Value::Null)
             }
@@ -74,7 +74,15 @@ impl App {
             }
             "step" => {
                 if let Some((run, _)) = self.current.lock().unwrap().as_ref() {
-                    run.step_on();
+                    run.step_on(args["how"].as_str().unwrap_or("into"));
+                }
+                Ok(Value::Null)
+            }
+            "conditions" => {
+                // Its wires are those of the window that started the program.
+                if args["window"].as_str().is_some_and(|w| *self.window.lock().unwrap() != w) { return Ok(Value::Null) }
+                if let Some((run, _)) = self.current.lock().unwrap().as_ref() {
+                    run.set_conditions(&args["all"]);
                 }
                 Ok(Value::Null)
             }
@@ -221,7 +229,7 @@ fn snapshot(r: &Run, args: &Value) -> Value {
         s.loops.iter().enumerate().map(|(k, id)| (id.clone(), json!(r.panel.turns(k as u32)))).collect();
     let going: Vec<&String> = s.loops.iter().enumerate().filter(|(k, _)| running && r.panel.at_work(*k as u32)).map(|(_, id)| id).collect();
     let (time, cpu) = r.work();
-    let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops, "going": going });
+    let mut all = json!({ "running": running, "time": time, "cpu": cpu, "paused": r.paused(), "at": r.at(), "deep": r.deep(), "because": r.because(), "failure": r.failure(), "values": values, "charts": charts, "loops": loops, "going": going });
     if !looks.is_empty() {
         all["looks"] = looks.into();
     }

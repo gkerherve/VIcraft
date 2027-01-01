@@ -12,7 +12,11 @@ export function RunBar({ act, step }: { act: (name: string) => void; step?: bool
     <>
       <button className={`run ${broken && !running ? 'broken' : ''} ${running && !paused ? 'on' : ''}`} disabled={running && !paused} onClick={() => act(paused ? 'pause' : 'run')} data-tip={start} aria-label={start.split('|')[0]}><Icon name={broken && !running ? 'broken' : running && !paused ? 'running' : 'run'} /></button>
       <button className={`pause ${paused ? 'on' : ''}`} aria-pressed={paused} disabled={!running} onClick={() => act('pause')} data-tip="Pause|Holds the program where it is. Outputs stay as they are. Click again to go on." aria-label="Pause"><Icon name="pause" /></button>
-      {step && <button className="step" disabled={!paused} onClick={() => act('step')} data-tip="Step|While paused: runs one block, then pauses again. F10" aria-label="Step"><Icon name="step" /></button>}
+      {step && <>
+        <button className="step" disabled={!paused} onClick={() => act('step')} data-tip="Step Into|While paused: runs one block, then pauses again. Goes into loops, cases and sub-VIs. F11" aria-label="Step Into"><Icon name="step-into" /></button>
+        <button className="step" disabled={!paused} onClick={() => act('step-over')} data-tip="Step Over|While paused: runs one block with all that is in it, then pauses again. F10" aria-label="Step Over"><Icon name="step" /></button>
+        <button className="step" disabled={!paused} onClick={() => act('step-out')} data-tip="Step Out|While paused: finishes this loop, case or sub-VI, then pauses again. Shift+F11" aria-label="Step Out"><Icon name="step-out" /></button>
+      </>}
       <button className="abort" disabled={!running} onClick={() => act('abort')} data-tip="Stop|Ends the program at once. Ctrl+." aria-label="Stop"><Icon name="stop" /></button>
       {running && <div className={`working ${paused ? 'held' : ''}`} aria-hidden="true"><i /></div>}
     </>

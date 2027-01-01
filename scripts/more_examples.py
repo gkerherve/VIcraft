@@ -303,6 +303,36 @@ with p.loop("for", p.ask("n", "Readings", (20, 20, 170, 74), whole("stepper", 1,
     v = p.o("str_to_num", p.o("array_index", p.o("str_split", got, p.text(" ")), 1), 0.0); p.live(v, "c", "Read from the line", (20, 104, 560, 260), 500, ylabel="V"); p.words(got, "got", "Last line", (210, 20, 230, 74), "lcd"); vs = l.out(v, True); p.o("wait", 20)
 p.o("serial_close", end); p.show(p.fn("mean", vs), "mean", "Mean (V)", (450, 20, 130, 74), big(2)); p.save()
 
+# --- Instruments, on the pretend one
+p = B("Instruments: sweep a supply and draw its curve", "instrument-sweep"); who = p.typed("who", "Instrument", (20, 20, 330, 64), "SimInstrument", "port"); port = p.o("visa_open", who)[0]
+port, idn, _ = p.o("visa_query", port, p.text("*IDN?")); p.words(idn, "idn", "It says it is", (370, 20, 330, 64), "shown"); port = p.o("visa_command", port, p.text("*RST;OUTP ON"))[0]
+with p.loop("for", p.ask("n", "Points", (20, 104, 170, 74), whole("stepper", 2, 200, 31))) as l:
+    held = l.keep(port); v = l.i * 0.5; a = p.o("visa_command", held, p.join(p.text("VOLT "), p.o("num_to_str", v, 3)), True)[0]; b, amps, _ = p.o("visa_query_numbers", a, p.text("MEAS:CURR?")); i = p.o("array_index", amps, 0) * 1000.0; end = l.then(held, b); p.live(i, "now", "Current as it comes (mA)", (210, 104, 490, 170), 200, ylabel="mA"); p.o("wait", 30); vs, cs = l.out(v, True), l.out(i, True)
+end = p.o("visa_command", end, p.text("OUTP OFF"))[0]; p.o("serial_close", end); p.plot(p.o("bundle", vs, cs), "iv", "Current against voltage", (20, 290, 680, 270), xlabel="Voltage (V)", ylabel="Current (mA)"); p.save()
+
+p = B("Instruments: an oscilloscope, live", "instrument-scope"); who = p.typed("who", "Instrument", (20, 20, 330, 64), "SimInstrument", "port"); port = p.o("visa_open", who)[0]; port = p.o("visa_command", port, p.text("VOLT 4;OUTP ON"))[0]; hz = p.ask("hz", "Signal (Hz)", (20, 104, 170, 170), num("knob", 50, 1000, 300))
+with p.loop("while") as l:
+    held = l.keep(port); a = p.o("visa_command", held, p.join(p.text("FREQ "), p.o("num_to_str", l.into(hz), 1)))[0]; b, y, _ = p.o("visa_query_block", a, p.text("CURV?"), 2); mv = y / 1000.0; p.plot(mv, "g", "Screen", (210, 104, 490, 300), "graph", xlabel="Sample", ylabel="V"); p.show(p.fn("sig_rms", mv), "rms", "RMS (V)", (20, 290, 170, 74), big(3)); p.stop(l, (570, 20, 130, 64), 100); end = l.then(held, b)
+p.o("serial_close", end); p.save()
+
+# --- Queues and control
+p = B("Basics: two loops and a queue", "basics-queue"); q = p.o("queue_obtain", p.o("num_const", props=dict(value=0.0, rep="dbl")), label="One queue for both loops")[0]
+with p.loop("while") as l:
+    held = l.into(q); v = p.fn("sin", l.i * 0.06) + p.o("random") * 0.6; p.show(v, "raw", "Measured", (20, 20, 150, 74), big(2)); put = p.o("queue_put", held, v, label="Puts each value in")[0]; p.stop(l, (350, 20, 130, 64), 20); done = l.out(put)
+p.o("queue_release", done, label="Ends the other loop too")
+with p.loop("while") as l:
+    _, v, _, err = p.o("queue_get", l.into(q), label="Waits for the next one"); end = p.o("error_status", err)[0]; p.wire(end, f"{l.id}.stop", l.id)
+    last = l.keep(0.0); now = p.pick(last, end, v); l.then(last, now); p.live(p.o("pt_low", now, 0.3), "trace", "Filtered, in a loop of its own", (20, 104, 680, 300), ylabel="Value", min=-1.5, max=1.8, auto=False); p.show(l.i, "n", "Handled", (190, 20, 140, 74), big(0))
+p.N[[n["id"] for n in p.N].index(l.id)]["label"] = "Handles them, at its own pace"
+p.save()
+
+p = B("Simulation: PID holds an oven at its temperature", "sim-pid")
+with p.loop("while") as l:
+    want = p.ask("want", "Set to (°C)", (20, 20, 190, 190), num("knob", 20, 200, 120)); kc = p.ask("kc", "Gain Kc", (20, 220, 190, 74), num("stepper", 0, 50, 4)); ti = p.ask("ti", "Ti (min)", (20, 304, 190, 74), num("stepper", 0, 10, 0.2, format="fixed", digits=2)); td = p.ask("td", "Td (min)", (20, 388, 190, 74), num("stepper", 0, 1, 0.0, format="fixed", digits=2))
+    t = l.keep(20.0); heat = p.o("pid", want, t, kc, ti, td, 0, 100, 0.5, label="0 to 100 % of heat")[0]; door = p.flip("door", "Door open", (230, 20, 130, 74)); loss = (t - 20.0) * p.pick(0.05, door, 0.015)
+    l.then(t, t + (heat * 0.05 - loss) * 0.5); p.show(t, "t", "Oven (°C)", (380, 20, 150, 74), big(1)); p.show(heat, "heat", "Heat (%)", (550, 20, 150, 74), big(0)); p.o("chart", p.pair(want, t, heat), id="trace", label="Half a second each turn", props=dict(history=600, auto=True, min=0, max=200, names="Set, Oven, Heat (%)"), panel=(230, 104, 620, 358)); p.stop(l, (720, 20, 130, 64), 30)
+p.save()
+
 # --- NI-DAQmx, on the pretend device
 p = B("NI-DAQmx: voltages on two channels, live", "daqmx-live"); ch = p.typed("ch", "Channels", (20, 20, 230, 64), "SimDev1/ai0:1"); rate = p.ask("rate", "Samples a second", (270, 20, 200, 64), num("stepper", 10, 100000, 1000)); t = p.o("daq_ai", ch, -10, 10)[0]
 t = p.o("daq_start", p.o("daq_timing", t, rate, 1000, 1)[0])[0]

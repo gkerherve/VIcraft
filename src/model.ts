@@ -156,18 +156,23 @@ export const colours: Record<string, string> = { ...plain }
 /** A theme may bring its own colours of wires; without any they are VIcraft's. */
 export const paint = (theirs?: Record<string, string>) => void Object.assign(colours, plain, theirs)
 export const words: Record<string, string> = {
-  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'serial port', board: 'Arduino', task: 'DAQmx task', img: 'image',
+  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'instrument or port', board: 'Arduino', task: 'DAQmx task', img: 'image',
   N: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
 }
+/** What is in a queue or a notifier ("queue[dbl]"). */
+export const queueOf = (t?: string) => t?.match(/^(?:queue|notifier)\[(.*)\]$/)?.[1]
 /** A type as the engine writes it ("[dbl]") in words. */
 export function typeName(t: string): string {
   if (t.startsWith('[')) return `array of ${typeName(t.slice(1, -1))}`
   if (t.startsWith('{')) return 'cluster'
+  const of = queueOf(t)
+  if (of) return `${t.startsWith('q') ? 'queue' : 'notifier'} of ${typeName(of)}`
   return words[t] ?? 'any type'
 }
 export function look(type: string | undefined): { colour: string; width: number } {
   if (!type) return { colour: '#555b66', width: 1.6 }
   if (type.startsWith('{')) return { colour: '#8a5a2b', width: 3 }
+  if (queueOf(type)) return { colour: '#0b6e5a', width: 2.4 }
   const depth = type.match(/^\[*/)![0].length
   return { colour: colours[type.replace(/[[\]]/g, '')] ?? '#8a5a2b', width: 1.8 + depth * 1.8 }
 }

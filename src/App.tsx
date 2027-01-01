@@ -28,15 +28,16 @@ import { type Wish, hearStart, reply, seenNews, startWindow, wanted, wish } from
 import { onDrop } from './dropLink'
 import { StatusBar } from './StatusBar'
 import { Palette, PaletteLink, findTool } from './Toolbars'
-import { abort, goToProblem, say, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, fitWindows, undo, use } from './store'
+import { abort, goToProblem, say, check, closeProgram, openEmpty, openPath, closeSub, createSub, pause, connectWindows, dirty, showOther, edit, findPorts, saveAsVI, get, load, newProgram, open, quietly, quit, redo, run, save, set, step, setHighlight, toggleGrid, toggleHelp, togglePalette, toggleRetain, fitWindows, undo, use } from './store'
 
 function Toolbar() {
-  const highlight = use((s) => s.highlight), of = use((s) => s.of)
+  const highlight = use((s) => s.highlight), retain = use((s) => s.retain), of = use((s) => s.of)
   const name = use((s) => s.doc.name), changed = use(dirty), past = use((s) => s.past.length), future = use((s) => s.future.length)
   return (
     <header>
       <RunBar act={act} step />
       <button className={highlight ? 'on bulb' : ''} aria-pressed={highlight} onClick={() => setHighlight(!highlight)} data-tip="Highlight execution|Runs slowly, and shows each value travel along its wire. The lamp is lit while it is on." aria-label="Highlight execution"><Icon name="light" /></button>
+      <button className={retain ? 'on' : ''} aria-pressed={retain} onClick={toggleRetain} data-tip="Retain wire values|Keeps the last value of each wire. After a run, rest the pointer on a wire to see it, or set a probe." aria-label="Retain wire values"><Icon name="retain" /></button>
       <hr />
       <button onClick={undo} disabled={!past} data-tip="Undo|Ctrl+Z" aria-label="Undo"><Icon name="undo" /></button>
       <button onClick={redo} disabled={!future} data-tip="Redo|Ctrl+Shift+Z" aria-label="Redo"><Icon name="redo" /></button>
@@ -97,7 +98,7 @@ const acts: Record<string, () => void> = {
   'clean-up': () => { edit(cleanUp); requestAnimationFrame(() => zoom(0)) },
   align: () => edit(align), 'clean-align': () => { edit((d) => align(cleanUp(d))); requestAnimationFrame(() => zoom(0)) },
   examples: () => { const s = document.querySelector<HTMLSelectElement>('footer select'); s?.focus(); try { s?.showPicker() } catch { /* an old browser: it has the focus */ } },
-  grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step, run, pause, abort, highlight: () => setHighlight(!get().highlight),
+  grid: toggleGrid, palette: togglePalette, help: () => toggleHelp(), step: () => void step('into'), 'step-over': () => void step('over'), 'step-out': () => void step('out'), retain: toggleRetain, run, pause, abort, highlight: () => setHighlight(!get().highlight),
   'zoom-in': () => zoom(1.25), 'zoom-out': () => zoom(1 / 1.25), 'zoom-all': () => zoom(0),
   build: () => set({ building: true }), 'project-new': () => void newProject().catch(say), 'project-open': () => void pickProject().catch(say),
   start: () => void showStart(), news: () => void showStart(true),
@@ -151,7 +152,8 @@ function keys(e: KeyboardEvent) {
     return act(name)
   }
   if (typing()) return
-  if (k === 'f10') return e.preventDefault(), act('step')
+  if (k === 'f10') return e.preventDefault(), act('step-over')
+  if (k === 'f11') return e.preventDefault(), act(e.shiftKey ? 'step-out' : 'step')
   if (role === 'diagram' && !e.altKey && toolKey(k)) return
   // Tab goes through the tools, as in LabVIEW.
   if (k === 'tab' && role === 'diagram' && !get().menu) return e.preventDefault(), nextTool(e.shiftKey ? -1 : 1)

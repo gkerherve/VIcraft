@@ -3,7 +3,7 @@
 import { parts } from './clusters'
 import * as E from './edit'
 import type { Entry } from './entries'
-import { type Doc, type Node, type Port, type Term, type Wire, home, inputs, isLocal, isStructure, outputs, route, same, size, spec, terms } from './model'
+import { type Doc, type Node, type Port, type Term, type Wire, home, inputs, isLocal, isStructure, outputs, queueOf, route, same, size, spec, terms } from './model'
 import { portsOf } from './subvi'
 import { layWires } from './tidy'
 
@@ -12,7 +12,7 @@ const item = (t: string) => (t.startsWith('[') ? t.slice(1, -1) : undefined)
 const leaf = (t: string) => t.slice(depth(t), t.length - depth(t))
 const isNum = (t: string) => ['dbl', 'i32'].includes(leaf(t))
 /** A connection, not a value. */
-const isLink = (t: string) => ['err', 'serial', 'board', 'task', 'img'].includes(leaf(t))
+const isLink = (t: string) => ['err', 'serial', 'board', 'task', 'img'].includes(leaf(t)) || !!queueOf(t)
 const reshaped = (t: string, to: string) => '['.repeat(depth(t)) + to + ']'.repeat(depth(t))
 /** Numbers turn into each other, also in arrays of the same shape. */
 const alike = (a: string, b: string): boolean => a === b || (isNum(a) && isNum(b) && depth(a) === depth(b)) || (parts(a).length > 0 && parts(a).length === parts(b).length && parts(a).every((p, k) => alike(p.type, parts(b)[k].type)))
@@ -24,6 +24,8 @@ export function takes(want: string, have: string): boolean {
     case 'any': case 'local': case 'prop': return true
     case 'T': return true
     case '[T]': case '[any]': return depth(have) > 0
+    case '[[T]]': return depth(have) > 1
+    case 'queue[T]': case 'notifier[T]': return !!queueOf(have) && have[0] === want[0]
     case 'N': case 'rep': return isNum(have) && (want === 'N' || !depth(have))
     case 'L': return leaf(have) === 'bool'
     case 'E': return isNum(have) || ['bool', 'str'].includes(leaf(have))
@@ -40,7 +42,8 @@ export function takes(want: string, have: string): boolean {
 }
 /** What an output of type `out` gives when only the input of type `want` is wired, and to `have`. */
 function gives(out: string, want: string, have: string): string | null {
-  const one = want === 'T' ? have : want === '[T]' ? item(have) : undefined
+  const one = want === 'T' ? have : want === '[T]' ? item(have) : want === 'queue[T]' || want === 'notifier[T]' ? queueOf(have) : want === '[[T]]' ? item(item(have) ?? '') : undefined
+  if (out === 'queue[T]' || out === 'notifier[T]') return out === want ? have : one === undefined ? null : out.replace('T', one)
   if (out === 'T') return one ?? null
   if (out === '[T]') return one === undefined ? null : `[${one}]`
   if (out === 'same') return want === 'cluster' ? have : null
