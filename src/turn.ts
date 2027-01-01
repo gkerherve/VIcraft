@@ -2,22 +2,24 @@
 // text, or either into any other thing of the Front Panel, where it stands.
 import { blank, isCluster } from './clusters'
 import * as E from './edit'
+import { readComplex, realOf } from './complex'
 import { type Entry, entries } from './entries'
 import { insert, takes } from './insert'
 import { isList } from './lists'
 import { type Doc, type Node, type Props, isConst, isLocal, route, spec, wireType } from './model'
 
 export type As = 'control' | 'indicator' | 'const'
-export type Scalar = 'dbl' | 'i32' | 'bool' | 'str'
+export type Scalar = 'dbl' | 'i32' | 'cdb' | 'bool' | 'str'
 const base = (kind: string) => kind.match(/^(num|bool|str|array|cluster)_(control|indicator|const)$/)?.[1]
 export const asWhat = (n: Node): As | undefined => (base(n.kind) ? (n.kind.split('_')[1] as As) : undefined)
 /** Of a single value; not of arrays and clusters. */
-export const scalarOf = (n: Node): Scalar | undefined => (({ num: n.props.rep === 'i32' ? 'i32' : 'dbl', bool: 'bool', str: 'str' }) as Record<string, Scalar>)[base(n.kind) ?? '']
+export const scalarOf = (n: Node): Scalar | undefined => (({ num: n.props.rep === 'i32' || n.props.rep === 'cdb' ? n.props.rep : 'dbl', bool: 'bool', str: 'str' }) as Record<string, Scalar>)[base(n.kind) ?? '']
 
 /** The same value as another type, as far as it has a meaning there. */
-function valueAs(v: any, to: Scalar) {
+export function valueAs(v: any, to: Scalar) {
   if (to === 'str') return v === undefined || v === null ? '' : v === true ? 'True' : v === false ? 'False' : String(v)
-  const q = v === true ? 1 : v === false ? 0 : typeof v === 'string' ? (/^\s*true\s*$/i.test(v) ? 1 : Number(v.trim().replace(',', '.')) || 0) : Number(v) || 0
+  if (to === 'cdb') return readComplex(typeof v === 'boolean' ? String(+v) : String(v ?? 0)) ?? '0 + 0i'
+  const q = typeof v === 'string' && /[ij]\s*$/i.test(v) && readComplex(v) ? realOf(v) : v === true ? 1 : v === false ? 0 : typeof v === 'string' ? (/^\s*true\s*$/i.test(v) ? 1 : Number(v.trim().replace(',', '.')) || 0) : Number(v) || 0
   return to === 'bool' ? q !== 0 : to === 'i32' ? Math.round(q) : q
 }
 /** What stays when the kind changes: its look, and what it is set to. */
@@ -26,7 +28,7 @@ const kept = (p: Props, names: string[]) => Object.fromEntries(names.filter((k) 
 /** Between two types, the block that turns one into the other. */
 const between = (from: string, to: string) => {
   const num = (t: string) => t === 'dbl' || t === 'i32'
-  const kind = num(from) && to === 'str' ? 'num_to_str' : from === 'str' && num(to) ? 'str_to_num' : from === 'bool' && num(to) ? 'bool_to_num' : undefined
+  const kind = from === 'cdb' && to === 'str' ? 'cpx_write' : from === 'str' && to === 'cdb' ? 'cpx_read' : num(from) && to === 'str' ? 'num_to_str' : from === 'str' && num(to) ? 'str_to_num' : from === 'bool' && num(to) ? 'bool_to_num' : undefined
   return kind && entries.find((e) => e.kind === kind)
 }
 
@@ -83,8 +85,8 @@ export function turn(doc: Doc, id: string, as: As, types: Record<string, string>
 export function retype(doc: Doc, id: string, to: Scalar, types: Record<string, string> = {}): Doc {
   const n = doc.nodes.find((q) => q.id === id), now = n && scalarOf(n)
   if (!n || !now || now === to) return doc
-  const num = to === 'dbl' || to === 'i32'
-  const props: Props = { ...(num && base(n.kind) === 'num' ? n.props : kept(n.props, isConst(n) ? [] : ['skin', 'tone'])), ...(num ? { rep: to } : {}), ...(n.props.value !== undefined ? { value: valueAs(n.props.value, to) } : {}) }
+  const num = to === 'dbl' || to === 'i32' || to === 'cdb'
+  const props: Props = { ...(num && base(n.kind) === 'num' ? n.props : kept(n.props, isConst(n) ? [] : ['skin', 'tone'])), ...(num ? { rep: to } : {}), ...(to === 'cdb' && !isConst(n) ? { style: 'numeric' } : {}), ...(n.props.value !== undefined ? { value: valueAs(n.props.value, to) } : {}) }
   return into(doc, id, `${num ? 'num' : to}_${asWhat(n)}`, props, types)
 }
 /** Any other control or indicator in its place, with its name. */

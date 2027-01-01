@@ -3,6 +3,7 @@ import { propTitle } from './looks'
 import { given } from './events'
 import { isShape } from './pictures'
 import list from '../engine/catalogue.json'
+import { signature } from './dll'
 import { byName, chosen, inShort } from './clusters'
 import { toLine } from './lists'
 
@@ -56,7 +57,9 @@ export const isLocal = (n: { kind: string }) => /^(local|prop)_/.test(n.kind)
 export const isProp = (n: { kind: string }) => n.kind.startsWith('prop_')
 export const localName = (n: { kind: string; label: string; props: Props }) => (n.label || 'choose…') + (isProp(n) ? ` ▸ ${propTitle(n.props.prop)}` : '')
 /** Has a text of its own, and inputs and outputs that the user names: `props.ins`, `props.outs`. */
-export const isCoded = (n: { kind: string }) => n.kind === 'formula_node' || n.kind === 'python_node'
+export const isCoded = (n: { kind: string }) => n.kind === 'formula_node' || n.kind === 'python_node' || n.kind === 'dll_node'
+/** Its inputs and outputs follow from the text. */
+const isCall = (n: { kind: string }) => n.kind === 'dll_node'
 /** Their rows, from the top. */
 export const codeRow = 22, codeTop = 18
 const own = (n: Node, side: 'in' | 'out'): Port[] => (n.props[side === 'in' ? 'ins' : 'outs'] ?? []).map((label: string, k: number) => ({ name: `${side} ${k}`, label: label || 'no name yet', type: n.kind === 'formula_node' ? 'N' : side === 'out' ? n.props.types?.[k] ?? 'dbl' : 'any' }))
@@ -70,6 +73,7 @@ export function inputs(n: Node): Port[] {
   if (n.kind === 'subvi') return n.ports?.in ?? []
   const s = spec(n.kind)
   if (n.kind === 'bundle_name') return [...s.in, ...named(n)]
+  if (isCall(n)) return [s.in[0], ...signature(String(n.props.code ?? '')).in, s.in[1]]
   if (isCoded(n)) return [...own(n, 'in'), ...s.in]
   if (!s.grow) return s.in
   const type = n.kind === 'str_concat' ? 'str' : n.kind === 'bundle' || n.kind === 'str_format' ? 'any' : n.kind === 'index_bundle' ? '[any]' : 'T'
@@ -79,6 +83,7 @@ export const wireType = (n: Node, port: string, dir: 'in' | 'out') => (dir === '
 export function outputs(n: Node): Port[] {
   if (n.kind === 'subvi') return n.ports?.out ?? []
   if (n.kind === 'unbundle_name') return named(n)
+  if (isCall(n)) return [...signature(String(n.props.code ?? '')).out, ...spec(n.kind).out]
   if (isCoded(n)) return [...own(n, 'out'), ...spec(n.kind).out]
   if (n.kind === 'unbundle') return Array.from({ length: n.props.n ?? 2 }, (_, k) => ({ name: `element ${k}`, type: `#${k}` }))
   return spec(n.kind).out
@@ -94,7 +99,7 @@ export function size(n: Node): { w: number; h: number } {
   if (n.kind === 'array_const') return { w: Math.min(220, Math.max(40, toLine(n.props.value).length * 7.2 + 28)), h: 22 }
   if (n.kind === 'str_const') return { w: Math.min(220, Math.max(48, String(n.props.value ?? '').length * 7.2 + 16)), h: 22 }
   if (n.kind === 'cluster_const') return { w: Math.min(240, Math.max(48, inShort(n.props.type, n.props.value).length * 7.4 + 44)), h: 22 }
-  if (isCoded(n)) return { w: Math.max(180, n.w ?? 300), h: Math.max(84, n.h ?? 150, Math.max(inputs(n).length, outputs(n).length) * codeRow + 14) }
+  if (isCoded(n)) return { w: Math.max(180, n.w ?? 300), h: Math.max(84, n.h ?? (isCall(n) ? 96 : 150), Math.max(inputs(n).length, outputs(n).length) * codeRow + 14) }
   if (isLocal(n)) return { w: Math.round(Math.min(260, localName(n).length * 6.8 + 32)), h: 22 }
   const rows = Math.max(inputs(n).length, outputs(n).length)
   if (rowed(n)) return { w: Math.round(Math.min(200, Math.max(56, ...chosen(n).map((t) => (t || '?').length * 6.8 + 18)))), h: Math.max(1, rows) * rowHigh }
@@ -151,28 +156,40 @@ export function terms(n: Node, frame = n.show ?? 0): Term[] {
 export const tunnelLow = (q: Tunnel) => (q.when ? 14 : 18 * (q.more ?? 0))
 export const tunnelY = (n: Node, q: Tunnel) => Math.max(14, Math.min(size(n).h - 14 - tunnelLow(q), q.y))
 
-const plain = { dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12', img: '#3a4a9c' }
+const plain = { dbl: '#e2700a', i32: '#1b5fd0', bool: '#138a3c', str: '#cf3595', err: '#94821a', serial: '#7b41b3', board: '#0a8790', task: '#8a4a12', img: '#3a4a9c', cdb: '#b8450a', variant: '#6b2f8f' }
 export const colours: Record<string, string> = { ...plain }
 /** A theme may bring its own colours of wires; without any they are VIcraft's. */
 export const paint = (theirs?: Record<string, string>) => void Object.assign(colours, plain, theirs)
 export const words: Record<string, string> = {
-  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'instrument or port', board: 'Arduino', task: 'DAQmx task', img: 'image',
-  N: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
+  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'instrument or port', board: 'Arduino', task: 'DAQmx task', img: 'image', cdb: 'CDB complex number', variant: 'variant',
+  N: 'number', K: 'number, text or other key', C: 'complex number', R: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
 }
 /** What is in a queue or a notifier ("queue[dbl]"). */
 export const queueOf = (t?: string) => t?.match(/^(?:queue|notifier)\[(.*)\]$/)?.[1]
+/** Key and value of a map ("map[str,dbl]"); a set has only a key. */
+export function heldBy(t?: string): { key: string; value?: string } | undefined {
+  const m = t?.match(/^(map|set)\[(.*)\]$/)
+  if (!m) return
+  if (m[1] === 'set') return { key: m[2] }
+  // The comma that is not inside another type.
+  let deep = 0, quoted = false
+  for (let k = 0; k < m[2].length; k++) { const c = m[2][k]; if (c === '"') quoted = !quoted; if (quoted) continue; if ('[{'.includes(c)) deep++; if (']}'.includes(c)) deep--; if (c === ',' && !deep) return { key: m[2].slice(0, k), value: m[2].slice(k + 1) } }
+}
 /** A type as the engine writes it ("[dbl]") in words. */
 export function typeName(t: string): string {
   if (t.startsWith('[')) return `array of ${typeName(t.slice(1, -1))}`
   if (t.startsWith('{')) return 'cluster'
   const of = queueOf(t)
   if (of) return `${t.startsWith('q') ? 'queue' : 'notifier'} of ${typeName(of)}`
+  const held = heldBy(t)
+  if (held) return held.value === undefined ? `set of ${typeName(held.key)}` : `map from ${typeName(held.key)} to ${typeName(held.value)}`
   return words[t] ?? 'any type'
 }
 export function look(type: string | undefined): { colour: string; width: number } {
   if (!type) return { colour: '#555b66', width: 1.6 }
   if (type.startsWith('{')) return { colour: '#8a5a2b', width: 3 }
   if (queueOf(type)) return { colour: '#0b6e5a', width: 2.4 }
+  if (heldBy(type)) return { colour: type[0] === 'm' ? '#7a5c00' : '#4e6b12', width: 3 }
   const depth = type.match(/^\[*/)![0].length
   return { colour: colours[type.replace(/[[\]]/g, '')] ?? '#8a5a2b', width: 1.8 + depth * 1.8 }
 }

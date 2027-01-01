@@ -297,6 +297,7 @@ export function freshLabel(d: Doc, n: Node) {
 export function panelSize(n: Node): { w: number; h: number } {
   if (n.kind === 'chart' || n.kind.endsWith('graph')) return { w: 420, h: 240 }
   if (n.kind === 'img_view') return { w: 420, h: 340 }
+  if (n.kind === 'any_indicator') return { w: 200, h: 130 }
   if (n.kind === 'array_control') return { w: 130, h: 170 }
   if (n.kind.startsWith('cluster_')) return { w: 230, h: 40 + 34 * Math.max(3, parts(n.props.type).length) }
   const shape = sizeOf(n.kind, n.props.style ?? 'shown')

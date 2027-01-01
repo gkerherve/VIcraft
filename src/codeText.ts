@@ -1,6 +1,7 @@
 // The texts of the Formula Node and the Python Node: colours and indents.
 const words = { formula_node: 'if else for while do switch case default break continue float float32 float64 int int8 int16 int32 uint8 uint16 uint32 uInt8 uInt16 uInt32 pi',
-  python_node: 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda None nonlocal not or pass raise return True False try while with yield' } as Record<string, string>
+  python_node: 'and as assert async await break class continue def del elif else except finally for from global if import in is lambda None nonlocal not or pass raise return True False try while with yield',
+  dll_node: 'void int unsigned signed long short char float double bool const size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t BOOL BYTE WORD DWORD HANDLE extern' } as Record<string, string>
 
 /** The text in pieces, each with what it is: '' for nothing special. */
 export function pieces(kind: string, text: string): [string, string][] {

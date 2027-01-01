@@ -35,7 +35,7 @@ impl Graph<'_> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Op {
     Fun(Fun),
-    ToDbl, ToI32, /// What an open serial port is called.
+    ToDbl, ToI32, ToCpx, /// What an open serial port is called.
     PortName,
     Wait, Metronome, Tick, Time,
     /// Generate User Event.
@@ -55,6 +55,8 @@ pub enum Op {
     Point(u32, u32),
     /// A place in memory, for local variables in a sub-VI.
     Look(u32), Put(u32),
+    /// Changes a map or a set; true: nobody else reads what it was, so it is changed in place.
+    Hold(crate::maps::Act, bool),
     /// A graph's cursor: the list of them, what the graph shows, which one (or the active one), which of its numbers.
     CursorGet(u32, u32, i8, u8), CursorSet(u32, u32, i8, u8),
 }
@@ -73,6 +75,8 @@ pub enum Dev {
     Camera(u32), CameraClose,
     /// One of `Compiled::pythons`; System Exec.
     Python(u32), Exec,
+    /// One of `Compiled::calls`: a function of a shared library.
+    Dll(u32),
     /// A queue or a notifier, and which node asks.
     Queue(crate::queue::Act, u32),
     /// The web; true: something is sent.
@@ -237,6 +241,7 @@ pub struct Compiled {
     pub panel: PanelSpec,
     pub scripts: Vec<crate::script::Script>,
     pub pythons: Vec<crate::outside::Text>,
+    pub calls: Vec<crate::dll::Call>,
     /// Nodes with a breakpoint.
     pub stops: Vec<u32>,
     /// Nodes that are in a sub-VI, and its name.
@@ -534,7 +539,7 @@ impl Builder<'_> {
             return Some(slot);
         }
         self.report.coerced.push(format!("{}:{port}", self.g.nodes[node].id));
-        let op = if name { Op::PortName } else if *want.leaf() == Type::I32 { Op::ToI32 } else { Op::ToDbl };
+        let op = if name { Op::PortName } else if *want.leaf() == Type::I32 { Op::ToI32 } else if *want.leaf() == Type::Cpx { Op::ToCpx } else { Op::ToDbl };
         let out = b.slot(want.blank(), u32::MAX, Some(b.steps.len()));
         b.steps.push(Step { op, ins: [slot].into(), out: [out].into(), blank: [].into(), node: node as u32, caught: false, heavy: false });
         Some(out)
@@ -632,8 +637,8 @@ impl Builder<'_> {
                 (Some(s), _) => s,
                 (None, _) if self.g.feed.contains_key(&(k, port.name.clone(), 0)) => 0, // broken upstream
                 (None, Some(v)) => {
-                    let t = Type::parse(&port.ty).unwrap();
-                    b.slot(Value::from_json(&t, n.inputs.get(&port.name).unwrap_or(v)), u32::MAX, None)
+                    // One of any type stays empty.
+                    b.slot(Type::parse(&port.ty).map_or(Value::Empty, |t| Value::from_json(&t, n.inputs.get(&port.name).unwrap_or(v))), u32::MAX, None)
                 }
                 // An indicator that nothing writes to is not a mistake.
                 (None, None) if expand::is_output(&n.kind) => {
@@ -680,7 +685,7 @@ impl Builder<'_> {
         let p = &mut self.done.panel;
         let ty = types::held(self.g, &self.types.source, k);
         match n.kind.as_str() {
-            "num_indicator" => Op::ShowNum(p.num(&n.id, 0.0)),
+            "num_indicator" if n.text("rep") != "cdb" => Op::ShowNum(p.num(&n.id, 0.0)),
             "bool_indicator" => Op::ShowBool(p.flag(&n.id, false)),
             "chart" => Op::Chart(p.chart(&n.id, n.num("history", 1024.0))),
             kind => {
@@ -804,12 +809,23 @@ impl Builder<'_> {
                 self.done.pythons.push(crate::outside::Text { code: n.text("code").into(), ins, outs, python: n.text("python").into(), folder: n.text("folder").into() });
                 Op::Dev(Dev::Python(self.done.pythons.len() as u32 - 1))
             }
+            "dll_node" => {
+                match crate::dll::Call::read(n.text("code")) {
+                    Ok(c) => self.done.calls.push(c),
+                    Err(e) => { self.bad.push(at(n, e)); return Op::Tick }
+                }
+                Op::Dev(Dev::Dll(self.done.calls.len() as u32 - 1))
+            }
             "formula_node" => {
                 match types::script(self.g, &self.types.source, k) {
                     Ok(s) => self.done.scripts.push(s),
                     Err(e) => self.bad.push(at(n, e)),
                 }
                 Op::Script(self.done.scripts.len().max(1) as u32 - 1)
+            }
+            q if let Some(a) = crate::maps::Act::of(q) => {
+                let from = self.g.feed.get(&(k, if q.starts_with("map") { "map" } else { "set" }.to_string(), 0)).map(|f| &f.source);
+                Op::Hold(a, from.is_some_and(|s| !self.g.nodes[s.0].kind.ends_with("_const") && self.g.feed.values().filter(|f| f.source == *s).count() == 1))
             }
             "metronome" => Op::Metronome,
             "tick" => Op::Tick,
@@ -819,6 +835,11 @@ impl Builder<'_> {
             "http_post" => Op::Dev(Dev::Http(true)),
             "stop_all" => Op::End,
             "time" => Op::Time,
+            "num_control" if n.text("rep") == "cdb" => {
+                let v = Value::from_json(&Type::Cpx, n.props.get("value").unwrap_or(&serde_json::Value::Null));
+                p.lists.push((n.id.clone(), Type::Cpx));
+                Op::ReadVal(p.val(&n.id, v, Draw::Plain))
+            }
             "num_control" if n.text("rep") == "i32" => Op::ReadInt(p.num(&n.id, n.num("value", 0.0))),
             "num_control" => Op::ReadNum(p.num(&n.id, n.num("value", 0.0))),
             "bool_control" if n.text("action") == "latch" => Op::Latch(p.flag(&n.id, false)),

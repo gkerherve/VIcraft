@@ -50,6 +50,14 @@ fn every_block_runs_by_itself() {
             "[i32]" => ("array_const", json!({"type": "[i32]", "value": [65, 66]})),
             "[bool]" => ("array_const", json!({"type": "[bool]", "value": [true, false]})),
             "[str]" => ("array_const", json!({"type": "[str]", "value": ["a", "b"]})),
+            "cdb" => ("num_const", json!({"value": "3 - 4i", "rep": "cdb"})),
+            "[cdb]" => ("array_const", json!({"type": "[dbl]", "value": [1.0, 2.0, 0.0, 4.0]})),
+            "K" => ("num_const", json!({"value": 2.0, "rep": "dbl"})),
+            "[K]" => ("array_const", json!({"type": "[dbl]", "value": [3.0, 1.0, 2.0, 5.0, 4.0]})),
+            "any" if kind.starts_with("variant_") => ("str_const", json!({"value": "x"})),
+            "map[K,T]" => ("map_build", json!({})),
+            "set[K]" => ("set_build", json!({})),
+            "variant" => ("variant_make", json!({})),
             _ => return None,
         });
         let ins = s["in"].as_array().unwrap();
@@ -72,7 +80,14 @@ fn every_block_runs_by_itself() {
                 _ => feed(p["type"].as_str().unwrap()).unwrap(),
             };
             nodes.push(node(format!("c{k}"), from, props));
-            wires.push(json!({"id": format!("w{k}"), "parent": null, "frame": 0, "from": {"node": format!("c{k}"), "port": "value"}, "to": {"node": "it", "port": p["name"]}}));
+            // A map, a set or a variant is made first.
+            let made: &[&str] = match from { "map_build" => &["keys", "values"], "set_build" => &["elements"], "variant_make" => &["value"], _ => &[] };
+            for (j, q) in made.iter().enumerate() {
+                nodes.push(node(format!("c{k}m{j}"), "array_const", json!({"type": "[dbl]", "value": [3.0, 1.0, 2.0, 5.0, 4.0]})));
+                wires.push(json!({"id": format!("w{k}m{j}"), "parent": null, "frame": 0, "from": {"node": format!("c{k}m{j}"), "port": "value"}, "to": {"node": format!("c{k}"), "port": q}}));
+            }
+            let port = match from { "map_build" => "map", "set_build" => "set", "variant_make" => "variant", _ => "value" };
+            wires.push(json!({"id": format!("w{k}"), "parent": null, "frame": 0, "from": {"node": format!("c{k}"), "port": port}, "to": {"node": "it", "port": p["name"]}}));
         }
         let app = App::default();
         app.call("run", json!({"program": {"format": "vicraft", "version": 1, "name": kind, "nodes": nodes, "wires": wires}})).unwrap_or_else(|e| panic!("{kind}: {e}"));

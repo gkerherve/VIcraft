@@ -412,3 +412,22 @@ fn the_blocks_of_ni_vision() {
     assert_eq!(items(&first[4]).len(), 4);
     assert_eq!(do_("rgb_to_color", &[("R", i(255)), ("G", i(128)), ("B", i(1))])[0], i(0xff8001));
 }
+
+/// Against the plain way, on values that repeat and on values that do not.
+#[test]
+fn the_median_is_the_middle_one() {
+    for (w, h) in [(17usize, 11usize), (1, 9), (9, 1), (100, 90)] {
+        for flat in [false, true] {
+            let m = grey(w, h, |x, y| { let v = (x * 7919.0 + y * 104729.0) % 9973.0; if flat { v % 5.0 } else { v } });
+            for size in [1, 3, 5, 9, 31] {
+                let got = do_("img_median", &[("image", m.clone()), ("width", i(size))]).remove(0);
+                let (p, r) = (pic(&m), size as usize / 2);
+                for y in 0..h { for x in 0..w {
+                    let mut all: Vec<f32> = (y.saturating_sub(r)..=(y + r).min(h - 1)).flat_map(|b| (x.saturating_sub(r)..=(x + r).min(w - 1)).map(move |a| (a, b))).map(|(a, b)| p.px[b * w + a]).collect();
+                    all.sort_by(f32::total_cmp);
+                    assert_eq!(pic(&got).px[y * w + x], all[all.len() / 2], "{w} {h} {size} {x} {y}");
+                } }
+            }
+        }
+    }
+}

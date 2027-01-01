@@ -4,7 +4,8 @@ import * as E from './edit'
 import { type Part, blank, byName, chosen, clusterOf, fresh, isCluster, kinds, parts } from './clusters'
 import { convert, fromLine, isList, listTypes, toLine } from './lists'
 import { facesMenu } from './Toolbars'
-import { type Scalar, asWhat, replace, retype, scalarOf, turn } from './turn'
+import { type Scalar, asWhat, valueAs, replace, retype, scalarOf, turn } from './turn'
+import { readComplex } from './complex'
 import { type Shape, itemsOf, listed, plain, shapesOf, skins, tones, tabLooks } from './faces'
 import { worded } from './art'
 import { formats } from './format'
@@ -17,7 +18,7 @@ import { rename } from './subvi'
 
 const show = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
 const read = (s: string) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
-const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial', 'task', 'img']
+const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial', 'task', 'img', 'cdb', '[cdb]', 'variant']
 const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p === 'Loopback' ? 'Loopback (for testing)' : p.replace(/^\/dev\/(cu\.)?/, ''))
 
 /** All of the front panel in one look. */
@@ -45,7 +46,7 @@ export function settings(n: Node): (MenuItem | null)[] {
       { text: /_(read|get)$/.test(n.kind) ? 'Change to write' : 'Change to read', do: () => edit((d) => { const free = E.remove(d, new Set(d.wires.filter((w) => w.from.node === n.id || w.to.node === n.id).map((w) => w.id))); return E.change(free, n.id, { kind: ({ local_read: 'local_write', local_write: 'local_read', prop_get: 'prop_set', prop_set: 'prop_get' } as Record<string, string>)[n.kind] }) }) })
   }
   if (hasFormula(n.kind)) out.push({ text: 'Equation builder…', do: () => set({ equation: n.id }) })
-  if (isCoded(n)) {
+  if (isCoded(n) && n.kind !== 'dll_node') {
     const types = [...carried.filter((t) => !['err', 'board', 'serial', 'task', 'img'].includes(t)), 'dbl', 'i32', 'bool', 'str'].sort((a, b) => a.length - b.length)
     out.push({ text: 'Add input', do: () => edit((d) => E.addName(d, n.id, 'ins')) }, { text: 'Add output', do: () => edit((d) => E.addName(d, n.id, 'outs')) })
     for (const [side, word] of [['ins', 'Input'], ['outs', 'Output']] as const) (n.props[side] as string[]).forEach((name, k) => out.push({ text: `${word} “${name}”`, note: side === 'outs' && n.props.types ? typeName(n.props.types[k] ?? 'dbl') : undefined, sub: () => [
@@ -59,7 +60,7 @@ export function settings(n: Node): (MenuItem | null)[] {
     }
   }
   if (n.kind === 'feedback') out.push(num('delay', 'Delay, in turns', true))
-  if (n.kind === 'num_const') out.push(num('value', 'Value', n.props.rep === 'i32'))
+  if (n.kind === 'num_const') out.push(n.props.rep === 'cdb' ? { text: 'Value', field: { value: n.props.value, give: (v) => { const q = readComplex(String(v)); if (q) give({ value: q }, 'value') } } } : num('value', 'Value', n.props.rep === 'i32'))
   if (n.kind === 'array_control' || n.kind === 'array_const') out.push(choice('type', 'Elements', listTypes, (type) => give({ type, value: convert(type, now().props.value) })))
   if (n.kind === 'cluster_control' || n.kind === 'cluster_const') out.push(...clusterMenu(n, give, now))
   if (byName(n.kind)) {
@@ -98,7 +99,7 @@ export function settings(n: Node): (MenuItem | null)[] {
   if (shapes && !isGraph(n.kind)) out.push({ text: 'Colour', sign: '🎨', note: n.props.tone || 'Automatic', sub: () => [{ text: 'Automatic', ticked: !now().props.tone, stay: true, do: () => give({ tone: '' }) }, { text: '', colours: { list: tones, value: now().props.tone, give: (v: string) => give({ tone: v }, 'tone') } }] })
   if (s.panel && n.kind !== 'decor') out.push({ text: 'Look', sign: '◩', note: skins.find((q) => q[0] === (n.props.skin ?? ''))?.[1], sub: () => [...skins.map(([v, t]) => ({ text: t, ticked: (now().props.skin ?? '') === v, stay: true, do: () => give({ skin: v }) })), null, { text: 'Use this look for all', do: () => dress(now().props.skin ?? '') }] })
   if (worded.has(style)) out.push(words('text', 'Text on it'))
-  if (numeric || n.kind === 'num_const') out.push(choice('rep', 'Representation', [['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)']]))
+  if (numeric || n.kind === 'num_const') out.push(choice('rep', 'Representation', [['dbl', 'DBL (real number)'], ['i32', 'I32 (integer)'], ['cdb', 'CDB (complex number)']], (rep: Scalar) => give({ rep, ...(now().props.value !== undefined ? { value: valueAs(now().props.value, rep) } : {}), ...(rep === 'cdb' && numeric ? { style: 'numeric' } : {}) })))
   if (numeric) {
     const whole = n.props.rep === 'i32', how = n.props.format ?? 'auto'
     out.push({ text: 'Display format', note: formats.find((f) => f[0] === how)![1].split(' (')[0], sub: () => [
@@ -174,7 +175,7 @@ export function eventName(label: string, name: (id: string) => string | undefine
   }).join(', ') || 'choose an event…'
 }
 
-const scalars: [Scalar, string][] = [['dbl', 'Number (DBL)'], ['i32', 'Whole number (I32)'], ['bool', 'Boolean'], ['str', 'String']]
+const scalars: [Scalar, string][] = [['dbl', 'Number (DBL)'], ['i32', 'Whole number (I32)'], ['cdb', 'Complex number (CDB)'], ['bool', 'Boolean'], ['str', 'String']]
 /** Control, indicator or constant, its type, or something else in its place. Not while it runs. */
 export function turnMenu(n: Node): (MenuItem | null)[] {
   const as = asWhat(n), now = scalarOf(n), off = get().running, types = () => get().types

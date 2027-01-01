@@ -73,7 +73,11 @@ Rules of thumb: no diagram with more than about fifteen blocks; no wire that pas
 `sequence` runs its frames one after the other. `event` waits until a control is changed.
 
 ## Types and colours
-Orange `dbl` real number; blue `i32` whole number; green `bool`; pink `str`; thick wires are arrays (`[dbl]`), thicker ones tables (`[[dbl]]`). Whole numbers become real ones where needed. `num_const` gives `dbl` unless `"rep": "i32"`. Division gives `dbl`.
+Orange `dbl` real number; blue `i32` whole number; green `bool`; pink `str`; thick wires are arrays (`[dbl]`), thicker ones tables (`[[dbl]]`). Whole numbers become real ones where needed. `num_const` gives `dbl` unless `"rep": "i32"`. Division gives `dbl`. Reddish `cdb` is a complex number, kept as the text `"3 + 4i"` (`"rep": "cdb"`); add, mul, div, sqrt, exp and the like take it, and cpx_… join and split it.
+
+A map (`map[str,i32]`) finds a value by its key, a set (`set[str]`) holds each element once. `map_new` takes an example of the key and of the value, and the types of what is wired count. Keep a growing map in a shift register: `map_put` changes it in place. A `variant` carries anything; `variant_data` takes it out as the type of what is wired to `type`. `any_indicator` shows all three.
+
+`dll_node` calls a function of a shared library. Its `code` is the function as in the C header, such as `int32_t Read(void *h, char answer[256], double *value);`; its inputs and outputs have the names of the parameters, and what comes back is `result`. `library` is the path; empty is the computer's own C library. A wrong prototype can crash VIcraft: copy it from the header, never guess it, and ask the user before running it.
 
 ## Graphs
 - `chart` keeps its history: wire one number a turn, inside the loop. For several curves put the numbers in a `bundle` and wire that. An array wired to a chart adds many points in time, not many curves.

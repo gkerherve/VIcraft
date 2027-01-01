@@ -1,6 +1,14 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 98, title: 'Complex numbers, maps, sets, variants, and functions of libraries', points: [
+    'Complex numbers: a number can be CDB, as in LabVIEW (right-click ▸ Representation), typed as 3 + 4i. Add, Multiply, Divide, Square Root, Exponential and others take them, also in arrays, and the new group Complex has the rest, with a complex FFT and its inverse.',
+    'Maps and sets: a map finds a value by its key, a set holds each element once. They grow in a loop without being copied. The new Map, Set or Variant indicator shows them line by line.',
+    'Variants: values of different types on one wire, in one array or in one queue, with attributes.',
+    'Call Library Function Node: calls a function of a .dll, .dylib or .so. Write the function as in its C header and the inputs and outputs follow. Structures and callbacks cannot be passed yet. A text that does not match the real function can crash VIcraft, so save first.',
+    'LabVIEW files: complex numbers, variants, and most map and set functions come over. The Call Library Node and Build Map do not yet: they stand empty in their place.',
+    'Pictures: the median, edge-keeping and deblur filters are much faster. Four new examples.',
+  ] },
   { version: 97, title: 'Instruments, debugging, import, and many new blocks', points: [
     'Instruments: a new palette group opens an instrument by its VISA name, sends it commands, and reads numbers and whole curves. Network instruments (VXI-11 and sockets) and serial ones need nothing else; USB and GPIB go through a VISA library (NI, Keysight) if the computer has one. “SimInstrument” is a pretend supply and oscilloscope to try with. Modbus, TCP, UDP and HTTP have blocks too. It has been tried on pretend instruments, not yet on real ones.',
     'Debugging as in LabVIEW: Step Into (F11), Step Over (F10) and Step Out (Shift+F11), also through sub-VIs. Right-click a wire to pause when its value is above, below, equal to, or not a number. Retain Wire Values keeps the last value of each wire to read after the run.',

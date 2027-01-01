@@ -23,12 +23,19 @@ pub struct Types {
 
 fn widest(a: &Type, b: &Type) -> Type {
     let shape = if depth(a) >= depth(b) { a } else { b };
+    if *a.leaf() == Type::Cpx || *b.leaf() == Type::Cpx { return shape.reshaped(Type::Cpx) }
     if *a.leaf() == Type::I32 && *b.leaf() == Type::I32 { shape.clone() } else { shape.reshaped(Type::Dbl) }
 }
 /// Numbers, arrays of them, or clusters of nothing but those: what LabVIEW's arithmetic takes.
 fn numbers(t: &Type) -> bool {
-    match t.leaf() { Type::Dbl | Type::I32 => true, Type::Cluster(p) => !p.is_empty() && p.iter().all(numbers), _ => false }
+    match t.leaf() { Type::Dbl | Type::I32 | Type::Cpx => true, Type::Cluster(p) => !p.is_empty() && p.iter().all(numbers), _ => false }
 }
+/// Single numbers of any kind, or arrays of them.
+fn figure(t: &Type) -> bool { t.is_num() || *t.leaf() == Type::Cpx }
+fn complex(t: &Type) -> bool { match t.leaf() { Type::Cpx => true, Type::Cluster(p) => p.iter().any(complex), _ => false } }
+/// What can be worked out with complex numbers.
+const COMPLEX: [&str; 22] = ["add", "sub", "mul", "div", "neg", "inc", "dec", "square", "sqrt", "recip", "exp", "ln", "log10", "pow", "sin", "cos", "tan", "abs", "eq", "ne", "cpx_split", "cpx_to_polar"];
+fn takes_complex(kind: &str) -> bool { COMPLEX.contains(&kind) || matches!(kind, "cpx_conj" | "to_cpx") }
 fn depth(t: &Type) -> usize {
     t.item().map_or(0, |t| 1 + depth(t))
 }
@@ -36,7 +43,7 @@ fn depth(t: &Type) -> usize {
 fn meet(a: &Type, b: &Type) -> Option<Type> {
     if a == b {
         Some(a.clone())
-    } else if a.is_num() && b.is_num() && depth(a) == depth(b) {
+    } else if figure(a) && figure(b) && depth(a) == depth(b) {
         Some(widest(a, b))
     } else {
         None
@@ -44,11 +51,11 @@ fn meet(a: &Type, b: &Type) -> Option<Type> {
 }
 fn fits(have: &Type, want: &Type) -> bool {
     // A serial port also goes by its name.
-    matches!((have, want), (Type::Str, Type::Serial) | (Type::Serial, Type::Str)) || have == want || have.is_num() && want.is_num() && depth(have) == depth(want)
+    matches!((have, want), (Type::Str, Type::Serial) | (Type::Serial, Type::Str)) || have == want || have.is_num() && figure(want) && depth(have) == depth(want)
 }
 
 fn rep(n: &Node) -> Type {
-    if n.text("rep") == "i32" { Type::I32 } else { Type::Dbl }
+    if n.text("rep") == "i32" { Type::I32 } else if n.text("rep") == "cdb" { Type::Cpx } else { Type::Dbl }
 }
 
 /// What a control on the front panel gives.
@@ -167,6 +174,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
         let s = spec(&n.kind).unwrap();
         let ins = s.inputs(n);
         let (elem, _) = generic(g, &t, k, &ins);
+        let key = keyed(g, &t, k, &ins);
         let first = ins.iter().find(|p| p.ty == "E").and_then(|p| g.type_at(&t, k, &p.name));
         for p in &ins {
             // A local variable takes what the one it stands for would take.
@@ -185,11 +193,12 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     _ => Ok(None),
                 },
                 "prop" => match crate::looks::type_of(n) { Some(w) => fixed(w)(h), None => Ok(None) },
-                "N" => if numbers(h) { Ok(None) } else { Err("a number".into()) },
+                "N" => if complex(h) && !takes_complex(&n.kind) { Err("a real number. Take a complex one apart first (Complex To Re/Im)".into()) } else if numbers(h) { Ok(None) } else { Err("a number".into()) },
                 "L" => if *h.leaf() == Type::Bool { Ok(None) } else { Err("a Boolean".into()) },
                 "E" => {
                     let f = first.unwrap_or(h);
                     let one = matches!(h.leaf(), Type::Dbl | Type::I32 | Type::Bool | Type::Str);
+                    if complex(h) || complex(f) { return if takes_complex(&n.kind) && figure(h) && figure(f) { Ok(None) } else { Err("a real number or a text here; a complex number has no order".into()) } }
                     if one && (h.is_num() && f.is_num() || h.leaf() == f.leaf()) { Ok(None) } else { Err(f.plain()) }
                 }
                 "T" => match &elem {
@@ -201,6 +210,10 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
                     (Some(w), Some(i)) if !fits(i, w) => Err(w.clone().arr().plain()),
                     (w, _) => Ok(w.clone().map(Type::arr)),
                 },
+                "K" => match &key { Some(w) => fixed(w.clone())(h), None => Ok(None) },
+                "[K]" => match (&key, h.item()) { (_, None) => Err("an array".into()), (Some(w), _) => fixed(w.clone().arr())(h), _ => Ok(None) },
+                "map[K,T]" => match h { Type::Map(a, b) if key.as_ref().is_none_or(|k| **a == *k) && elem.as_ref().is_none_or(|e| **b == *e) => Ok(None), Type::Map(..) => Err("a map of the same kind".into()), _ => Err("a map".into()) },
+                "set[K]" => match (h, &key) { (Type::Set(k), Some(w)) if **k == *w => Ok(None), (Type::Set(_), Some(w)) => Err(Type::Set(Box::new(w.clone())).plain() + " of the same kind"), _ => Err("a set".into()) },
                 "any" => Ok(None),
                 "queue[T]" => if matches!(h, Type::Queue(_, false)) { Ok(None) } else { Err("a queue".into()) },
                 "notifier[T]" => if matches!(h, Type::Queue(_, true)) { Ok(None) } else { Err("a notifier".into()) },
@@ -252,7 +265,7 @@ pub fn infer(g: &Graph, bad: &mut Vec<Problem>) -> Types {
 
 /// Whether it can be written down and read again: no connection to a device.
 fn written(t: &Type) -> bool {
-    match t { Type::Err | Type::Serial | Type::Board | Type::Task | Type::Img | Type::Queue(..) => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
+    match t { Type::Err | Type::Serial | Type::Board | Type::Task | Type::Img | Type::Queue(..) | Type::Map(..) | Type::Set(_) | Type::Var => false, Type::Arr(t) => written(t), Type::Cluster(c) => c.iter().all(written), _ => true }
 }
 /// The text of a Formula Node, read for what is wired to it.
 pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, String> {
@@ -261,6 +274,12 @@ pub fn script(g: &Graph, t: &HashMap<Source, Type>, k: usize) -> Result<Script, 
     Script::read(n.text("code"), &ins, &names(n, "outs"))
 }
 
+/// What K stands for: what the map or the set was made for, or what comes first.
+fn keyed(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> Option<Type> {
+    let all = || ins.iter().filter_map(|p| Some((p.ty.as_str(), g.type_at(t, k, &p.name)?)));
+    all().find_map(|(_, h)| match h { Type::Map(k, _) => Some((**k).clone()), Type::Set(k) => Some((**k).clone()), _ => None })
+        .or_else(|| all().find_map(|(ty, h)| match ty { "K" => Some(h.clone()), "[K]" => h.item().cloned(), _ => None }))
+}
 /// What T and N stand for in a node, from what reaches its inputs.
 fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Option<Type>, Option<Type>) {
     let n_kind = &g.nodes[k].kind;
@@ -270,19 +289,20 @@ fn generic(g: &Graph, t: &HashMap<Source, Type>, k: usize, ins: &[Port]) -> (Opt
         match p.ty.as_str() {
             // A queue takes only what it was made for.
             "queue[T]" | "notifier[T]" => if let Type::Queue(t, _) = have { elem = Some((**t).clone()) },
+            "map[K,T]" => if let Type::Map(_, t) = have { elem = Some((**t).clone()) },
             "T" | "[T]" => {
                 let e = if p.ty == "T" { Some(have.clone()) } else { have.item().cloned() };
                 elem = match (elem, e) {
                     // An array keeps its type when one of its elements is replaced.
-                    (Some(a), Some(_)) if n_kind == "array_replace" || n_kind.starts_with("queue_") || n_kind.starts_with("notify_") => Some(a),
+                    (Some(a), Some(_)) if n_kind == "array_replace" || n_kind.starts_with("map_") || n_kind.starts_with("queue_") || n_kind.starts_with("notify_") => Some(a),
                     (Some(a), Some(b)) => Some(meet(&a, &b).unwrap_or(a)),
                     (a, b) => a.or(b),
                 };
             }
             "N" if !numbers(have) => {}
             // A cluster of numbers with a number, or with one like it, stays that cluster.
-            "N" if !have.is_num() || n.as_ref().is_some_and(|n| !n.is_num() && numbers(n)) => n = Some(match n { Some(n) if !n.is_num() && numbers(&n) => n, _ => have.clone() }),
-            "N" | "L" | "E" => n = Some(n.map_or(have.clone(), |n| if n.is_num() && have.is_num() { widest(&n, have) } else if depth(&n) >= depth(have) { n } else { have.clone() })),
+            "N" if !figure(have) || n.as_ref().is_some_and(|n| !figure(n) && numbers(n)) => n = Some(match n { Some(n) if !figure(&n) && numbers(&n) => n, _ => have.clone() }),
+            "N" | "L" | "E" => n = Some(n.map_or(have.clone(), |n| if figure(&n) && figure(have) { widest(&n, have) } else if depth(&n) >= depth(have) { n } else { have.clone() })),
             _ => {}
         }
     }
@@ -293,6 +313,7 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
     let s = spec(&n.kind).unwrap();
     let ins = s.inputs(n);
     let (elem, num) = generic(g, t, k, &ins);
+    let key = keyed(g, t, k, &ins);
     let script = if n.kind == "formula_node" { script(g, t, k).map(|s| s.types()).unwrap_or_default() } else { vec![] };
     let out = |p: Port| {
         let ty = match p.ty.as_str() {
@@ -308,8 +329,17 @@ fn function(g: &Graph, t: &HashMap<Source, Type>, k: usize, n: &Node) -> Vec<(St
             "row" => g.type_at(t, k, "table").and_then(Type::item).cloned(),
             "queue[T]" => elem.clone().map(|t| Type::Queue(Box::new(t), false)),
             "notifier[T]" => elem.clone().map(|t| Type::Queue(Box::new(t), true)),
+            "K" => key.clone(),
+            "[K]" => key.clone().map(Type::arr),
+            "set[K]" => key.clone().map(|k| Type::Set(Box::new(k))),
+            "map[K,T]" => key.clone().zip(elem.clone()).map(|(k, t)| Type::Map(Box::new(k), Box::new(t))),
+            // Of the shape of the number, but real or complex.
+            "R" => num.as_ref().map(|t| t.reshaped(Type::Dbl)),
+            "C" => num.as_ref().map(|t| t.reshaped(Type::Cpx)),
+            "N" if n.kind == "abs" && num.as_ref().is_some_and(|t| *t.leaf() == Type::Cpx) => num.as_ref().map(|t| t.reshaped(Type::Dbl)),
             "N" | "L" => num.clone(),
             "D" | "I" if num.as_ref().is_some_and(|t| !t.is_num() && numbers(t)) => num.clone(),
+            "D" if num.as_ref().is_some_and(complex) => num.clone(),
             "D" => num.as_ref().map(|t| t.reshaped(Type::Dbl)),
             "I" => num.as_ref().map(|t| t.reshaped(Type::I32)),
             "B" => num.as_ref().map(|t| t.reshaped(Type::Bool)),

@@ -21,9 +21,11 @@ fn sized(w: &Value, h: &Value) -> Result<(usize, usize), String> {
     Ok((w as usize, h as usize))
 }
 /// Works on each of the colours by itself.
-fn planes(m: &Image, f: impl Fn(&[f32]) -> Vec<f32>) -> Vec<f32> {
+fn planes(m: &Image, f: impl Fn(&[f32]) -> Vec<f32> + Sync) -> Vec<f32> {
     if m.n == 1 { return f(&m.px) }
-    let all: Vec<Vec<f32>> = (0..m.n).map(|c| f(&m.px.iter().skip(c).step_by(m.n).copied().collect::<Vec<_>>())).collect();
+    let one = |c: usize| f(&m.px.iter().skip(c).step_by(m.n).copied().collect::<Vec<_>>());
+    // The colours do not need each other.
+    let all: Vec<Vec<f32>> = if m.px.len() < 30_000 { (0..m.n).map(one).collect() } else { std::thread::scope(|s| { let t: Vec<_> = (0..m.n).map(|c| { let one = &one; s.spawn(move || one(c)) }).collect(); t.into_iter().map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect() }) };
     (0..m.w * m.h * m.n).map(|k| all[k % m.n][k / m.n]).collect()
 }
 fn shades(m: &Image) -> Shades { Shades { w: m.w, h: m.h, px: m.grey().into_owned() } }
@@ -91,6 +93,15 @@ fn soft(m: &Image, c: usize, x: f64, y: f64) -> f32 {
 
 // Filters
 
+/// Each pixel by itself, on all the processor's cores if there is enough to do.
+fn shared(n: usize, much: usize, f: impl Fn(usize) -> f32 + Sync) -> Vec<f32> {
+    let many = std::thread::available_parallelism().map_or(1, |n| n.get()).min(n * much / 200_000);
+    if many < 2 { return (0..n).map(f).collect() }
+    let mut out = vec![0f32; n];
+    let part = n.div_ceil(many);
+    std::thread::scope(|s| for (k, o) in out.chunks_mut(part).enumerate() { let f = &f; s.spawn(move || o.iter_mut().enumerate().for_each(|(q, o)| *o = f(k * part + q))); });
+    out
+}
 /// Along the rows, then along the columns.
 fn separable(p: &[f32], w: usize, k: &[f32]) -> Vec<f32> {
     let (h, r) = (p.len() / w, k.len() / 2);
@@ -121,7 +132,7 @@ fn gauss(p: &[f32], w: usize, sigma: f64) -> Vec<f32> {
         let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
         let s: Vec<f32> = (0..hw * hh).map(|k| { let (x, y) = (k % hw * 2, k / hw * 2); let (a, b) = ((x + 1).min(w - 1), (y + 1).min(h - 1)); (p[y * w + x] + p[y * w + a] + p[b * w + x] + p[b * w + a]) / 4.0 }).collect();
         let s = Image::new(hw, hh, 1, gauss(&s, hw, sigma / 2.0));
-        return (0..p.len()).map(|k| soft(&s, 0, (k % w) as f64 / 2.0 - 0.25, (k / w) as f64 / 2.0 - 0.25)).collect();
+        return shared(p.len(), 8, |k| soft(&s, 0, (k % w) as f64 / 2.0 - 0.25, (k / w) as f64 / 2.0 - 0.25));
     }
     let r = (sigma * 3.5).ceil() as i32;
     let k: Vec<f32> = (-r..=r).map(|q| (-(q * q) as f64 / (2.0 * sigma * sigma)).exp() as f32).collect();
@@ -139,16 +150,35 @@ fn boxes(p: &[f32], w: usize, r: usize) -> Vec<f32> {
         ((t[d * (w + 1) + b] - t[c * (w + 1) + b] - t[d * (w + 1) + a] + t[c * (w + 1) + a]) / ((b - a) * (d - c)) as f64) as f32
     }).collect()
 }
+/// The window slides along each row: what leaves it and what comes in is counted
+/// by its place among all values of the picture, in steps of 64 and 4096 too.
 fn median(p: &[f32], w: usize, r: usize) -> Vec<f32> {
     let h = p.len() / w;
-    let mut some = Vec::with_capacity((2 * r + 1).pow(2));
-    (0..p.len()).map(|k| {
-        let (x, y) = (k % w, k / w);
-        some.clear();
-        for q in y.saturating_sub(r)..=(y + r).min(h - 1) { some.extend_from_slice(&p[q * w + x.saturating_sub(r)..=q * w + (x + r).min(w - 1)]) }
-        let m = some.len() / 2;
-        *some.select_nth_unstable_by(m, f32::total_cmp).1
-    }).collect()
+    let mut all = p.to_vec();
+    all.sort_unstable_by(f32::total_cmp);
+    all.dedup_by(|a, b| a.to_bits() == b.to_bits());
+    let rank: Vec<u32> = p.iter().map(|v| all.partition_point(|q| q.total_cmp(v).is_lt()) as u32).collect();
+    let (mut fine, mut mid, mut wide) = (vec![0u32; all.len()], vec![0u32; all.len() / 64 + 1], vec![0u32; all.len() / 4096 + 1]);
+    let mut out = Vec::with_capacity(p.len());
+    for y in 0..h {
+        let (top, end) = (y.saturating_sub(r), (y + r).min(h - 1));
+        let (mut from, mut to) = (0, 0);
+        for x in 0..w + 1 {
+            // After the last pixel of a row the window is emptied.
+            let (a, b) = if x < w { (x.saturating_sub(r), (x + r + 1).min(w)) } else { (to, to) };
+            while to < b { for q in top..=end { let k = rank[q * w + to] as usize; fine[k] += 1; mid[k / 64] += 1; wide[k / 4096] += 1 } to += 1 }
+            while from < a { for q in top..=end { let k = rank[q * w + from] as usize; fine[k] -= 1; mid[k / 64] -= 1; wide[k / 4096] -= 1 } from += 1 }
+            if x == w { break }
+            let (mut left, mut k) = (((to - from) * (end - top + 1) / 2) as u32, 0);
+            while wide[k] <= left { left -= wide[k]; k += 1 }
+            k *= 64;
+            while mid[k] <= left { left -= mid[k]; k += 1 }
+            k *= 64;
+            while fine[k] <= left { left -= fine[k]; k += 1 }
+            out.push(all[k]);
+        }
+    }
+    out
 }
 fn slopes(p: &[f32], w: usize) -> Vec<(f32, f32)> {
     let h = p.len() / w;

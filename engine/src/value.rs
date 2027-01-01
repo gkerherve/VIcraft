@@ -5,6 +5,8 @@ use std::sync::Arc;
 pub enum Type {
     Dbl,
     I32,
+    /// A complex number.
+    Cpx,
     Bool,
     Str,
     Err,
@@ -18,6 +20,10 @@ pub enum Type {
     Cluster(Parts),
     /// A queue of these; true: a notifier, which keeps only the last.
     Queue(Box<Type>, bool),
+    /// From keys to values; values that are there once; and anything at all.
+    Map(Box<Type>, Box<Type>),
+    Set(Box<Type>),
+    Var,
 }
 
 /// The elements of a cluster. Their names do not make it another type.
@@ -93,6 +99,8 @@ impl Type {
         Some(match s {
             "dbl" => Type::Dbl,
             "i32" => Type::I32,
+            "cdb" => Type::Cpx,
+            "variant" => Type::Var,
             "bool" => Type::Bool,
             "str" => Type::Str,
             "err" => Type::Err,
@@ -102,6 +110,12 @@ impl Type {
             "img" => Type::Img,
             _ if s.starts_with("queue[") => Type::Queue(Box::new(Type::parse(s[6..].strip_suffix(']')?)?), false),
             _ if s.starts_with("notifier[") => Type::Queue(Box::new(Type::parse(s[9..].strip_suffix(']')?)?), true),
+            _ if s.starts_with("set[") => Type::Set(Box::new(Type::parse(s[4..].strip_suffix(']')?)?)),
+            _ if s.starts_with("map[") => {
+                let (s, mut deep) = (s[4..].strip_suffix(']')?, 0);
+                let at = s.char_indices().find(|(_, c)| { match c { '{' | '[' => deep += 1, '}' | ']' => deep -= 1, _ => {} } *c == ',' && deep == 0 })?.0;
+                Type::Map(Box::new(Type::parse(&s[..at])?), Box::new(Type::parse(&s[at + 1..])?))
+            }
             _ if s.starts_with('{') => {
                 let (s, mut deep, mut from, mut parts, mut names) = (s.strip_prefix('{')?.strip_suffix('}')?, 0, 0, vec![], vec![]);
                 for (k, c) in s.char_indices().chain([(s.len(), ',')]) {
@@ -128,6 +142,10 @@ impl Type {
         match self {
             Type::Dbl => Value::Num(0.0),
             Type::I32 => Value::Int(0),
+            Type::Cpx => Value::Cpx(0.0, 0.0),
+            Type::Map(..) => Value::Map(Default::default()),
+            Type::Set(_) => Value::Set(Default::default()),
+            Type::Var => Value::Var(Default::default()),
             Type::Bool => Value::Bool(false),
             Type::Str => Value::text(""),
             Type::Err => Value::Err(None),
@@ -140,6 +158,10 @@ impl Type {
         match self {
             Type::Dbl => "a number (DBL)".into(),
             Type::I32 => "an integer (I32)".into(),
+            Type::Cpx => "a complex number".into(),
+            Type::Map(..) => "a map".into(),
+            Type::Set(_) => "a set".into(),
+            Type::Var => "a variant".into(),
             Type::Bool => "a Boolean".into(),
             Type::Str => "a string".into(),
             Type::Err => "an error".into(),
@@ -161,6 +183,10 @@ impl fmt::Display for Type {
         match self {
             Type::Dbl => f.write_str("dbl"),
             Type::I32 => f.write_str("i32"),
+            Type::Cpx => f.write_str("cdb"),
+            Type::Map(k, v) => write!(f, "map[{k},{v}]"),
+            Type::Set(k) => write!(f, "set[{k}]"),
+            Type::Var => f.write_str("variant"),
             Type::Bool => f.write_str("bool"),
             Type::Str => f.write_str("str"),
             Type::Err => f.write_str("err"),
@@ -192,10 +218,11 @@ pub struct Fault {
 }
 
 /// What a wire carries. Arrays are shared, not copied, until one is changed.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum Value {
     Num(f64),
     Int(i32),
+    Cpx(f64, f64),
     Bool(bool),
     /// Bytes are kept as the characters U+0000 to U+00FF.
     Str(Arc<String>),
@@ -207,6 +234,10 @@ pub enum Value {
     Group(Arc<Vec<Value>>),
     Img(Arc<crate::image::Image>),
     Queue(crate::queue::Ref),
+    Map(Arc<std::collections::BTreeMap<crate::maps::Key, Value>>),
+    Set(Arc<std::collections::BTreeSet<crate::maps::Key>>),
+    Var(Arc<crate::maps::Variant>),
+    #[default]
     Empty,
 }
 
@@ -289,6 +320,13 @@ impl Value {
             v => v.clone(),
         }
     }
+    pub fn to_cpx(&self) -> Value {
+        match self {
+            Value::Num(_) | Value::Int(_) => Value::Cpx(self.num(), 0.0),
+            v if v.is_array() => Value::List(Arc::new(v.items().iter().map(|v| v.to_cpx()).collect())),
+            v => v.clone(),
+        }
+    }
     pub fn to_i32(&self) -> Value {
         match self {
             Value::Num(_) => Value::Int(self.int()),
@@ -301,6 +339,7 @@ impl Value {
         match t {
             Type::Dbl => Value::Num(v.as_f64().unwrap_or(0.0)),
             Type::I32 => Value::Num(v.as_f64().unwrap_or(0.0)).to_i32(),
+            Type::Cpx => v.as_str().and_then(crate::complex::read).unwrap_or(Value::Cpx(v.as_f64().unwrap_or(0.0), 0.0)),
             Type::Bool => Value::Bool(v.as_bool().unwrap_or(false)),
             Type::Str => Value::text(v.as_str().unwrap_or("")),
             Type::Arr(t) => Value::array(t, v.as_array().into_iter().flatten().map(|v| Value::from_json(t, v)).collect()),
@@ -322,6 +361,8 @@ impl Value {
             Value::Dev(k) => json!(format!("connection {}", k + 1)),
             Value::Img(m) => json!(format!("{} × {} pixels{}", m.w, m.h, if m.n == 3 { ", colour" } else { "" })),
             Value::Queue(q) => json!(q.shown()),
+            Value::Cpx(a, b) => json!(crate::complex::text(*a, *b)),
+            Value::Map(_) | Value::Set(_) | Value::Var(_) => json!(crate::maps::shown(self)),
             Value::Empty => json!("nothing yet"),
             v => json!((0..v.len().min(200)).map(|k| v.item(k).unwrap().to_json()).collect::<Vec<_>>()),
         }

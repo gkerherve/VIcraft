@@ -250,6 +250,7 @@ enum Ty {
     /// A queue (true: a notifier), and a connection of TCP or UDP.
     Queue(Box<Ty>, bool),
     Net,
+    Variant,
     Other,
 }
 struct Types {
@@ -325,6 +326,7 @@ impl Types {
                 let mut p = 0;
                 Ty::Cluster((0..short(b, &mut p)?).map(|_| at(short(b, &mut p)?)).collect::<Option<_>>()?)
             }
+            0x53 => Ty::Variant,
             0x54 if u16_at(b, 0) == Some(6) => Ty::Time,
             0x54 if u16_at(b, 0) == Some(3) => Ty::Wave,
             0x70 => match u16_at(b, 0) {
@@ -356,6 +358,8 @@ impl Types {
 fn wire_type(t: &Ty) -> Option<String> {
     Some(match t {
         Ty::Num(1..=3 | 5 | 6) | Ty::Enum(..) => "i32".into(),
+        Ty::Num(12..=14) => "cdb".into(),
+        Ty::Variant => "variant".into(),
         Ty::Num(_) | Ty::Time => "dbl".into(),
         Ty::Bool(_) => "bool".into(),
         // A serial port goes by its name until it is opened.
@@ -392,7 +396,7 @@ fn shown(t: &Ty) -> bool {
 fn nothing(t: &Ty) -> Value {
     match t {
         Ty::Bool(_) => json!(false),
-        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Camera | Ty::Ref | Ty::Queue(..) | Ty::Net | Ty::Other => json!(""),
+        Ty::Str | Ty::Path | Ty::Visa | Ty::File | Ty::Picture | Ty::Camera | Ty::Ref | Ty::Queue(..) | Ty::Net | Ty::Variant | Ty::Other => json!(""),
         Ty::Image => Value::Null,
         Ty::Arr(..) => json!([]),
         Ty::Cluster(q) => json!(q.iter().map(|q| nothing(&q.1)).collect::<Vec<_>>()),
@@ -428,6 +432,12 @@ fn plain(v: f64) -> Value {
 /// A constant's value and how many bytes it took.
 fn constant(t: &Ty, b: &[u8]) -> Option<(Value, usize)> {
     Some(match t {
+        // The real part, then the imaginary one.
+        Ty::Num(k @ (12 | 13)) => {
+            let (a, n) = number(k - 3, b)?;
+            let (i, _) = number(k - 3, b.get(n..).unwrap_or(&[]))?;
+            (json!(crate::complex::text(a, i)), 2 * n)
+        }
         Ty::Num(k) | Ty::Enum(k, _) => {
             let (v, n) = number(*k, b)?;
             (plain(v), n)
@@ -503,6 +513,27 @@ pub(crate) fn primitive(id: i64) -> Option<(&'static str, &'static [(i64, &'stat
     const TWO: [(i64, &str); 2] = [(2, "x"), (1, "y")];
     macro_rules! two { ($kind:literal, $out:literal) => { ($kind, &[TWO[0], TWO[1], (0, $out)] as &[_]) } }
     Some(match id {
+        1044 => ("cpx_split", &[(0, "z"), (1, "x"), (2, "y")]),
+        1045 => ("cpx_to_polar", &[(0, "z"), (1, "r"), (2, "theta")]),
+        1046 => ("cpx_join", &[(2, "x"), (1, "y"), (0, "x + iy")]),
+        1047 => ("cpx_from_polar", &[(2, "r"), (1, "theta"), (0, "r·e^iθ")]),
+        1048 => ("cpx_conj", &[(1, "z"), (0, "x − iy")]),
+        1151 | 1152 | 1154 => ("to_cpx", &[(1, "x"), (0, "cdb")]),
+        23060 => ("cpx_re_polar", &[(3, "x"), (2, "y"), (1, "r"), (0, "theta")]),
+        23061 => ("cpx_polar_re", &[(3, "r"), (2, "theta"), (1, "x"), (0, "y")]),
+        2452 => ("set_put", &[(11, "set"), (10, "element"), (3, "set"), (2, "already included?")]),
+        2453 => ("set_drop", &[(11, "set"), (10, "element"), (3, "set")]),
+        2454 => ("set_has", &[(11, "set"), (10, "element"), (3, "found?")]),
+        2455 => ("set_ends", &[(11, "set"), (1, "minimum"), (3, "maximum")]),
+        2456 => ("map_put", &[(11, "map"), (10, "key"), (9, "value"), (3, "map"), (2, "replaced?")]),
+        2457 => ("map_drop", &[(11, "map"), (10, "key"), (3, "map"), (1, "value")]),
+        2458 => ("map_get", &[(11, "map"), (10, "key"), (9, "default value"), (1, "value")]),
+        2459 => ("map_ends", &[(11, "map"), (1, "minimum"), (3, "maximum")]),
+        8003 => ("variant_data", &[(8, "variant"), (9, "type"), (11, "data"), (0, "=error in"), (3, ">=error in")]),
+        8201 => ("variant_make", &[(1, "value"), (0, "variant")]),
+        8204 => ("variant_note", &[(7, "variant"), (6, "name"), (5, "value"), (4, "=error in"), (3, "variant"), (2, "replaced?"), (0, ">=error in")]),
+        8205 => ("variant_note_get", &[(7, "variant"), (6, "name"), (5, "default value"), (4, "=error in"), (1, "value"), (2, "found?"), (0, ">=error in")]),
+        8206 => ("variant_note_drop", &[(7, "variant"), (6, "name"), (4, "=error in"), (3, "variant"), (2, "found?"), (0, ">=error in")]),
         1050 => two!("add", "x+y"),
         1051 => two!("sub", "x−y"),
         1052 => two!("mul", "x×y"),
@@ -1027,6 +1058,7 @@ impl Import<'_, '_> {
                 props = json!({ "auto": true });
                 ("xy_graph".into(), 300.0, 240.0)
             }
+            Ty::Variant if indicator => ("any_indicator".into(), 180.0, 90.0),
             Ty::Arr(..) if indicator => ("array_indicator".into(), 130.0, 180.0),
             Ty::Arr(..) if let Some(q @ ("[dbl]" | "[i32]" | "[bool]" | "[str]" | "[[dbl]]" | "[[i32]]" | "[[bool]]" | "[[str]]")) = wire_type(&kind_of).as_deref() => {
                 props = json!({ "type": q, "value": [] });
@@ -1137,7 +1169,7 @@ impl Import<'_, '_> {
                 let number = whole(t.data(o, PRIMITIVE));
                 let found = primitive(number).filter(|(_, ports)| {
                     // Any wire on a terminal that VIcraft's block has not got makes it another block.
-                    let all = terms.iter().filter(|q| self.wired.contains(q)).all(|&q| ports.iter().any(|p| p.0 == index(q)) || matches!((number, index(q)), (1180 | 1181 | 1182, 1) | (1183 | 1505 | 1506, 1 | 3) | (1538, 1) | (1539, 1 | 2 | 4) | (1540, 1 | 3) | (8050 | 8070 | 8080, 7) | (8050, 6 | 10) | (1427, _) | (1713, 3 | 10) | (1714 | 1725, 9) | (1715, 6) | (1716, 7) | (1723, 7 | 9) | (1724, 10) | (9101 | 9108, 2) | (24201 | 24202, 6)));
+                    let all = terms.iter().filter(|q| self.wired.contains(q)).all(|&q| ports.iter().any(|p| p.0 == index(q)) || matches!((number, index(q)), (2453 | 2457 | 2458, 2) | (1180 | 1181 | 1182, 1) | (1183 | 1505 | 1506, 1 | 3) | (1538, 1) | (1539, 1 | 2 | 4) | (1540, 1 | 3) | (8050 | 8070 | 8080, 7) | (8050, 6 | 10) | (1427, _) | (1713, 3 | 10) | (1714 | 1725, 9) | (1715, 6) | (1716, 7) | (1723, 7 | 9) | (1724, 10) | (9101 | 9108, 2) | (24201 | 24202, 6)));
                     all
                 });
                 let Some((kind, ports)) = found else {
@@ -1165,6 +1197,8 @@ impl Import<'_, '_> {
                 let lines = number == 8070 && t.flags(o) & 0x400_0000 != 0;
                 let num = |t: Option<Ty>, good: &[u8]| matches!(t, Some(Ty::Num(n)) if good.contains(&n));
                 let other = match number {
+                    // Without a name it gives all attributes; a map from pairs, one element at a time.
+                    8205 => on(self, 6).is_none(),
                     // VIcraft counts in 32 bits.
                     1082 | 1170 => !num(ty(self, if number == 1082 { 1 } else { 0 }), &[3, 7]),
                     1171 => !num(ty(self, 2), &[2, 6]),
@@ -1222,6 +1256,13 @@ impl Import<'_, '_> {
                     self.pass.insert(id.clone());
                 } else {
                     self.put(at, &id, kind, x, y, "", json!({}));
+                    // LabVIEW tells that the key was not there, VIcraft that it was.
+                    if let Some(q) = on(self, 2).filter(|_| matches!(number, 2453 | 2457 | 2458)) {
+                        let no = format!("{id}n");
+                        self.put(at, &no, "not", x + 45.0, y + 20.0, "", json!({}));
+                        self.join(at, (&id, "found?"), (&no, "x"));
+                        self.end(q, &no, "not x");
+                    }
                 }
                 let k = self.nodes.iter().rposition(|n| n["id"] == id.as_str()).unwrap_or(0);
                 // Without a path LabVIEW asks for one.

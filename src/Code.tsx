@@ -37,8 +37,9 @@ export function CodeNode({ n, common, className, wrong, resize }: { n: Node; com
     edit((d) => E.resize(d, n.id, w, Math.round(Math.min(1100, Math.max(90, (rows + 1) * lh + 50)))), `fit${n.id}`)
   }
   const tool = (label: string, tip: string, sign: string, go: () => void, on?: boolean) => <button aria-label={label} aria-pressed={on} data-tip={`${label}|${tip}`} onPointerDown={stop} onClick={go}>{sign}</button>
+  const title = n.kind === 'python_node' ? 'Python' : n.kind === 'dll_node' ? 'Call Library · the function as in C' : 'Formula Node · C-like, as in LabVIEW'
   const side = (which: 'ins' | 'outs') => {
-    const own: string[] = n.props[which] ?? [], fixed = (which === 'ins' ? inputs(n) : outputs(n)).slice(own.length)
+    const own: string[] = n.kind === 'dll_node' ? [] : n.props[which] ?? [], fixed = (which === 'ins' ? inputs(n) : outputs(n)).slice(own.length)
     return (
       <div className={`names ${which}`}>
         {own.map((name, k) => <input key={k} value={name} size={Math.max(2, Math.min(12, name.length))} spellCheck={false} aria-label={`${which === 'ins' ? 'Input' : 'Output'} ${k + 1}`} data-tip={`${which === 'ins' ? 'Input' : 'Output'}|Type its name. Right-click the block to add or remove some.`}
@@ -58,11 +59,11 @@ export function CodeNode({ n, common, className, wrong, resize }: { n: Node; com
         {tool('Smaller text', '', 'A−', () => set({ size: fs - 1 }))}
         {tool('Larger text', '', 'A+', () => set({ size: fs + 1 }))}
         {tool('Fit the box to the text', 'Makes the block as large as what is written in it.', '⤢', fit)}
-        <em>{n.kind === 'python_node' ? 'Python' : 'Formula Node · C-like, as in LabVIEW'} · {lines.length} {lines.length === 1 ? 'line' : 'lines'}</em>
+        <em>{title} · {lines.length} {lines.length === 1 ? 'line' : 'lines'}</em>
       </div>
       <div className={`page ${wrap ? 'wraps' : ''}`} style={{ ['--fs' as string]: `${fs}px`, ['--lh' as string]: `${lh}px`, ['--gutter' as string]: `${gutter}px` }}>
         <pre ref={back} aria-hidden="true">{lines.map((l, j) => <div key={j} className="ln" data-n={numbered ? j + 1 : undefined}>{l.map(([c, t], k) => (c ? <i key={k} className={`k-${c}`}>{t}</i> : t))}</div>)}<div className="ln"> </div></pre>
-        <textarea value={text} spellCheck={false} aria-label={n.kind === 'python_node' ? 'Python' : 'Formulas'} autoCapitalize="off" autoCorrect="off" wrap={wrap ? 'soft' : 'off'} onPointerDown={(e) => { if (e.button === 0) e.stopPropagation() }}
+        <textarea value={text} spellCheck={false} aria-label={n.kind === 'python_node' ? 'Python' : n.kind === 'dll_node' ? 'Function, as in C' : 'Formulas'} autoCapitalize="off" autoCorrect="off" wrap={wrap ? 'soft' : 'off'} onPointerDown={(e) => { if (e.button === 0) e.stopPropagation() }}
           onWheel={(e) => { const q = e.currentTarget; if (!e.ctrlKey && !e.metaKey && document.activeElement === q && (q.scrollHeight > q.clientHeight || q.scrollWidth > q.clientWidth)) e.nativeEvent.stopPropagation() }}
           onScroll={(e) => { back.current!.scrollTop = e.currentTarget.scrollTop; back.current!.scrollLeft = e.currentTarget.scrollLeft }} onKeyDown={down} onChange={(e) => give(e.target.value)} />
         {wrong && <p>{wrong}</p>}

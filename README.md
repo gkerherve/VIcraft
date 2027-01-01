@@ -12,7 +12,9 @@ Programs drawn as wires, with a front panel. While and For loops, shift register
 
 **Instruments:** VISA names over the network (VXI-11 and sockets) and serial need nothing else; USB and GPIB instruments go through the VISA library of NI, Keysight or others if it is installed. "SimInstrument" works without an instrument. Modbus, TCP, UDP and HTTP have blocks too.
 
-**LabVIEW files:** VIcraft reads many `.vi` files and says what it had to leave out; blocks it does not know stand empty in their place, with their LabVIEW name. It opens `.lvproj` projects and `.llb` libraries too. Event Structures, Feedback Nodes, Property Nodes, NI-DAQmx, VISA, TCP, UDP, queues, notifiers, file dialogs and settings files come over. It can also save a copy as a `.vi`, with graphs, charts and 2D maps as LabVIEW’s own, and Arduino and serial blocks as VISA calls (the board then needs the newest sketch). Maths and signal blocks that LabVIEW has no simple function for are written as Formula Nodes. Those copies are checked by reading them back and comparing the results; they have not been tried in LabVIEW yet.
+**Libraries:** the Call Library Function Node calls a function of a `.dll`, `.dylib` or `.so`, written as in its C header. Structures and callbacks cannot be passed.
+
+**LabVIEW files:** VIcraft reads many `.vi` files and says what it had to leave out; blocks it does not know stand empty in their place, with their LabVIEW name. It opens `.lvproj` projects and `.llb` libraries too. Event Structures, Feedback Nodes, Property Nodes, NI-DAQmx, VISA, TCP, UDP, queues, notifiers, complex numbers, maps, sets, variants, file dialogs and settings files come over. It can also save a copy as a `.vi`, with graphs, charts and 2D maps as LabVIEW’s own, and Arduino and serial blocks as VISA calls (the board then needs the newest sketch). Maths and signal blocks that LabVIEW has no simple function for are written as Formula Nodes. Those copies are checked by reading them back and comparing the results; they have not been tried in LabVIEW yet.
 
 ## Trying it
 

@@ -117,6 +117,9 @@ pub fn hidden<'t>(n: &Node, at: impl Fn(&str) -> Option<&'t Type>) -> Result<Opt
             Value::Ints(Arc::new(places))
         }
         "array_to_cluster" => at("array").and_then(|t| t.item()).map_or(Value::Empty, |t| Value::Group(Arc::new(vec![t.blank(); n.num("n", 2.0).clamp(1.0, 256.0) as usize]))),
+        "variant_make" | "variant_note" => Value::text(at("value").map_or(String::new(), |t| t.to_string())),
+        "variant_data" => Value::text(at("type").map_or(String::new(), |t| t.to_string())),
+        "variant_note_get" => Value::text(at("default value").map_or(String::new(), |t| t.to_string())),
         "json_write" => Value::text(at("value").map_or(String::new(), |t| t.to_string())),
         "dlg_values" => Value::text(at("values").map_or(String::new(), |t| t.to_string())),
         "json_read" => Value::text(at("type and defaults").map_or(String::new(), |t| t.to_string())),

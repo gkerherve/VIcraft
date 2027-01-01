@@ -57,7 +57,7 @@ const pictures = ['Image Files', 'Image Drawing', 'Image Geometry', 'Image Shade
 type Group = [name: string, sign: string, colour?: string]
 const left: Group[] = [
   ['Structures', '↻'], ['Connectivity', '>_', '#4a5160'], ['Numeric', '1+2', colours.dbl], ['Boolean', '&|', colours.bool],
-  ['Comparison', '≥', colours.bool], ['Array', '[ ]', colours.dbl], ['Cluster', '⊞', '#8a5a2b'], ['String', 'abc', colours.str],
+  ['Comparison', '≥', colours.bool], ['Array', '[ ]', colours.dbl], ['Cluster', '⊞', '#8a5a2b'], ['Map & Set', '{→}', '#7a5c00'], ['Variant', 'V', colours.variant], ['Complex', 'a+bi', colours.cdb], ['String', 'abc', colours.str],
   ['Timing', '⏱', colours.i32], ['Synchronization', '⇥', '#0b6e5a'], ['Data Manipulation', '≪', colours.i32], ['Control', 'PID', colours.dbl], ['Point By Point', '·∿', colours.dbl], ['Plots', '╱', colours.dbl], ['Sub-VIs', '▣', '#4a5160'],
   ...pictures.map((name): Group => [name, '▣', colours.img]), ...[...maths, ...signals].map((name): Group => [name, 'ƒ', colours.dbl]), ...files.slice(1).map((name): Group => [name, '🗎', '#5a6472']),
 ]
@@ -68,7 +68,7 @@ const right: Group[] = [
 
 /** The palette's headings, as in LabVIEW, with the groups under each. */
 const sections: [string, string[]][] = [
-  ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Cluster', 'String', 'Timing', 'Synchronization', 'Data Manipulation', 'Plots', 'Dialog & Error', 'Connectivity', 'Sub-VIs']],
+  ['Programming', ['Structures', 'Numeric', 'Boolean', 'Comparison', 'Array', 'Complex', 'Cluster', 'Map & Set', 'Variant', 'String', 'Timing', 'Synchronization', 'Data Manipulation', 'Plots', 'Dialog & Error', 'Connectivity', 'Sub-VIs']],
   ['Mathematics', maths],
   ['Signals', signals],
   ['Control', ['Control', 'Point By Point']],

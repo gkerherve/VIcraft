@@ -218,7 +218,9 @@ impl Run {
         } else if let (Some(k), Some(v)) = (find(s.flags.iter().map(|n| &n.0), id), v.as_bool()) {
             self.panel.set_flag(k, v);
         } else if let Some(k) = find(s.vals.iter().map(|n| &n.0), id) {
-            if let Some(v) = v.as_str() {
+            if let Some(t) = s.lists.iter().find(|l| l.0 == id && l.1 == Type::Cpx) {
+                self.panel.set_val(k, Value::from_json(&t.1, v));
+            } else if let Some(v) = v.as_str() {
                 self.panel.set_val(k, Value::text(v));
             } else if let Some(t) = s.lists.iter().find(|l| l.0 == id) {
                 self.panel.set_val(k, Value::from_json(&t.1, v));
@@ -695,6 +697,7 @@ impl Run {
             }
             Op::ToDbl => v(0).to_dbl(),
             Op::ToI32 => v(0).to_i32(),
+            Op::ToCpx => v(0).to_cpx(),
             Op::PortName => match v(0) {
                 Value::Dev(k) => Value::text(lock(&self.names).iter().find(|q| q.1 == *k).map_or("", |q| &q.0).to_string()),
                 name => name.clone(),
@@ -780,6 +783,15 @@ impl Run {
                 *lock(&self.held[k as usize]) = VecDeque::from([v(0).clone()]);
                 return Ok(());
             }
+            Op::Hold(a, own) => {
+                let at = st.ins[0] as usize;
+                // What a wire is looked at must stay on it.
+                let whole = if own && self.watch.load(Relaxed) == 0 { s[st.out[0] as usize] = Value::Empty; std::mem::take(&mut s[at]) } else { s[at].clone() };
+                let x: Vec<Value> = st.ins[1..].iter().map(|&i| s[i as usize].clone()).collect();
+                let got = a.act(whole, &x);
+                for (k, (o, v)) in st.out.iter().zip(got).enumerate() { s[*o as usize] = if v == Value::Empty { st.blank[k].clone() } else { v } }
+                return Ok(());
+            }
             Op::Keep(k) => {
                 lock(&self.held[k as usize]).push_back(v(0).clone());
                 return Ok(());
@@ -807,6 +819,8 @@ impl Run {
         };
         if let Fun::More(t, k) = f {
             ops::more(t, k, x, out).map_err(|e| self.fail(Some(st.node), e))?;
+            // What is not there, or an array of nothing, is the blank of its type.
+            for (o, b) in out.iter_mut().zip(&st.blank) { if matches!(o, Value::Empty) || matches!(o, Value::List(v) if v.is_empty()) { *o = b.clone() } }
         } else {
             ops::apply(f, x, &st.blank, out);
         }
@@ -840,7 +854,7 @@ impl Run {
         }
         let (end, outs) = st.out.split_last().unwrap();
         // The others pass their connection on as the first output.
-        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::Visa(v) if v.opens()) || matches!(d, Dev::Queue(a, _) if a.opens()) || matches!(d, Dev::Http(_)) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::Camera(_) | Dev::CameraClose | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
+        let opens = matches!(d, Dev::Daq(d) if d.opens()) || matches!(d, Dev::Visa(v) if v.opens()) || matches!(d, Dev::Queue(a, _) if a.opens()) || matches!(d, Dev::Http(_) | Dev::Dll(_)) || matches!(d, Dev::SerialOpen(_) | Dev::BoardOpen(_) | Dev::Camera(_) | Dev::CameraClose | Dev::FileWrite | Dev::FileRead | Dev::FileRow | Dev::FileTable | Dev::FileVamas | Dev::File(_) | Dev::Ask(_) | Dev::Python(_) | Dev::Exec);
         let mut got = got.into_iter();
         for (q, &o) in outs.iter().enumerate() {
             s[o as usize] = if q == 0 && !opens { s[given[0] as usize].clone() } else { got.next().filter(|v| *v != Value::Empty).unwrap_or_else(|| st.blank[q].clone()) };
@@ -961,6 +975,7 @@ impl Run {
             Dev::Queue(a, node) => return crate::queue::act(a, node, x, &self.queues, &self.halt),
             Dev::Http(post) => return crate::extras::http(post, x, &self.halt),
             Dev::Exec => return crate::outside::exec(x, &self.halt),
+            Dev::Dll(k) => return self.program.calls[k as usize].run(x),
             Dev::Python(k) => return self.python(k, x),
             Dev::Ask(k) => return self.ask(ASKS[k as usize], x),
             Dev::FileVamas => return file::vamas(x[0].str(), x[1].int() == 0),

@@ -3,7 +3,7 @@
 import { parts } from './clusters'
 import * as E from './edit'
 import type { Entry } from './entries'
-import { type Doc, type Node, type Port, type Term, type Wire, home, inputs, isLocal, isStructure, outputs, queueOf, route, same, size, spec, terms } from './model'
+import { heldBy, type Doc, type Node, type Port, type Term, type Wire, home, inputs, isLocal, isStructure, outputs, queueOf, route, same, size, spec, terms } from './model'
 import { portsOf } from './subvi'
 import { layWires } from './tidy'
 
@@ -11,6 +11,8 @@ const depth = (t: string) => t.match(/^\[*/)![0].length
 const item = (t: string) => (t.startsWith('[') ? t.slice(1, -1) : undefined)
 const leaf = (t: string) => t.slice(depth(t), t.length - depth(t))
 const isNum = (t: string) => ['dbl', 'i32'].includes(leaf(t))
+/** Those that work on complex numbers as well. */
+const bothWays = new Set(['add', 'sub', 'mul', 'div', 'neg', 'inc', 'dec', 'square', 'sqrt', 'recip', 'exp', 'ln', 'log10', 'pow', 'sin', 'cos', 'tan', 'abs', 'eq', 'ne', 'cpx_split', 'cpx_to_polar', 'cpx_conj', 'to_cpx'])
 /** A connection, not a value. */
 const isLink = (t: string) => ['err', 'serial', 'board', 'task', 'img'].includes(leaf(t)) || !!queueOf(t)
 const reshaped = (t: string, to: string) => '['.repeat(depth(t)) + to + ']'.repeat(depth(t))
@@ -27,6 +29,10 @@ export function takes(want: string, have: string): boolean {
     case '[[T]]': return depth(have) > 1
     case 'queue[T]': case 'notifier[T]': return !!queueOf(have) && have[0] === want[0]
     case 'N': case 'rep': return isNum(have) && (want === 'N' || !depth(have))
+    case 'K': return !isLink(have) && !heldBy(have) && leaf(have) !== 'variant'
+    case '[K]': return depth(have) > 0 && takes('K', have.slice(1, -1))
+    case 'map[K,T]': case 'set[K]': return !!heldBy(have) && have[0] === want[0]
+    case 'cdb': case '[cdb]': return alike(want, have) || (isNum(have) && depth(have) === depth(want))
     case 'L': return leaf(have) === 'bool'
     case 'E': return isNum(have) || ['bool', 'str'].includes(leaf(have))
     case 'cluster': return c.length > 0
@@ -44,11 +50,18 @@ export function takes(want: string, have: string): boolean {
 function gives(out: string, want: string, have: string): string | null {
   const one = want === 'T' ? have : want === '[T]' ? item(have) : want === 'queue[T]' || want === 'notifier[T]' ? queueOf(have) : want === '[[T]]' ? item(item(have) ?? '') : undefined
   if (out === 'queue[T]' || out === 'notifier[T]') return out === want ? have : one === undefined ? null : out.replace('T', one)
+  const held = heldBy(have), key = want === 'K' ? have : want === '[K]' ? item(have) : held?.key
+  if (out === 'map[K,T]' || out === 'set[K]') return out === want ? have : out === 'set[K]' && key ? `set[${key}]` : null
+  if (out === 'K') return key ?? null
+  if (out === '[K]') return key ? `[${key}]` : null
+  if (out === 'C') return want === 'N' ? reshaped(have, 'cdb') : null
+  if (out === 'R') return want === 'N' ? reshaped(have, leaf(have) === 'cdb' ? 'dbl' : leaf(have)) : null
+  if (held?.value && (out === 'T' || out === '[T]')) return out === 'T' ? held.value : `[${held.value}]`
   if (out === 'T') return one ?? null
   if (out === '[T]') return one === undefined ? null : `[${one}]`
   if (out === 'same') return want === 'cluster' ? have : null
   if (['N', 'L', 'D', 'I', 'B'].includes(out)) return ['N', 'L', 'E'].includes(want) ? (out === 'N' || out === 'L' ? have : reshaped(have, { D: 'dbl', I: 'i32', B: 'bool' }[out]!)) : null
-  return /^[[{]*(dbl|i32|bool|str|err|serial|board|task|img)\b/.test(out) || parts(out).length ? out : null
+  return /^[[{]*(dbl|i32|bool|str|err|serial|board|task|img|cdb|variant)\b/.test(out) || parts(out).length ? out : null
 }
 
 /** A block as it would be put down. */
@@ -59,13 +72,14 @@ export interface Way { in: string; /** Not there if nothing it gives fits the wi
 export function way(e: Entry, type: string, d: Doc): Way | null {
   if (isStructure(e) || isLocal(e) || e.kind === 'decor' || spec(e.kind).panel === 'control') return null
   const n = block(e, d), own = (p: Port) => (p.type === 'rep' ? n.props.rep ?? 'dbl' : p.type === 'given' ? n.props.type ?? '' : p.type)
-  const ins = inputs(n).filter((p) => { const w = own(p); return takes(w, type) && !(isLink(type) && ['T', 'any'].includes(w)) })
+  const fits = (w: string) => takes(w, type) || (w === 'N' && leaf(type) === 'cdb' && bothWays.has(n.kind))
+  const ins = inputs(n).filter((p) => { const w = own(p); return fits(w) && !(isLink(type) && ['T', 'any'].includes(w)) })
   // "x" is what a function is of; the others only say how.
   ins.sort((a, b) => +(b.name === 'x') - +(a.name === 'x'))
   if (!ins.length || (e.kind === 'cluster_to_array' && !parts(type).every((p) => alike(p.type, parts(type)[0].type)))) return null
   // Into the wire goes only what works on the value itself: not a block that has it as a pin number, a
   // place or a setting beside something else.
-  const all = inputs(n), about = isLink(type) || n.kind === 'select' || (!all.some((p) => ['board', 'serial', 'task', 'img'].includes(own(p))) && all.every((p) => 'default' in p || takes(own(p), type)))
+  const all = inputs(n), about = isLink(type) || !!heldBy(type) || leaf(type) === 'variant' || n.kind === 'select' || (!all.some((p) => ['board', 'serial', 'task', 'img'].includes(own(p))) && all.every((p) => 'default' in p || fits(own(p))))
   if (about) for (const i of ins) for (const o of outputs(n)) { const g = gives(own(o), own(i), type); if (g && alike(g, type)) return { in: i.name, out: o.name } }
   return { in: ins[0].name }
 }

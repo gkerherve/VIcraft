@@ -22,8 +22,8 @@ pub enum Fun {
 }
 
 /// Blocks that are kept as tables from name to function.
-fn tables() -> [&'static [(&'static str, Rule)]; 9] {
-    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL, crate::vision::LABVIEW, crate::extras::ALL]
+fn tables() -> [&'static [(&'static str, Rule)]; 11] {
+    [crate::plots::ALL, maths::ALL, crate::dsp::ALL, crate::clusters::ALL, crate::files::PURE, crate::vision::ALL, crate::vision::more::ALL, crate::vision::LABVIEW, crate::extras::ALL, crate::complex::ALL, crate::maps::ALL]
 }
 fn listed(kind: &str) -> Option<Fun> {
     tables().iter().enumerate().find_map(|(t, l)| Some(Fun::More(t as u16, l.iter().position(|b| b.0 == kind)? as u16)))
@@ -71,7 +71,7 @@ pub fn named(kind: &str) -> Option<Fun> {
 
 /// Element by element; a single value goes with every element, and the
 /// shorter of two arrays sets the length.
-fn zip(a: &Value, b: &Value, f: &impl Fn(&Value, &Value) -> Value) -> Value {
+pub(crate) fn zip(a: &Value, b: &Value, f: &impl Fn(&Value, &Value) -> Value) -> Value {
     // Clusters of numbers go element by element, and take a single number for each.
     match (a, b) {
         (Value::Group(x), Value::Group(y)) => return Value::Group(Arc::new(x.iter().zip(y.iter()).map(|(x, y)| zip(x, y, f)).collect())),
@@ -88,7 +88,7 @@ fn zip(a: &Value, b: &Value, f: &impl Fn(&Value, &Value) -> Value) -> Value {
     let at = |v: &Value, k| if v.is_array() { v.item(k).unwrap() } else { v.clone() };
     gather((0..n).map(|k| zip(&at(a, k), &at(b, k), f)).collect(), if a.is_array() { a } else { b })
 }
-fn map(a: &Value, f: &impl Fn(&Value) -> Value) -> Value {
+pub(crate) fn map(a: &Value, f: &impl Fn(&Value) -> Value) -> Value {
     if let Value::Group(x) = a { return Value::Group(Arc::new(x.iter().map(|v| map(v, f)).collect())) }
     if a.is_array() { gather(a.items().iter().map(|v| map(v, f)).collect(), a) } else { f(a) }
 }
@@ -163,6 +163,10 @@ fn edit(a: Value, f: impl FnOnce(&mut Vec<Value>), nums: impl FnOnce(&mut Vec<f6
 /// default value.
 pub fn apply(f: Fun, x: &[&Value], blank: &[Value], out: &mut [Value]) {
     use Fun::*;
+    if x.iter().take(2).any(|v| crate::complex::has(v)) && let Some(v) = crate::complex::apply(f, x) {
+        out[0] = v;
+        return;
+    }
     out[0] = match f {
         Add => arith(x[0], x[1], |a, b| a + b, i32::wrapping_add),
         Sub => arith(x[0], x[1], |a, b| a - b, i32::wrapping_sub),

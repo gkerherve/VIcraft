@@ -2,7 +2,8 @@ import { type PointerEvent as RPointer, Fragment, memo, useEffect, useLayoutEffe
 import { Beacon, useFound } from './Beacon'
 import * as E from './edit'
 import { fromLine, isList, toLine } from './lists'
-import { type Doc, isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, queueOf, rowed } from './model'
+import { readComplex } from './complex'
+import { type Doc, isCoded, isLocal, isProp, localName, type Diagram as At, type Node, type Tunnel, type Term, type Wire, frames, hasFrames, home, isConst, isLoop, isStructure, look, route, same, size, spec, terms, tunnelY, typeName, queueOf, heldBy, rowed } from './model'
 import { blank, chosen, inShort, isCluster, parts } from './clusters'
 import { findOther, inApp } from './link'
 import { toolsWindow } from './toolsLink'
@@ -76,12 +77,15 @@ function create(t: Term, what: 'constant' | 'control' | 'indicator', at?: { x: n
     const kind = what === 'indicator' ? 'cluster_indicator' : what === 'control' ? 'cluster_control' : 'cluster_const'
     return place(t, kind, isCluster(type) && what !== 'indicator' ? { type, value: blank(type) } : {}, type, what, at)
   }
+  // What has no indicator of its own is shown in words.
+  if (heldBy(type) || ['variant', '[variant]', 'map[K,T]', 'set[K]'].includes(type)) return what === 'indicator' ? place(t, 'any_indicator', {}, type, what, at) : undefined
+  if (type === 'K' && t.dir === 'in') return create({ ...t, type: 'str' }, what, at)
   const base = ({ i32: 'num', bool: 'bool', str: 'str' } as Record<string, string>)[type] ?? 'num'
   const list = isList(type) ? type : type.startsWith('[') ? '[dbl]' : undefined
   const kind = list && what !== 'indicator' ? (what === 'constant' ? 'array_const' : 'array_control') : what === 'constant' ? `${base}_const` : what === 'control' ? `${base}_control` : type.startsWith('[') ? 'array_indicator' : `${base}_indicator`
   const props: Record<string, any> = {}
   if (list && what !== 'indicator') props.type = list
-  else if (base === 'num' && kind !== 'array_indicator') props.rep = type === 'i32' ? 'i32' : 'dbl'
+  else if (base === 'num' && kind !== 'array_indicator') props.rep = type === 'i32' ? 'i32' : type === 'cdb' || type === 'C' ? 'cdb' : 'dbl'
   if (t.dir === 'in' && what !== 'indicator') {
     const v = get().doc.nodes.find((n) => n.id === t.node)?.inputs[t.port] ?? t.default
     if (v != null) props.value = v
@@ -158,7 +162,7 @@ const Terminal = memo(function Terminal({ t, n }: { t: Term; n: Node }) {
     </div>
   )
 }, (a, b) => a.n === b.n && a.t.x === b.t.x && a.t.y === b.t.y && a.t.port === b.t.port && a.t.type === b.t.type && same(a.t.at, b.t.at))
-const creatable = (t: string) => ['dbl', 'i32', 'bool', 'str', 'N', 'E', 'T', 'L', 'any', 'rep', 'plot', 'cluster'].includes(t) || isCluster(t)
+const creatable = (t: string) => ['cdb', 'K', 'dbl', 'i32', 'bool', 'str', 'N', 'E', 'T', 'L', 'any', 'rep', 'plot', 'cluster'].includes(t) || isCluster(t)
 
 function tunnelMenu(n: Node, port: string): (MenuItem | null)[] {
   const t = n.tunnels?.find((q) => port.startsWith(`${q.id}:`))
@@ -247,7 +251,7 @@ function pauseMenu(wire: string, type?: string) {
   const plain = (text: string, op: Pause['op']) => ({ text, ticked: is(op), do: () => pauseWhen(wire, is(op) ? null : { op }) })
   const num = (text: string, op: Pause['op']) => ({ text, ticked: is(op), field: { value: is(op) ? (now().value as number) : 0, number: true, give: (value: number) => pauseWhen(wire, { op, value }) } })
   const list = type === 'dbl' || type === 'i32' ? [num('Greater than', 'gt'), num('Less than', 'lt'), num('Equal to', 'eq'), ...(type === 'dbl' ? [plain('Not a number', 'nan')] : [])]
-    : type === 'bool' ? [plain('TRUE', 'true'), plain('FALSE', 'false')] : type === 'err' ? [plain('An error', 'error')]
+    : type === 'cdb' || heldBy(type) ? [] : type === 'bool' ? [plain('TRUE', 'true'), plain('FALSE', 'false')] : type === 'err' ? [plain('An error', 'error')]
     : type === 'str' ? [{ text: 'Text contains', ticked: is('has'), field: { value: is('has') ? String(now().value) : '', give: (value: string) => pauseWhen(wire, value ? { op: 'has', value } : null) } }] : []
   return list.length ? [{ text: 'Pause when the value is…', ticked: !!now(), sub: () => [...list, { text: 'Never', off: !now(), do: () => pauseWhen(wire, null) }] }] : []
 }
@@ -332,7 +336,8 @@ function Constant({ n, common, className }: { n: Node; common: any; className: s
   if (text === null) return <div {...props} onDoubleClick={() => setText(array ? toLine(n.props.value) : String(n.props.value ?? ''))}>{array ? <span>[{toLine(n.props.value)}]</span> : n.kind === 'str_const' ? visibleText(String(n.props.value)) || ' ' : n.props.value}</div>
   const done = () => {
     let value: any = array ? fromLine(n.props.type, text) ?? n.props.value : n.kind === 'str_const' ? text.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t') : Number(text.replace(',', '.'))
-    if (n.kind === 'num_const' && (Number.isNaN(value) || !text.trim())) value = n.props.value
+    if (n.kind === 'num_const' && n.props.rep === 'cdb') value = readComplex(text) ?? n.props.value
+    else if (n.kind === 'num_const' && (Number.isNaN(value) || !text.trim())) value = n.props.value
     if (n.props.rep === 'i32') value = Math.round(value)
     setText(null)
     if (value !== n.props.value) edit((d) => E.setProps(d, n.id, { value }))

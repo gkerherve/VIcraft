@@ -9,6 +9,7 @@ import { pickPath } from './api'
 import { fromLine, isList, many, one, toLine } from './lists'
 import { findOther, inApp, playing } from './link'
 import { toolsWindow } from './toolsLink'
+import { readComplex } from './complex'
 import { format, parse } from './format'
 import { dressed, type Looks } from './looks'
 import { looksMenu, settings, localMenu, turnMenu } from './settings'
@@ -41,6 +42,13 @@ function fit(n: Node, v: number) {
   return rep === 'i32' ? Math.round(v) : +v.toPrecision(4)
 }
 
+/** A complex number is typed as a text: 3 + 4i. */
+function Complex({ n, value }: { n: Node; value: unknown }) {
+  const [text, setText] = useState<string | null>(null), shown = String(value ?? '0 + 0i')
+  if (n.kind !== 'num_control') return <output className="number">{shown}</output>
+  const done = () => { const v = text === null ? undefined : readComplex(text); if (v) setValue(n.id, v); setText(null) }
+  return <div className="number control"><input value={text ?? shown} spellCheck={false} aria-label={n.label} title="Such as 3 + 4i" onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape') setText(null) }} /></div>
+}
 function Number_({ n, value }: { n: Node; value: number | undefined }) {
   const [text, setText] = useState<string | null>(null)
   const control = n.kind === 'num_control'
@@ -317,6 +325,7 @@ function Face({ n }: { n: Node }) {
   switch (n.kind) {
     case 'num_control':
     case 'num_indicator':
+      if (n.props.rep === 'cdb') return <Complex n={n} value={v} />
       if (n.props.style === 'stamp' || n.props.style === 'stamped') return <Stamp n={n} value={num} />
       if (n.props.style === 'hands') return <Hands n={n} value={num} />
       if (n.props.style === 'colour' || n.props.style === 'swatch') return <Colour n={n} value={num} />
@@ -335,6 +344,8 @@ function Face({ n }: { n: Node }) {
       if (n.props.style === 'combo') return <><input className="text one" list={`list${n.id}`} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} /><datalist id={`list${n.id}`}>{itemsOf(n.props).map((t) => <option key={t} value={t} />)}</datalist></>
       if (n.props.style === 'line' || n.props.style === 'password' || n.props.style === 'search') return <input className={`text one ${n.props.style}`} type={n.props.style === 'password' ? 'password' : 'text'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
       return <textarea className={`text ${n.props.style ?? ''}`} spellCheck={n.props.style !== 'code'} value={v ?? ''} aria-label={n.label} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setValue(n.id, e.target.value)} />
+    case 'any_indicator':
+      return <output className="text">{typeof v === 'string' || v == null ? v ?? '' : JSON.stringify(v)}</output>
     case 'str_indicator':
       return <output className={`text ${n.props.style ?? ''}`}>{v ?? ''}</output>
     case 'array_control':

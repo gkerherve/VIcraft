@@ -25,7 +25,7 @@ export function parts(type?: string): Part[] {
 }
 export const clusterOf = (list: Part[]) => `{${list.map((p) => `${hide(p.name)}:${p.type}`).join(',')}}`
 
-export const blank = (type: string): any => (type.startsWith('[') ? [] : isCluster(type) ? parts(type).map((p) => blank(p.type)) : type === 'str' ? '' : type === 'bool' ? false : 0)
+export const blank = (type: string): any => (type.startsWith('[') ? [] : isCluster(type) ? parts(type).map((p) => blank(p.type)) : type === 'str' ? '' : type === 'bool' ? false : type === 'cdb' ? '0 + 0i' : 0)
 /** A name none of the others has. */
 export function fresh(list: Part[], name: string, but = -1) {
   const has = (n: string) => list.some((p, k) => k !== but && p.name === n)
@@ -35,7 +35,7 @@ export function fresh(list: Part[], name: string, but = -1) {
   return own
 }
 /** What an element can be made; clusters within clusters come from wires. */
-export const kinds: [type: string, title: string][] = [['dbl', 'Number (DBL)'], ['i32', 'Whole number (I32)'], ['bool', 'Boolean'], ['str', 'Text'], ['[dbl]', 'Array of numbers'], ['[i32]', 'Array of whole numbers'], ['[bool]', 'Array of Booleans'], ['[str]', 'Array of texts']]
+export const kinds: [type: string, title: string][] = [['dbl', 'Number (DBL)'], ['i32', 'Whole number (I32)'], ['bool', 'Boolean'], ['str', 'Text'], ['cdb', 'Complex number (CDB)'], ['[dbl]', 'Array of numbers'], ['[i32]', 'Array of whole numbers'], ['[bool]', 'Array of Booleans'], ['[str]', 'Array of texts']]
 
 /** On one line, for the diagram. */
 export const inShort = (type: string, value: any): string => parts(type).map((p, k) => {

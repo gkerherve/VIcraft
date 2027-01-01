@@ -5,6 +5,52 @@ import json, os, re
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine", "catalogue.json")
 
 TEXT = r"""
+# Complex
+cpx_join | Re/Im To Complex | a+bi | x:N, y:N | x + iy:C | One complex number from its real and its imaginary part.
+cpx_split | Complex To Re/Im | a,b | z:N | x:R, y:R | The real and the imaginary part.
+cpx_from_polar | Polar To Complex | r∠θ | r:N, theta:N | r·e^iθ:C | From the length and the angle, in radians.
+cpx_to_polar | Complex To Polar | r,θ | z:N | r:R, theta:R | The length, and the angle from −π to π.
+cpx_re_polar | Re/Im To Polar | xy→r | x:N, y:N | r:R, theta:R | From x and y to length and angle, without a complex number.
+cpx_polar_re | Polar To Re/Im | r→xy | r:N, theta:N | x:R, y:R | From length and angle to x and y, without a complex number.
+cpx_conj | Complex Conjugate | z* | z:N | x − iy:C | The same number with the other sign before i.
+to_cpx | To Complex | CDB | x:N | cdb:C | A real number as a complex one. Add, Multiply, Square Root and the like take complex numbers as they are.
+cpx_sum | Add Complex Elements | Σz | array:[cdb] | sum:cdb | The sum of an array of complex numbers.
+cpx_fft | Complex FFT | FFTz | X:[cdb] | FFT:[cdb] | The Fourier transform of complex numbers, or of real ones, as complex numbers.
+cpx_ifft | Inverse Complex FFT | FFT⁻¹ | X:[cdb] | inverse FFT:[cdb] | Back from Complex FFT, with the same scale.
+cpx_poly | Complex Polynomial | P(z) | P:[cdb], z:cdb | P(z):cdb | The value of a polynomial at z; P starts with the constant term.
+cpx_read | String To Complex | a→z | string:str | number:cdb, read?:bool | Reads “3+4i” or “2 - j”.
+cpx_write | Complex To String | z→a | number:cdb, decimals:i32=-1 | string:str | Writes “3 + 4i”; −1: as many decimals as it takes.
+# Map & Set
+map_new | New Map | {→} | key type:K, value type:T | map:map[K,T] | An empty map, for keys and values like those wired to it. A map finds a value by its key, however many there are.
+map_build | Build Map | {[]} | keys:[K], values:[T] | map:map[K,T] | A map from an array of keys and one of values. Of equal keys the last one counts.
+map_put | Insert Into Map | +{→} | map:map[K,T], key:K, value:T | map:map[K,T], replaced?:bool | Puts a value in under its key; one that was there is replaced.
+map_get | Look In Map | {?} | map:map[K,T], key:K, default value:T= | value:T, found?:bool | The value under a key, or the default.
+map_drop | Remove From Map | −{→} | map:map[K,T], key:K | map:map[K,T], value:T, found?:bool | Takes a key out, with its value.
+map_size | Map Size | {#} | map:map[K,T] | size:i32 | How many keys there are.
+map_arrays | Map To Arrays | {}→[] | map:map[K,T] | keys:[K], values:[T] | All keys in order, and the value of each. Wire both to a For Loop to go through the map.
+map_ends | Read Map Max & Min Keys | {↕} | map:map[K,T] | minimum:K, maximum:K, empty?:bool | The first and the last key.
+map_join | Join Maps | {}+{} | map:map[K,T], other map:map[K,T] | map:map[K,T] | Both in one. Where both have a key, the other map counts.
+set_new | New Set | {·} | element type:K | set:set[K] | An empty set, for elements like the one wired to it. A set holds each element once.
+set_build | Build Set | {[·]} | elements:[K] | set:set[K] | A set from an array: each element once, in order.
+set_put | Insert Into Set | +{·} | set:set[K], element:K | set:set[K], already included?:bool | Puts an element in, if it is not there.
+set_drop | Remove From Set | −{·} | set:set[K], element:K | set:set[K], found?:bool | Takes an element out.
+set_has | Element Of Set? | ∈ | set:set[K], element:K | found?:bool | Whether the element is there.
+set_size | Set Size | {#·} | set:set[K] | size:i32 | How many elements there are.
+set_array | Set To Array | {·}→[] | set:set[K] | elements:[K] | All elements in order.
+set_ends | Read Set Max & Min | {·↕} | set:set[K] | minimum:K, maximum:K, empty?:bool | The smallest and the largest element.
+set_union | Set Union | ∪ | set:set[K], other set:set[K] | union:set[K] | What is in the one or the other.
+set_both | Set Intersection | ∩ | set:set[K], other set:set[K] | intersection:set[K] | What is in both.
+set_without | Set Difference | ∖ | set:set[K], other set:set[K] | difference:set[K] | What is in the first but not in the other.
+set_either | Set Symmetric Difference | △ | set:set[K], other set:set[K] | difference:set[K] | What is in one of them only.
+set_within | Is Subset? | ⊆ | set:set[K], other set:set[K] | subset?:bool | Whether all of the first is in the other too.
+# Variant
+variant_make | To Variant | →V | value:any | variant:variant | Packs anything in, with what it is. So values of different types can go on one wire, into one array or one queue.
+variant_data | Variant To Data | V→ | variant:variant, type:T | data:T, converted?:bool | Takes it out as the type of what is wired to “type”; if it is not that, it gives the value wired there and False.
+variant_type | Variant Type | V? | variant:variant | type:str, type string:str, empty?:bool | What is in it, in words, and as VIcraft writes types.
+variant_note | Set Variant Attribute | V+ | variant:variant, name:str, value:any | variant:variant, replaced?:bool | Hangs a value with a name on it, of any type.
+variant_note_get | Get Variant Attribute | V← | variant:variant, name:str, default value:T | value:T, found?:bool | Reads what hangs on it under this name, or the default if it is not there or of another type.
+variant_note_drop | Delete Variant Attribute | V− | variant:variant, name:str= | variant:variant, found?:bool | Takes an attribute off; without a name, all of them.
+variant_notes | List Variant Attributes | V≡ | variant:variant | names:[str], values:[variant] | All that hangs on it.
 # Synchronization
 queue_obtain | Obtain Queue | Q+ | element data type:T, name:str=, max queue size:i32=-1 | queue:queue[T], created new?:bool | Makes a queue for values like the one wired to “element data type”. With a name, every Obtain Queue with that name gets the same one. −1: it may grow for ever.
 queue_put | Enqueue Element | →Q | queue:queue[T], element:T, timeout ms:i32=-1 | queue:queue[T], timed out?:bool | Puts a value at the end of the queue. If the queue is full it waits for room; −1: for ever.
@@ -487,9 +533,10 @@ def spec(text, inputs):
     out = []
     for q in filter(None, (s.strip() for s in re.split(r", (?![^{]*\})", text))):
         name, rest = q.split(":", 1) if not q.startswith("x °") else q.split(":", 1)
-        m = re.fullmatch(r"(\{.*?\}|(?:queue|notifier)\[T\]|\[.*?\]+|[A-Za-z0-9]+)(?:=([^{]*))?(?:\{(.*)\})?", rest)
+        m = re.fullmatch(r"(\{.*?\}|(?:queue|notifier|map|set)\[[KT,]+\]|\[.*?\]+|[A-Za-z0-9]+)(?:=([^{]*))?(?:\{(.*)\})?", rest)
         d = dict(name=name, type=m[1])
-        if m[2] is not None: d["default"] = {"dbl": float, "i32": int, "N": float, "bool": lambda s: s == "true"}.get(m[1], str)(m[2])
+        if m[2] == "" and m[1] == "T": d["default"] = None
+        elif m[2] is not None: d["default"] = {"dbl": float, "i32": int, "N": float, "bool": lambda s: s == "true"}.get(m[1], str)(m[2])
         if m[3]: d["choices"] = m[3].split(",")
         out.append(d)
     return out

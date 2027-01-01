@@ -333,6 +333,31 @@ with p.loop("while") as l:
     l.then(t, t + (heat * 0.05 - loss) * 0.5); p.show(t, "t", "Oven (°C)", (380, 20, 150, 74), big(1)); p.show(heat, "heat", "Heat (%)", (550, 20, 150, 74), big(0)); p.o("chart", p.pair(want, t, heat), id="trace", label="Half a second each turn", props=dict(history=600, auto=True, min=0, max=200, names="Set, Oven, Heat (%)"), panel=(230, 104, 620, 358)); p.stop(l, (720, 20, 130, 64), 30)
 p.save()
 
+# --- Complex numbers, maps, sets, variants and libraries
+p = B("Maths: complex numbers and a filter's response", "maths-complex")
+r = p.ask("r", "R (Ω)", (20, 20, 200, 86), num("slider", 100, 10000, 1000)); cap = p.ask("c", "C (nF)", (240, 20, 200, 86), num("slider", 1, 1000, 100)); rc = r * cap * 1e-9
+with p.loop("for", p.o("num_const", props=dict(value=200, rep="i32"))) as l:
+    f = p.o("pow", 10.0, l.i * 0.02 + 1.0, label="10 Hz to 100 kHz"); top = p.o("cpx_join", 0.0, f * 2.0 * math.pi * l.into(rc), label="iωRC"); h = p.o("div", 1.0, p.o("add", top, 1.0), label="1 / (1 + iωRC)")
+    size, turn = p.o("cpx_to_polar", h); fs, db, deg = l.out(f, True), l.out(p.o("log10", size) * 20.0, True), l.out(turn * (180.0 / math.pi), True)
+p.plot(p.pair(fs, db), "g", "Size (dB)", (20, 116, 420, 240), xlabel="Frequency (Hz)", ylabel="dB", xlog=True); p.plot(p.pair(fs, deg), "a", "Phase (°)", (460, 116, 420, 240), xlabel="Frequency (Hz)", ylabel="Degrees", xlog=True)
+p.show(1.0 / (rc * 2.0 * math.pi), "fc", "Corner at (Hz)", (460, 20, 160, 74), big(0)); p.save()
+
+p = B("Texts: count the words with a map", "texts-map"); t = p.typed("t", "Text", (20, 20, 430, 130), "the cat and the dog and the bird saw the cat", "text")
+words = p.o("str_split", p.o("str_lower", t), p.text(" ")); empty = p.o("map_new", p.text(""), p.o("num_const", props=dict(value=0, rep="i32")), label="Word to count")
+with p.loop("for", p.fn("array_size", words)) as l:
+    w = l.into(words, True); held = l.keep(empty); had = p.o("map_get", held, w, 0, label="How often so far")[0]; all_ = l.then(held, p.o("map_put", held, w, had + 1)[0])
+p.show(all_, "m", "The map", (20, 170, 200, 220), {}, "any_indicator"); ks, vs = p.o("map_arrays", all_); p.show(ks, "k", "Words", (240, 170, 100, 220), {}, "array_indicator"); p.show(vs, "v", "Times", (350, 170, 100, 220), {}, "array_indicator"); p.show(p.fn("map_size", all_), "n", "Different words", (470, 20, 150, 74), big(0)); p.save()
+
+p = B("Basics: values of any type in one list", "basics-variant")
+a = p.ask("a", "Number", (20, 20, 150, 74), num("numeric", 0, 100, 21.5)); b = p.typed("b", "Text", (190, 20, 170, 64), "ready"); c = p.flip("c", "Switch", (380, 20, 120, 74), value=True)
+v = p.o("variant_note", p.o("variant_make", a), p.text("unit"), p.text("°C"), label="Hangs a unit on it")[0]; every = p.many(v, p.o("variant_make", b), p.o("variant_make", c)); k = p.ask("k", "Which one", (520, 20, 150, 74), whole("stepper", 0, 2, 0)); one = p.o("array_index", every, k)
+p.show(one, "one", "What is in it", (20, 110, 310, 120), {}, "any_indicator"); num_, ok = p.o("variant_data", one, 0.0)[:2]; p.show(num_, "n", "As a number", (350, 110, 150, 74), big(1)); p.lamp(ok, "ok", "Is a number", (520, 110, 150, 74)); p.save()
+
+p = B("Basics: call a function of a library", "basics-library")
+x = p.ask("x", "x", (20, 20, 180, 180), num("knob", 0, 10, 3)); y = p.ask("y", "y", (220, 20, 180, 180), num("knob", 0, 10, 4))
+call = p.add("dll_node", props=dict(code="// From the C library of this computer.\ndouble hypot(double x, double y);", ins=[], outs=[]), w=470, h=130); call["label"] = "Writes the function as in C"
+p.wire(x, f"{call['id']}.x", None); p.wire(y, f"{call['id']}.y", None); p.show(V(p, f"{call['id']}.result"), "h", "hypot(x, y)", (420, 20, 180, 86), big(3)); p.save()
+
 # --- NI-DAQmx, on the pretend device
 p = B("NI-DAQmx: voltages on two channels, live", "daqmx-live"); ch = p.typed("ch", "Channels", (20, 20, 230, 64), "SimDev1/ai0:1"); rate = p.ask("rate", "Samples a second", (270, 20, 200, 64), num("stepper", 10, 100000, 1000)); t = p.o("daq_ai", ch, -10, 10)[0]
 t = p.o("daq_start", p.o("daq_timing", t, rate, 1000, 1)[0])[0]

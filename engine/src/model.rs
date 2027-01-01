@@ -196,7 +196,7 @@ pub struct Spec {
 /// them: `props.ins` and `props.outs` are lists of names, `props.types` says
 /// what the outputs are where the text does not.
 pub fn is_coded(kind: &str) -> bool {
-    matches!(kind, "formula_node" | "python_node")
+    matches!(kind, "formula_node" | "python_node" | "dll_node")
 }
 pub fn names(n: &Node, which: &str) -> Vec<String> {
     n.props.get(which).and_then(|v| v.as_array()).into_iter().flatten().take(64).map(|v| v.as_str().unwrap_or("").to_string()).collect()
@@ -222,12 +222,14 @@ impl Spec {
                 let ty = match n.kind.as_str() { "str_concat" => "str", "bundle" | "str_format" => "any", "index_bundle" => "[any]", _ => "T" };
                 self.inputs.iter().cloned().chain((0..n.num("n", 2.0).clamp(1.0, 64.0) as usize).map(|k| Port { name: format!("{name} {k}"), ty: ty.into(), default: None })).collect()
             }
+            None if n.kind == "dll_node" => crate::dll::Call::ports(n.text("code")).0,
             None if is_coded(&n.kind) => (0..names(n, "ins").len()).map(|k| Port { name: format!("in {k}"), ty: if n.kind == "formula_node" { "figures" } else { "data" }.into(), default: None }).chain(self.inputs.iter().cloned()).collect(),
             None if n.kind == "bundle_name" => self.inputs.iter().cloned().chain(by_name(n)).collect(),
             None => self.inputs.clone(),
         }
     }
     pub fn outputs(&self, n: &Node) -> Vec<Port> {
+        if n.kind == "dll_node" { return crate::dll::Call::ports(n.text("code")).1 }
         if is_coded(&n.kind) {
             let types = names(n, "types");
             return (0..names(n, "outs").len()).map(|k| Port { name: format!("out {k}"), ty: if n.kind == "formula_node" { "script".into() } else { types.get(k).cloned().unwrap_or("dbl".into()) }, default: None }).chain(self.outputs.iter().cloned()).collect();

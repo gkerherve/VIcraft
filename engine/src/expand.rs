@@ -29,7 +29,7 @@ fn plain(id: String, kind: &str, parent: Option<String>, props: &[(&str, Value)]
 /// The place in memory of a sub-VI's control or indicator, and what it holds if that is fixed.
 fn cell(c: &Node, id: &str) -> HashMap<String, Value> {
     let ty = match c.kind.as_str() {
-        "num_control" | "num_indicator" => if c.text("rep") == "i32" { "i32" } else { "dbl" },
+        "num_control" | "num_indicator" => if c.text("rep") == "i32" { "i32" } else if c.text("rep") == "cdb" { "cdb" } else { "dbl" },
         "bool_control" | "bool_indicator" => "bool",
         "str_control" | "str_indicator" => "str",
         k if k.ends_with("_control") => c.text("type"),

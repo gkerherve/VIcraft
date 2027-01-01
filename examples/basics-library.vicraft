@@ -1,0 +1,136 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Basics: call a function of a library",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "x",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 3,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "x",
+   "kind": "num_control",
+   "x": 40,
+   "y": 84,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 180,
+    "h": 180
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "y",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 4,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "y",
+   "kind": "num_control",
+   "x": 40,
+   "y": 147,
+   "panel": {
+    "x": 220,
+    "y": 20,
+    "w": 180,
+    "h": 180
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "Writes the function as in C",
+   "props": {
+    "code": "// From the C library of this computer.\ndouble hypot(double x, double y);",
+    "ins": [],
+    "outs": []
+   },
+   "inputs": {},
+   "id": "n3",
+   "kind": "dll_node",
+   "x": 150,
+   "y": 57,
+   "w": 470,
+   "h": 130
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "hypot(x, y)",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "h",
+   "kind": "num_indicator",
+   "x": 663,
+   "y": 62,
+   "panel": {
+    "x": 420,
+    "y": 20,
+    "w": 180,
+    "h": 86
+   }
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "x",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "y",
+    "port": "value"
+   },
+   "to": {
+    "node": "n3",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "result"
+   },
+   "to": {
+    "node": "h",
+    "port": "value"
+   }
+  }
+ ]
+}

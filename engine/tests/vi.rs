@@ -175,3 +175,34 @@ fn queues_come_over() {
     for _ in 0..2000 { if app.call("snapshot", serde_json::json!({})).unwrap()["running"] == false { break } std::thread::sleep(std::time::Duration::from_millis(1)) }
     assert_eq!(app.call("snapshot", serde_json::json!({})).unwrap()["wires"][format!("{inc}:x+1")], 4.5);
 }
+
+/// 3.5 and 2 become a complex number; its size is shown. And a text into a variant and out again.
+#[test]
+fn complex_numbers_and_variants_come_over() {
+    let panel = Node(ITEM, vec![(-2, 29), (-3, 7)], vec![Node(268, vec![(-5, 2)], vec![number(20, 2.0), number(30, 3.5)])]);
+    let blocks = vec![
+        prim(40, 1046, vec![parm(41, 2, true, 1), parm(42, 1, true, 1), parm(43, 0, false, 2)]),
+        prim(50, 1048, vec![parm(51, 1, true, 2), parm(53, 0, false, 2)]),
+        prim(60, 1044, vec![parm(61, 0, true, 2), parm(63, 1, false, 1), parm(65, 2, false, 1)]),
+        prim(70, 8201, vec![parm(71, 1, true, 1), parm(73, 0, false, 3)]),
+        prim(80, 8003, vec![parm(81, 8, true, 3), parm(83, 9, true, 1), parm(85, 11, false, 1)]),
+        panel,
+    ];
+    let root = Node(214, vec![(-2, 27), (-3, 3)], vec![Node(164, vec![(-5, 6)], blocks), Node(233, vec![(-5, 6)], vec![wire(90, &[20, 41]), wire(91, &[30, 42]), wire(92, &[43, 51]), wire(93, &[53, 61]), wire(94, &[65, 71]), wire(95, &[73, 81]), wire(96, &[20, 83])])]);
+    let mut heap = vec![];
+    write(&Node(-7, vec![(-2, 126), (-3, 2)], vec![root]), &mut heap);
+    heap = [&(heap.len() as u32).to_be_bytes()[..], &heap].concat();
+    let types = [&3u32.to_be_bytes()[..], &[0, 4, 0, 10], &[0, 4, 0, 13], &[0, 4, 0, 0x53], &[0, 3, 0, 0, 0, 1, 0, 2]].concat();
+    let v = open(&file(&[("BDHb", pack(&heap)), ("VCTP", pack(&types)), ("DTHP", vec![0, 1, 0, 1])])).unwrap();
+    assert_eq!(v["notes"], serde_json::json!([]));
+    let p = &v["program"];
+    let (_, r) = check(&serde_json::from_value(p.clone()).unwrap());
+    assert!(r.problems.is_empty(), "{:?} {p}", r.problems);
+    let id = |kind: &str| p["nodes"].as_array().unwrap().iter().find(|n| n["kind"] == kind).unwrap()["id"].as_str().unwrap().to_string();
+    let app = vicraft_engine::api::App::default();
+    app.call("run", serde_json::json!({ "program": p, "watch": 1 })).unwrap();
+    for _ in 0..2000 { if app.call("snapshot", serde_json::json!({})).unwrap()["running"] == false { break } std::thread::sleep(std::time::Duration::from_millis(1)) }
+    let s = app.call("snapshot", serde_json::json!({})).unwrap();
+    assert_eq!(s["wires"][format!("{}:y", id("cpx_split"))].as_f64().unwrap().abs(), 3.5);
+    assert_eq!(s["wires"][format!("{}:data", id("variant_data"))], -3.5);
+}

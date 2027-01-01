@@ -1,0 +1,8 @@
+[
+  "double hypot(double x, double y);",
+  "void f(void)",
+  "extern \"C\" int f()",
+  "/* Reads. */ __declspec(dllexport) int32_t __stdcall Read(HANDLE h, const char *cmd, char answer[256], double *value, const double x[], float y[], unsigned long long n); // ok",
+  "void *open_it(void)", "const char *version(void)", "void make(void **h, bool *ok)", "uint32_t a(uint8_t x[16], unsigned char *b, signed char c, unsigned d)", "int16_t (int a)", "int f(int, double)",
+  "", "int", "int f(", "int f(...)", "int f(struct q *p)", "int f(int a, int a)", "int f(int (*g)(int))", "foo f(int a)", "int f(double **x[])", "int f(int error)", "int f(char s[0])", "__attribute__((visibility(\"default\"))) float g(float x)"
+]

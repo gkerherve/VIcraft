@@ -464,12 +464,12 @@ pub const ALL: &[(&str, Rule)] = &[
         let like_: Vec<f32> = (0..1024).map(|k| (-(k as f64 / 1024.0 * 16.0) / 2.0).exp() as f32).collect();
         let k = (1024.0 / 16.0 / (by * by)) as f32;
         let (w, h) = (m.w as isize, m.h as isize);
-        like(m, planes(m, |p| (0..p.len()).map(|q| {
+        like(m, planes(m, |p| shared(p.len(), near.len(), |q| {
             let (x, y, v) = (q as isize % w, q as isize / w, p[q]);
             let (mut a, mut b) = (0f32, 0f32);
             for (dx, dy, g) in &near { let (x, y) = (x + dx, y + dy); if x < 0 || y < 0 || x >= w || y >= h { continue } let u = p[(y * w + x) as usize]; let d = (u - v) * (u - v) * k; if d < 1023.0 { let g = g * like_[d as usize]; a += g * u; b += g } }
             if b > 0.0 { a / b } else { v }
-        }).collect()))
+        })))
     })),
     ("img_band", Do(|x| {
         let (m, small, large) = (pic(x[0])?, x[1].num().max(0.0), x[2].num().max(0.0));
