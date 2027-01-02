@@ -389,3 +389,154 @@ with p.loop("while") as l:
     for of in ("gain", "mode"): prop(p, of, "visible", shown)
     prop(p, "t", "disabled", p.pick(2, lock, 0)); p.stop(l, (390, 230, 130, 64), 40)
 p.save()
+
+# --- Raspberry Pi, on the simulated one: right-click Open to use the real pins
+def pi(p): return p.o("pi_open", props=dict(port="Simulated Pi"))[0]
+def off(p, b): p.o("pi_close", b)
+def hysteresis(p, l, v, on, off_, why, below=False):
+    """On past one value, off past the other: what it was in between."""
+    was = l.keep("off.value"); start, end = (v < on, v > off_) if below else (v > on, v < off_)
+    now = p.o("and", p.o("or", was, start), p.fn("not", end), label=why); l.then(was, now); return now
+def false(p): p.add("bool_const", id="off", props=dict(value=False))
+
+p = B("Raspberry Pi: blink an LED", "pi-blink"); b = pi(p)
+with p.loop("while") as l:
+    ms = p.ask("ms", "Half a blink (ms)", (20, 20, 250, 86), whole("slider", 50, 1000, 400)); on = p.o("eq", l.i % 2, 0); held = l.keep(b); b1 = p.o("pi_digital_write", held, 17, on, label="LED on GPIO 17")[0]; end = l.then(held, b1)
+    p.lamp(on, "led", "LED, GPIO 17", (290, 20, 130, 130), "bulb"); p.show(l.i, "n", "Changes", (20, 120, 120, 74), num(rep="i32")); p.o("wait", ms); p.wire(p.ask("stop", "Stop", (150, 120, 120, 64), dict(style="stop", action="latch", value=False), "bool_control"), f"{l.id}.stop", l.id)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: button and LED", "pi-button"); b = pi(p); false(p)
+with p.loop("while") as l:
+    b1, high, _ = p.o("pi_digital_read", l.into(b), 27, True, label="Button from GPIO 27 to ground"); down = p.o("not", high, label="Pressed is low"); b2 = p.o("pi_digital_write", b1, 17, down)[0]; was = l.keep("off.value"); l.then(was, down); n = l.keep(0); new = n + p.fn("bool_to_num", p.o("and", down, p.fn("not", was))); l.then(n, new)
+    p.lamp(down, "in", "Button, GPIO 27", (20, 20, 150, 90)); p.lamp(down, "out", "LED, GPIO 17", (190, 20, 130, 130), "bulb"); p.show(new, "n", "Times pressed", (20, 120, 150, 74), num("digital", rep="i32")); p.stop(l, (190, 160, 130, 64), 20); end = l.out(b2)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: traffic light", "pi-traffic"); b = pi(p)
+with p.loop("while") as l:
+    s = l.i % 100; held = l.keep(b); red = p.o("lt", s, 50, label="Red for 5 s"); amber = p.o("or", p.o("and", s >= 40, red), s >= 90, label="Before each change"); green = p.o("and", p.fn("not", red), s < 90)
+    a = held
+    for q, v, t, y in ((17, red, "Red, GPIO 17", "#e53935"), (27, amber, "Amber, GPIO 27", "#ffb300"), (22, green, "Green, GPIO 22", "#43a047")): a = p.o("pi_digital_write", a, q, v)[0]; p.lamp(v, f"l{q}", t, (20, 20 + 110 * (17, 27, 22).index(q), 150, 100), "led", on=y)
+    end = l.then(held, a); p.show((s + 0.0) / 10.0, "s", "Seconds of 10", (190, 20, 160, 160), num("gauge", 0, 10, format="fixed", digits=0)); p.stop(l, (205, 260, 130, 64), 100)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: count in binary on four LEDs", "pi-binary"); b = pi(p); pins = p.o("array_const", props=dict(type="[i32]", value=[17, 22, 23, 24]))
+with p.loop("while") as l:
+    n = l.i % 16; into = l.into(pins); held = l.keep(b)
+    with p.loop("for") as m:
+        q = m.into(into, True); h = m.keep(held); two = p.o("pow", 2.0, m.i, label="1, 2, 4, 8"); bit = p.o("ge", (m.into(n) % (two * 2.0)), two); b1 = p.o("pi_digital_write", h, q, bit)[0]; bits = m.out(bit, True); done = m.then(h, b1)
+    end = l.then(held, done); p.show(n, "n", "Number", (20, 20, 160, 110), num("seven", format="fixed", digits=0)); p.show(bits, "bits", "GPIO 17, 22, 23, 24", (200, 20, 190, 170), {}, "array_indicator"); p.stop(l, (30, 140, 130, 64), 500)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: fade an LED and measure it", "pi-fade"); b = pi(p)
+with p.loop("while") as l:
+    auto = p.flip("auto", "Breathes by itself", (20, 20, 150, 70), value=True); hand = p.ask("d", "By hand (%)", (20, 100, 150, 200), num("fader", 0, 100, 40)); d = p.pick(p.fn("sin", l.i * 0.06) * 50.0 + 50.0, auto, hand)
+    b1 = p.o("pi_pwm", l.into(b), 18, d, label="LED on GPIO 18")[0]; b2, v, _ = p.o("pi_analog_read", b1, 5, label="MCP3008, channel 5"); p.show(d, "now", "Brightness (%)", (190, 20, 190, 160), num("meter", 0, 100, format="fixed", digits=0)); p.live(p.pair(d * 0.033, v), "c", "Asked and measured", (400, 20, 440, 280), 300, auto=False, min=0, max=3.5, names="Asked, Measured", ylabel="V"); p.stop(l, (220, 220, 130, 64), 40); end = l.out(b2)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: turn a servo", "pi-servo"); b = pi(p)
+with p.loop("while") as l:
+    auto = p.flip("auto", "Sweeps by itself", (20, 20, 190, 70)); hand = p.ask("a", "Angle (°)", (20, 100, 190, 190), num("knob", 0, 180, 90)); a = p.pick(p.fn("sin", l.i * 0.05) * 90.0 + 90.0, auto, hand); b1 = p.o("pi_servo", l.into(b), 18, a, label="Signal wire on GPIO 18")[0]
+    p.show(a, "now", "Servo at (°)", (230, 20, 230, 200), num("gauge", 0, 180, format="fixed", digits=0)); p.stop(l, (280, 226, 130, 64), 30); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: play a tune", "pi-tune"); b = pi(p); notes = p.o("array_const", props=dict(type="[dbl]", value=[330, 330, 349, 392, 392, 349, 330, 294, 262, 262, 294, 330, 330, 294, 294])); beats = p.o("array_const", props=dict(type="[dbl]", value=[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2])); slow = p.ask("ms", "One beat (ms)", (20, 20, 210, 86), num("slider", 100, 1000, 300))
+with p.loop("for") as l:
+    f, d = l.into(notes, True), l.into(beats, True); held = l.keep(b); b1 = p.o("pi_tone", held, 12, f, label="Buzzer on GPIO 12")[0]; p.o("wait", p.fn("to_i32", d * l.into(slow))); p.show(f, "f", "Now (Hz)", (250, 20, 190, 86), num("seven", format="fixed", digits=0)); end = l.then(held, b1)
+off(p, p.o("pi_tone", end, 12, 0.0, label="Silence")[0]); p.plot(notes, "g", "Ode to Joy, on a passive buzzer", (20, 116, 460, 230), "graph", look="stairs", xlabel="Note", ylabel="Hz"); p.save()
+
+p = B("Raspberry Pi: parking sensor", "pi-distance"); b = pi(p)
+with p.loop("while") as l:
+    b1, cm, _ = p.o("pi_distance", l.into(b), 23, 24, label="HC-SR04, echo through a divider"); near = p.ask("near", "Too near (cm)", (20, 20, 200, 74), num("stepper", 2, 200, 20)); bad = cm < near; b2 = p.o("pi_tone", b1, 12, p.pick(880.0, bad, 0.0), label="Buzzer")[0]
+    p.show(cm, "cm", "Distance (cm)", (20, 110, 200, 170), num("gauge", 0, 60, format="fixed", digits=0)); p.lamp(bad, "bad", "Stop!", (240, 20, 110, 90), "led"); p.live(cm, "c", "Distance (cm)", (240, 120, 440, 220), 200, auto=False, min=0, max=60); p.stop(l, (550, 30, 130, 64), 60); end = l.out(b2)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: motion alarm", "pi-motion"); b = pi(p); false(p)
+with p.loop("while") as l:
+    b1, seen, _ = p.o("pi_digital_read", l.into(b), 22, False, label="PIR sensor on GPIO 22"); armed = p.flip("armed", "Armed", (20, 20, 130, 74), value=True); alarm = p.o("and", seen, armed); b2 = p.o("pi_digital_write", b1, 17, alarm)[0]
+    was = l.keep("off.value"); l.then(was, alarm); new = p.o("and", alarm, p.fn("not", was), label="Just now"); n = l.keep(0); more = n + p.fn("bool_to_num", new); l.then(n, more)
+    p.lamp(seen, "seen", "Somebody moves", (170, 20, 150, 90)); p.lamp(alarm, "alarm", "Alarm, GPIO 17", (340, 20, 140, 130), "bulb"); p.show(more, "n", "Alarms", (20, 110, 130, 74), num("digital", rep="i32")); p.live(p.fn("bool_to_num", seen), "c", "Motion", (20, 200, 460, 150), 400, auto=False, min=-0.1, max=1.1); p.stop(l, (180, 120, 130, 64), 50); end = l.out(b2)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: speed of a fan from its pulses", "pi-fan-speed"); b = pi(p)
+with p.loop("while") as l:
+    b1, c, _ = p.o("pi_count", l.into(b), 25, label="Tacho wire on GPIO 25"); per = p.ask("per", "Pulses a turn", (20, 20, 150, 74), whole("stepper", 1, 8, 2)); t = p.fn("time"); c0, t0 = l.keep("zero.value"), l.keep("begin.seconds"); l.then(c0, c); l.then(t0, t); seen = p.pick((c - c0) / (t - t0) * 60.0 / per, l.i > 0, 0.0)
+    p.show(seen, "rpm", "Turns a minute", (20, 104, 200, 180), num("gauge", 0, 2000, format="fixed", digits=0)); p.lamp(seen > 100.0, "fan", "Fan", (190, 10, 90, 94), "fan"); p.live(seen, "c", "Turns a minute", (290, 20, 460, 264), 200, auto=False, min=0, max=2000); p.stop(l, (620, 294, 130, 64), 500); end = l.out(b1)
+off(p, end); p.add("num_const", id="zero", props=dict(value=0, rep="i32")); p.add("time", id="begin"); p.save()
+
+p = B("Raspberry Pi: cool the processor with a fan", "pi-fan"); b = pi(p); false(p)
+with p.loop("while") as l:
+    b1, heat, busy, full, _ = p.o("pi_health", l.into(b)); hot = p.ask("hot", "Fan on above (°C)", (20, 20, 190, 74), num("stepper", 30, 85, 60)); cool = p.ask("cool", "Off below (°C)", (20, 104, 190, 74), num("stepper", 30, 85, 50)); on = hysteresis(p, l, heat, hot, cool, "On above, off below"); b2 = p.o("pi_digital_write", b1, 17, on, label="Transistor of the fan")[0]
+    p.show(heat, "heat", "Processor (°C)", (230, 20, 110, 250), num("thermometer", 20, 90, format="fixed", digits=0)); p.lamp(on, "fan", "Fan", (20, 190, 90, 94), "fan"); p.live(p.pair(heat, hot, cool), "c", "Processor (°C)", (360, 20, 460, 250), 300, auto=False, min=30, max=80, names="Now, On above, Off below"); p.stop(l, (690, 284, 130, 64), 100); end = l.out(b2)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: how is it doing?", "pi-health"); b = pi(p)
+with p.loop("while") as l:
+    b1, heat, busy, full, _ = p.o("pi_health", l.into(b))
+    for k, (v, t, hi) in enumerate(((heat, "Processor (°C)", 90), (busy, "Busy (%)", 100), (full, "Memory (%)", 100))): p.show(v, f"v{k}", t, (20 + 200 * k, 20, 190, 170), num("gauge", 0, hi, format="fixed", digits=0))
+    p.live(p.pair(heat, busy, full), "c", "As it goes", (20, 200, 590, 220), 300, auto=False, min=0, max=100, names="°C, Busy %, Memory %"); p.stop(l, (480, 430, 130, 64), 200); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: eight voltages with an MCP3008", "pi-analog"); b = pi(p)
+with p.loop("while") as l:
+    b1, v, _ = p.o("pi_analog_many", l.into(b), 8, label="MCP3008 on SPI, CE0"); p.plot(v, "g", "Now", (20, 20, 420, 260), "stat_graph", view="columns", cats="0, 1, 2, 3, 4, 5, 6, 7", auto=False, min=0, max=3.5, numbers=True, ylabel="V"); p.live(p.pair(*(p.o("array_index", v, k) for k in range(3))), "c", "Channels 0, 1 and 2", (450, 20, 440, 260), 400, auto=False, min=0, max=3.5, names="0, 1, 2", ylabel="V"); p.stop(l, (760, 290, 130, 64), 40); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: talk to a chip over SPI", "pi-spi"); b = pi(p)
+with p.loop("while") as l:
+    ch = p.ask("ch", "Channel", (20, 20, 150, 74), whole("stepper", 0, 7, 0)); send = p.o("array_build", p.o("num_const", props=dict(value=1, rep="i32")), p.o("mul", p.o("add", ch, 8), 16), p.o("num_const", props=dict(value=0, rep="i32")), props=dict(n=3), label="What an MCP3008 wants to hear"); b1, said, _ = p.o("pi_spi", l.into(b), 0, send)
+    raw = p.o("add", (p.o("array_index", said, 1) % 4) * 256, p.o("array_index", said, 2), label="Ten bits in two bytes"); volts = raw * (3.3 / 1023.0); p.show(send, "send", "Sent", (20, 110, 100, 130), {}, "array_indicator"); p.show(said, "said", "Came back", (130, 110, 100, 130), {}, "array_indicator"); p.show(raw, "raw", "As a number", (190, 20, 150, 74), num(rep="i32")); p.show(volts, "v", "Volts", (360, 20, 150, 74), big(3)); p.live(volts, "c", "Volts", (250, 110, 440, 240), 300, auto=False, min=0, max=3.5); p.stop(l, (560, 25, 130, 64), 50); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: who is on the I²C bus?", "pi-i2c-find"); b1, who, e = p.o("pi_i2c_scan", pi(p)); bad, why = p.o("error_status", p.o("pi_close", b1, e))
+p.show(who, "i2c", "Addresses that answer", (20, 20, 190, 190), {}, "array_indicator"); p.show(p.fn("array_size", who), "n", "Devices", (230, 20, 140, 74), big(0)); p.lamp(p.fn("not", bad), "ok", "All well", (390, 20, 110, 90), "tick"); p.words(why, "why", "If not, why", (230, 120, 270, 90), "shown"); p.save()
+
+p = B("Raspberry Pi: temperature over I²C (TMP102)", "pi-i2c-temperature"); b = pi(p)
+with p.loop("while") as l:
+    b1, d, _ = p.o("pi_i2c_read", l.into(b), 72, 0, 2, label="Address 72"); t = p.o("mul", p.o("add", p.o("array_index", d, 0) * 256, p.o("array_index", d, 1)), 1 / 256, label="Two bytes, in °C"); p.show(t, "t", "Temperature (°C)", (20, 20, 120, 260), num("thermometer", 0, 50, format="fixed", digits=1)); p.show(d, "raw", "The two bytes", (160, 20, 120, 120), {}, "array_indicator"); p.live(t, "c", "Temperature (°C)", (300, 20, 440, 260), 300, auto=False, min=18, max=26); p.stop(l, (155, 216, 130, 64), 100); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: lamp that comes on in the dark (BH1750)", "pi-light"); b = pi(p); false(p)
+with p.loop("while") as l:
+    b1, d, _ = p.o("pi_i2c_read", l.into(b), 35, 16, 2, label="BH1750: measure all the time"); lux = p.o("div", p.o("add", p.o("array_index", d, 0) * 256, p.o("array_index", d, 1)), 1.2, label="In lux"); dark = p.ask("dark", "On below (lux)", (20, 20, 170, 74), num("stepper", 0, 1000, 250)); on = hysteresis(p, l, lux, dark, dark + 100.0, "On in the dark, off 100 lux above", True); b2 = p.o("pi_digital_write", b1, 17, on)[0]
+    p.show(lux, "lux", "Light (lux)", (20, 104, 190, 170), num("meter", 0, 1000, format="fixed", digits=0)); p.lamp(on, "lamp", "Lamp, GPIO 17", (210, 10, 120, 94), "bulb"); p.live(p.pair(lux, dark), "c", "Light (lux)", (350, 20, 440, 254), 300, auto=False, min=0, max=1000, names="Now, On below"); p.stop(l, (215, 210, 120, 64), 150); end = l.out(b2)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: tilt with an accelerometer (MPU-6050)", "pi-tilt"); b = pi(p); b0 = p.o("pi_i2c_write", b, 104, 107, p.o("array_const", props=dict(type="[i32]", value=[0])), label="Wakes it up")[0]
+with p.loop("while") as l:
+    b1, d, _ = p.o("pi_i2c_read", l.into(b0), 104, 59, 6, label="Three pairs of bytes")
+    def axis(k): w = p.o("array_index", d, 2 * k) * 256 + p.o("array_index", d, 2 * k + 1); return p.pick(w - 65536, w > 32767, w) / 16384.0
+    x, y, z = (axis(k) for k in range(3)); deg = 180 / math.pi; roll = p.o("atan2", y, z, label="From y and z") * deg; pitch = p.o("atan2", -x, p.fn("sqrt", y * y + z * z), label="From x and the rest") * deg
+    p.show(roll, "roll", "Left and right (°)", (20, 20, 200, 170), num("meter", -45, 45, format="fixed", digits=0)); p.show(pitch, "pitch", "Up and down (°)", (230, 20, 200, 170), num("meter", -45, 45, format="fixed", digits=0)); p.live(p.pair(roll, pitch), "c", "Tilt (°)", (20, 200, 410, 220), 300, auto=False, min=-45, max=45, names="Left and right, Up and down")
+    for k, (v, t) in enumerate(((x, "x (g)"), (y, "y (g)"), (z, "z (g)"))): p.show(v, t[0], t, (450, 20 + 84 * k, 130, 74), big(2))
+    p.stop(l, (450, 356, 130, 64), 40); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: thermometers on one wire (DS18B20)", "pi-one-wire"); b = pi(p)
+with p.loop("while") as l:
+    b1, ts, _ = p.o("pi_thermometers", l.into(b), label="Data on GPIO 4"); a, c = p.o("array_index", ts, 0), p.o("array_index", ts, 1); p.show(a, "a", "Room (°C)", (20, 20, 110, 250), num("thermometer", 0, 40, format="fixed", digits=1)); p.show(c, "b", "Fridge (°C)", (140, 20, 110, 250), num("thermometer", 0, 40, format="fixed", digits=1)); warm = p.o("gt", c, 4.3, label="The fridge is warm"); p.lamp(warm, "warm", "Fridge too warm", (270, 280, 150, 70)); p.live(p.pair(a, c), "c", "Both (°C)", (270, 20, 440, 250), 300, auto=False, min=0, max=30, names="Room, Fridge"); p.stop(l, (580, 284, 130, 64), 200); end = l.out(b1)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: water a plant", "pi-plant"); b = pi(p); false(p)
+with p.loop("while") as l:
+    b1, v, _ = p.o("pi_analog_read", l.into(b), 2, label="Soil probe, MCP3008 channel 2"); wet = p.o("mul", v - 0.4, 100 / 2.4, label="0.4 V is dry, 2.8 V is wet"); dry = p.ask("dry", "Water below (%)", (20, 20, 180, 74), num("stepper", 0, 100, 35)); enough = p.ask("enough", "Enough at (%)", (20, 104, 180, 74), num("stepper", 0, 100, 70)); on = hysteresis(p, l, wet, dry, enough, "Until there is enough", True); b2 = p.o("pi_digital_write", b1, 5, on, label="Relay of the pump")[0]
+    p.show(wet, "wet", "Soil (%)", (220, 20, 110, 240), num("tank", 0, 100, format="fixed", digits=0)); p.lamp(on, "pump", "Pump, GPIO 5", (20, 190, 150, 74)); p.live(p.pair(wet, dry, enough), "c", "Soil (%)", (350, 20, 440, 240), 600, auto=False, min=0, max=100, names="Now, Water below, Enough at"); p.stop(l, (660, 274, 130, 64), 50); end = l.out(p.o("pi_digital_write", b2, 5, p.o("and", on, p.fn("not", "stop.value")), label="Off at the end")[0])
+off(p, end); p.save()
+
+p = B("Raspberry Pi: level meter on five LEDs", "pi-level"); b = pi(p); pins = p.o("array_const", props=dict(type="[i32]", value=[17, 22, 23, 24, 25]))
+with p.loop("while") as l:
+    b1, v, _ = p.o("pi_analog_read", l.keep(b), 0, label="Knob, MCP3008 channel 0"); held = f"{l.id}.t0:get"; lit = v / 3.3 * 5.0; into = l.into(pins)
+    with p.loop("for") as m:
+        q = m.into(into, True); h = m.keep(b1); on = m.into(lit) > m.i + 0.5; b2 = p.o("pi_digital_write", h, q, on)[0]; leds = m.out(on, True); done = m.then(h, b2)
+    end = l.then(held, done); p.show(v, "v", "Knob (V)", (20, 20, 190, 170), num("gauge", 0, 3.3, format="fixed", digits=1)); p.show(lit, "bar", "Level", (230, 20, 190, 74), num("hleds", 0, 5)); p.show(leds, "leds", "GPIO 17, 22 to 25", (440, 20, 160, 170), {}, "array_indicator"); p.stop(l, (260, 120, 130, 64), 40)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: weather station", "pi-station"); b = pi(p)
+with p.loop("while") as l:
+    b1, d, _ = p.o("pi_i2c_read", l.into(b), 72, 0, 2, label="TMP102"); t = (p.o("array_index", d, 0) * 256 + p.o("array_index", d, 1)) / 256.0; b2, q, _ = p.o("pi_i2c_read", b1, 35, 16, 2, label="BH1750"); lux = (p.o("array_index", q, 0) * 256 + p.o("array_index", q, 1)) / 1.2; b3, out, _ = p.o("pi_thermometers", b2, label="DS18B20 outside"); cold = p.o("array_index", out, 1)
+    p.show(t, "in", "Inside (°C)", (20, 20, 110, 230), num("thermometer", -10, 40, format="fixed", digits=1)); p.show(cold, "out", "Outside (°C)", (140, 20, 110, 230), num("thermometer", -10, 40, format="fixed", digits=1)); p.show(lux, "lux", "Light (lux)", (270, 20, 200, 160), num("gauge", 0, 1000, format="fixed", digits=0)); p.lamp(p.o("lt", cold, 3.8, label="Near freezing"), "ice", "Frost warning", (270, 190, 200, 60)); p.live(p.pair(t, cold), "c", "Temperatures (°C)", (20, 264, 450, 220), 400, auto=False, min=0, max=30, names="Inside, Outside"); p.live(lux, "sun", "Light (lux)", (490, 20, 400, 230), 400, auto=False, min=0, max=1000); p.stop(l, (760, 420, 130, 64), 200); end = l.out(b3)
+off(p, end); p.save()
+
+p = B("Raspberry Pi: keep a diary of the temperature", "pi-diary"); file = p.typed("file", "Save to", (20, 20, 420, 58), "~/VIcraft-pi.csv", "path"); b = pi(p)
+with p.loop("while") as l:
+    b1, ts, _ = p.o("pi_thermometers", l.into(b)); b2, heat, _, _, _ = p.o("pi_health", b1); t = p.fn("time"); row = p.many(t, p.o("array_index", ts, 0), heat); p.o("file_row", l.into(file), row, label="One line each time"); p.live(p.pair(p.o("array_index", ts, 0), heat), "c", "Written to the file (°C)", (20, 90, 560, 260), 400, auto=False, min=0, max=80, names="Room, Processor"); p.stop(l, (450, 16, 130, 64), 1000); end = l.out(b2)
+off(p, end); p.save()

@@ -1,0 +1,666 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Raspberry Pi: cool the processor with a fan",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated Pi"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "pi_open",
+   "x": 40,
+   "y": 228
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": false
+   },
+   "inputs": {},
+   "id": "off",
+   "kind": "bool_const",
+   "x": 43,
+   "y": 117
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop3",
+   "kind": "while",
+   "x": 132,
+   "y": 40,
+   "w": 830.0000000000002,
+   "h": 413,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 193,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 88,
+     "index": false
+    },
+    {
+     "id": "t2",
+     "kind": "out",
+     "y": 52,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "pi_health",
+   "x": 186,
+   "y": 227
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Fan on above (°C)",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 60,
+    "min": 30,
+    "max": 85
+   },
+   "inputs": {},
+   "id": "hot",
+   "kind": "num_control",
+   "x": 182,
+   "y": 181,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 190,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Off below (°C)",
+   "props": {
+    "style": "stepper",
+    "rep": "dbl",
+    "value": 50,
+    "min": 30,
+    "max": 85
+   },
+   "inputs": {},
+   "id": "cool",
+   "kind": "num_control",
+   "x": 182,
+   "y": 314,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 190,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "gt",
+   "x": 362,
+   "y": 128
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "lt",
+   "x": 362,
+   "y": 245
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "or",
+   "x": 502,
+   "y": 119
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "not",
+   "x": 502,
+   "y": 240
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "On above, off below",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "and",
+   "x": 623,
+   "y": 127
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Transistor of the fan",
+   "props": {},
+   "inputs": {
+    "pin": 17
+   },
+   "id": "n12",
+   "kind": "pi_digital_write",
+   "x": 787,
+   "y": 87
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Processor (°C)",
+   "props": {
+    "style": "thermometer",
+    "rep": "dbl",
+    "value": 0,
+    "min": 20,
+    "max": 90,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "heat",
+   "kind": "num_indicator",
+   "x": 351,
+   "y": 199,
+   "panel": {
+    "x": 230,
+    "y": 20,
+    "w": 110,
+    "h": 250
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Fan",
+   "props": {
+    "style": "fan"
+   },
+   "inputs": {},
+   "id": "fan",
+   "kind": "bool_indicator",
+   "x": 778,
+   "y": 164,
+   "panel": {
+    "x": 20,
+    "y": 190,
+    "w": 90,
+    "h": 94
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "n": 3
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "bundle",
+   "x": 360,
+   "y": 299
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Processor (°C)",
+   "props": {
+    "history": 300,
+    "auto": false,
+    "min": 30,
+    "max": 80,
+    "names": "Now, On above, Off below"
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "chart",
+   "x": 491,
+   "y": 311,
+   "panel": {
+    "x": 360,
+    "y": 20,
+    "w": 460,
+    "h": 250
+   }
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 100
+   },
+   "id": "n17",
+   "kind": "wait",
+   "x": 182,
+   "y": 377
+  },
+  {
+   "parent": "loop3",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 804.0000000000002,
+   "y": 377,
+   "panel": {
+    "x": 690,
+    "y": 284,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "pi_close",
+   "x": 1005,
+   "y": 87
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n4",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "off",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "processor °C"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   },
+   "bend": [
+    308
+   ],
+   "auto": true
+  },
+  {
+   "id": "w5",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "hot",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "processor °C"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "cool",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   },
+   "bend": [
+    300
+   ],
+   "auto": true
+  },
+  {
+   "id": "w8",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   },
+   "bend": [
+    147,
+    124,
+    494
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "result"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "result"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "result"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "not x"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "result"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t1:put"
+   },
+   "bend": [
+    697,
+    131,
+    947.0000000000002
+   ],
+   "auto": true
+  },
+  {
+   "id": "w14",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "board"
+   },
+   "to": {
+    "node": "n12",
+    "port": "board"
+   },
+   "bend": [
+    542
+   ],
+   "auto": true
+  },
+  {
+   "id": "w15",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "result"
+   },
+   "to": {
+    "node": "n12",
+    "port": "level"
+   },
+   "bend": [
+    749
+   ],
+   "auto": true
+  },
+  {
+   "id": "w16",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "processor °C"
+   },
+   "to": {
+    "node": "heat",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "result"
+   },
+   "to": {
+    "node": "fan",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "processor °C"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 0"
+   },
+   "bend": [
+    308
+   ],
+   "auto": true
+  },
+  {
+   "id": "w19",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "hot",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 1"
+   },
+   "bend": [
+    318
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "cool",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "element 2"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "cluster"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop3",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop3",
+    "port": "t2:a"
+   }
+  },
+  {
+   "id": "w24",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop3",
+    "port": "t2:b"
+   },
+   "to": {
+    "node": "n19",
+    "port": "board"
+   }
+  }
+ ]
+}

@@ -1,6 +1,12 @@
 // What's New, newest first. Each version that changes something for the user adds an entry.
 export interface News { version: number; title: string; points: string[] }
 export const news: News[] = [
+  { version: 99, title: 'The pins of a Raspberry Pi', points: [
+    'On a Raspberry Pi, VIcraft now uses its own pins, with no Arduino. A new palette group, Raspberry Pi, reads and writes pins, dims with PWM, turns a servo, plays a tone, measures a distance, counts pulses, and talks over I²C, SPI and 1-Wire. It also reads voltages through an MCP3008 and tells how hot and how busy the Pi is.',
+    '23 examples, all named “Raspberry Pi: …”: from a blinking LED and a traffic light to a servo, a parking sensor, a tilt sensor, a plant that waters itself and a weather station.',
+    'The examples start on “Simulated Pi”, so they run on any computer. On the real one, choose “Raspberry Pi” in the Pi Open block. I²C, SPI and 1-Wire must first be switched on in raspi-config.',
+    'It has been tried on the simulated Pi and on the pretend pins of a Linux kernel, not yet on a real Raspberry Pi.',
+  ] },
   { version: 98, title: 'Complex numbers, maps, sets, variants, and functions of libraries', points: [
     'Complex numbers: a number can be CDB, as in LabVIEW (right-click ▸ Representation), typed as 3 + 4i. Add, Multiply, Divide, Square Root, Exponential and others take them, also in arrays, and the new group Complex has the rest, with a complex FFT and its inverse.',
     'Maps and sets: a map finds a value by its key, a set holds each element once. They grow in a loop without being copied. The new Map, Set or Variant indicator shows them line by line.',

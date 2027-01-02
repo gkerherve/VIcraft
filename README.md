@@ -4,6 +4,8 @@ Programs drawn as wires, with a front panel. While and For loops, shift register
 
 **Arduino:** choose Operate › Get the Arduino Sketch, upload it once with the Arduino IDE, close its Serial Monitor, then choose the board's port in VIcraft's Open node. "Simulated" works without a board.
 
+**Raspberry Pi:** on a Pi (64-bit Raspberry Pi OS, the `arm64.deb`), choose "Raspberry Pi" in the Pi Open block to use its own pins, I²C, SPI and 1-Wire (switch the last three on in `raspi-config`). "Simulated Pi" works on any computer. See the 23 examples named "Raspberry Pi: …". Not yet tried on a real Pi.
+
 **Projects:** File › New Project keeps programs, data and the applications to build together in one tree (a `.vicraftproj` file).
 
 **Applications:** File › Build Application makes a copy of VIcraft with your program inside. It runs without VIcraft, shows the front panel only and keeps its theme. It is made for the kind of computer it is built on.

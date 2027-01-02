@@ -141,6 +141,24 @@ first_call | First Call? | 1st? | | first call?:bool | True the first time this 
 date_parts | Seconds To Date/Time | 🗓→ | time stamp:dbl=0, UTC?:bool=false | year:i32, month:i32, day:i32, hour:i32, minute:i32, second:dbl, day of week:i32, day of year:i32 | 0: now. Sunday is day 1 of the week.
 date_make | Date/Time To Seconds | →🗓 | year:i32=2000, month:i32=1, day:i32=1, hour:i32=0, minute:i32=0, second:dbl=0, UTC?:bool=false | time stamp:dbl | Seconds since 1904, as all times here.
 date_read | Scan Date/Time String | %→🗓 | date/time string:str, time format string:str=%Y-%m-%d %H:%M:%S, UTC?:bool=false | time stamp:dbl | Reads a date that was written down.
+# Raspberry Pi
+pi_open | Open Raspberry Pi | OPEN | | board:board | Takes the pins of the Raspberry Pi that VIcraft runs on, or of a simulated one. Choose which in the right-click menu. Pins go by their GPIO number, not by their place on the header.
+pi_digital_read | Pi Digital Read | IN | board:board, pin:i32=27, pull-up:bool=true | board:board, level:bool | Whether a pin is high. With the pull-up, a button between the pin and ground reads low while it is pressed.
+pi_digital_write | Pi Digital Write | OUT | board:board, pin:i32=17, level:bool | board:board | Sets a pin high (True, 3.3 V) or low. A pin drives an LED with a resistor; a motor or relay needs a driver.
+pi_pwm | Pi PWM Write | PWM | board:board, pin:i32=18, duty %:dbl | board:board | Switches a pin on and off 200 times a second, for this share of the time. Any pin can; it is timed by VIcraft, so a lamp may flicker a little when the Pi is busy.
+pi_servo | Pi Servo Write | SERVO | board:board, pin:i32=18, angle °:dbl | board:board | Turns a servo to an angle from 0 to 180. Any pin can; it may tremble a little when the Pi is busy.
+pi_tone | Pi Tone | TONE | board:board, pin:i32=12, Hz:dbl | board:board | Sounds a passive buzzer, up to 5000 Hz. 0 is silence.
+pi_distance | Pi Ultrasonic Distance | ))) | board:board, trigger pin:i32=23, echo pin:i32=24 | board:board, cm:dbl | The distance an HC-SR04 sees; NaN if nothing answers. Its echo is 5 V: bring it down to 3.3 V with two resistors, or the Pi is damaged.
+pi_count | Pi Count Pulses | 123 | board:board, pin:i32=25 | board:board, count:i32 | How often a pin went high since this was first asked, with the pull-up on. Good for fans and flow meters, up to some 2000 pulses a second; much faster ones can run together.
+pi_analog_read | Pi Analog Read (MCP3008) | A IN | board:board, channel:i32=0 | board:board, volts:dbl | Volts at a channel of an MCP3008 converter on SPI, device 0. A Raspberry Pi has no analog inputs of its own.
+pi_analog_many | Pi Analog Read All (MCP3008) | A[ ] | board:board, channels:i32=8 | board:board, volts:[dbl] | Volts at the first channels of an MCP3008 converter on SPI, device 0.
+pi_i2c_scan | Pi I²C Find Devices | I²C ? | board:board | board:board, addresses:[i32] | The addresses that answer on I²C bus 1 (GPIO 2 and 3).
+pi_i2c_read | Pi I²C Read Registers | I²C → | board:board, address:i32=72, register:i32=0, bytes:i32=2 | board:board, data:[i32] | Reads bytes from an I²C device, from a register on.
+pi_i2c_write | Pi I²C Write Registers | I²C ← | board:board, address:i32=72, register:i32=0, data:[i32] | board:board | Writes bytes to an I²C device, from a register on.
+pi_spi | Pi SPI Transfer | SPI | board:board, device:i32=0{CE0,CE1}, data:[i32] | board:board, answer:[i32] | Sends bytes to an SPI device at 1 MHz, mode 0, and gives the bytes that came back meanwhile.
+pi_thermometers | Pi 1-Wire Thermometers | °C | board:board | board:board, °C:[dbl] | The temperature of each DS18B20 on the 1-Wire pin (GPIO 4). Each takes about a second.
+pi_health | Pi Temperature And Load | CPU | board:board | board:board, processor °C:dbl, busy %:dbl, memory %:dbl | How warm the processor is, how busy, and how full the memory.
+pi_close | Close Raspberry Pi | CLOSE | board:board | | Lets go of the pins. PWM, servo and tone end.
 # Dialog & Error
 err_make | Make Error | !+ | message:str=Something is wrong., error?:bool=true, error in:err | error out:err | An error of your own. One that comes in goes on unchanged.
 err_clear | Clear Errors | !× | error in:err | error?:bool, message:str, no error:err | Tells of the error and lets the rest go on without it.
@@ -548,10 +566,11 @@ def blocks():
         q = line.split(" | ") if " | | " not in line else line.replace(" | | ", " |  | ").split(" | ")
         kind, title, symbol, ins, outs, about = q
         ins, outs = spec(ins, True), spec(outs, False)
-        if kind.startswith(("file_", "dlg_", "visa_", "tcp_", "udp_", "modbus_", "queue_", "notify_", "http_")): ins.append({"name": "error in", "type": "err", "default": None}); outs.append({"name": "error out", "type": "err"})
+        if kind.startswith(("file_", "dlg_", "visa_", "tcp_", "udp_", "modbus_", "queue_", "notify_", "http_", "pi_")): ins.append({"name": "error in", "type": "err", "default": None}); outs.append({"name": "error out", "type": "err"})
         for q in ins:
             if q["type"] == "err": q.setdefault("default", None)
-        out.append(dict(kind=kind, title=title, group=group, symbol=symbol, **{"in": ins, "out": outs}, help=about))
+        more = {"props": {"port": "Simulated Pi"}} if kind == "pi_open" else {}
+        out.append(dict(kind=kind, title=title, group=group, symbol=symbol, **{"in": ins, "out": outs}, **more, help=about))
     return out
 
 if __name__ == "__main__":

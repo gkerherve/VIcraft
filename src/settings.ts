@@ -19,7 +19,7 @@ import { rename } from './subvi'
 const show = (s: string) => s.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')
 const read = (s: string) => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
 const carried = ['[dbl]', '[i32]', '[bool]', '[str]', '[[dbl]]', 'err', 'board', 'serial', 'task', 'img', 'cdb', '[cdb]', 'variant']
-const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p === 'Loopback' ? 'Loopback (for testing)' : p.replace(/^\/dev\/(cu\.)?/, ''))
+const portName = (p: string) => (p === 'Simulated' ? 'Simulated Arduino' : p === 'Simulated Pi' ? 'Simulated Raspberry Pi' : p === 'Raspberry Pi' ? 'This Raspberry Pi' : p === 'Loopback' ? 'Loopback (for testing)' : p.replace(/^\/dev\/(cu\.)?/, ''))
 
 /** All of the front panel in one look. */
 export const dress = (skin: string) => edit((d) => ({ ...d, nodes: d.nodes.map((q) => (q.panel ? { ...q, props: { ...q.props, skin } } : q)) }))
@@ -112,7 +112,7 @@ export function settings(n: Node): (MenuItem | null)[] {
   if (n.kind.endsWith('_open')) {
     findPorts()
     out.push({ text: 'Port', note: portName(n.props.port), sub: () => {
-      const all = get().ports[n.kind === 'arduino_open' ? 'board' : 'serial'], port = now().props.port
+      const all = get().ports[n.kind === 'pi_open' ? 'pi' : n.kind === 'arduino_open' ? 'board' : 'serial'], port = now().props.port
       return (all.includes(port) ? all : [...all, port]).map((p: string) => ({ text: portName(p) + (all.includes(p) ? '' : ' (not connected)'), ticked: p === port, do: () => give({ port: p }) }))
     } })
   }

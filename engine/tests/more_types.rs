@@ -137,7 +137,9 @@ fn the_c_library_of_this_computer() {
     assert_eq!(call("double hypot(double x, double y);", &[c(3.0), c(4.0)]).unwrap(), [c(5.0)]);
     assert_eq!(call("double ldexp(double x, int e);", &[c(0.75), c(4.0)]).unwrap(), [c(12.0)]);
     assert!(call("int no_such_function(int a);", &[c(1.0)]).unwrap_err().contains("no function"));
-    assert!(Call::read("int f(int a);").unwrap().run(&[V::text("/nowhere/at-all.so"), c(1.0)]).unwrap_err().contains("no library"));
+    // A whole path on every system: "/nowhere" is not one on Windows.
+    let nowhere = std::env::temp_dir().join("vicraft-nowhere").join("at-all.so");
+    assert!(Call::read("int f(int a);").unwrap().run(&[V::text(nowhere.to_string_lossy()), c(1.0)]).unwrap_err().contains("no library"));
     let s = run(&[("x", "num_const", "", num(5.0)), ("y", "num_const", "", num(12.0)), ("f", "dll_node", "", json!({"code": "double hypot(double x, double y);"})), ("o", "num_indicator", "", json!({"rep": "dbl"}))], &["x.value>f.x", "y.value>f.y", "f.result>o.value"]);
     assert_eq!(s["values"]["o"], 13.0);
     assert!(problems(&[("f", "dll_node", "", json!({"code": "what is this"}))], &[]).contains("not one function of C"));

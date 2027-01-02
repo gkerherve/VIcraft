@@ -298,7 +298,7 @@ const NodeView = memo(function NodeView({ n, grab }: { n: Node; grab: (e: RPoint
   else if (rowed(n)) body = <ByName n={n} common={common} className={st.className} />
   else if (n.kind === 'subvi') body = <div {...common} title={st.wrong ?? `${n.ports?.title ?? 'Sub-VI'}: double-click to open`} className={`node fn subvi ${st.className}`} onDoubleClick={() => openSub(n.props.sub)}>{isIcon(n.ports?.icon) ? <IconPicture icon={n.ports.icon} size={size(n).w - 6} /> : <b>{n.ports?.title ?? '?'}</b>}</div>
   else {
-    const device = s.group === 'Arduino' || s.group === 'Serial' || s.group === 'NI-DAQmx'
+    const device = s.group === 'Arduino' || s.group === 'Raspberry Pi' || s.group === 'Serial' || s.group === 'NI-DAQmx'
     body = <div {...common} onDoubleClick={() => { if (get().tool !== 'auto' && get().tool !== 'select') return; if (hasFormula(n.kind)) set({ equation: n.id }); else if (insides[n.kind]) openInside(n.id); else toggleHelp(true) }} className={`node fn ${device ? 'device' : ''} ${isShape(n.kind) ? 'shape' : ''} ${st.className}`}>{hasPicture(n.kind) ? <Picture kind={n.kind} size={size(n).w - 6} stretch={isShape(n.kind)} /> : <b>{s.symbol}</b>}</div>
   }
   // Any block can have words above it that say what it is for.

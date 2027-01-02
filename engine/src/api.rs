@@ -26,6 +26,7 @@ impl App {
             "ports" => Ok(json!({
                 "serial": with(serial::LOOPBACK).into_iter().chain([crate::visa::PRETEND.to_string()]).collect::<Vec<_>>(),
                 "board": with(board::SIMULATED),
+                "pi": [crate::pi::SIMULATED, crate::pi::REAL],
                 "python": crate::outside::pythons(),
             })),
             "open_vi" => match (args["path"].as_str(), args["bytes"].as_array()) {

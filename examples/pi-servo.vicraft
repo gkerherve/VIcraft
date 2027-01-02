@@ -1,0 +1,508 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Raspberry Pi: turn a servo",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated Pi"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "pi_open",
+   "x": 40,
+   "y": 148
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 123,
+   "y": 40,
+   "w": 819.2,
+   "h": 354,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 113,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 113,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Sweeps by itself",
+   "props": {
+    "style": "switch",
+    "action": "switch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "auto",
+   "kind": "bool_control",
+   "x": 519,
+   "y": 192,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 190,
+    "h": 70
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Angle (°)",
+   "props": {
+    "style": "knob",
+    "rep": "dbl",
+    "value": 90,
+    "min": 0,
+    "max": 180
+   },
+   "inputs": {},
+   "id": "a",
+   "kind": "num_control",
+   "x": 519,
+   "y": 255,
+   "panel": {
+    "x": 20,
+    "y": 100,
+    "w": 190,
+    "h": 190
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "mul",
+   "x": 260,
+   "y": 73
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.05,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "num_const",
+   "x": 173,
+   "y": 88
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "sin",
+   "x": 339,
+   "y": 70
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "mul",
+   "x": 431,
+   "y": 81
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 90,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 342,
+   "y": 130
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n10",
+   "kind": "add",
+   "x": 530,
+   "y": 89
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 90,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n11",
+   "kind": "num_const",
+   "x": 432,
+   "y": 152
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "select",
+   "x": 672,
+   "y": 182
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Signal wire on GPIO 18",
+   "props": {},
+   "inputs": {
+    "pin": 18
+   },
+   "id": "n13",
+   "kind": "pi_servo",
+   "x": 760,
+   "y": 148
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Servo at (°)",
+   "props": {
+    "style": "gauge",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 180,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "now",
+   "kind": "num_indicator",
+   "x": 751,
+   "y": 225,
+   "panel": {
+    "x": 230,
+    "y": 20,
+    "w": 230,
+    "h": 200
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 30
+   },
+   "id": "n15",
+   "kind": "wait",
+   "x": 173,
+   "y": 318
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 784.2,
+   "y": 318,
+   "panel": {
+    "x": 280,
+    "y": 226,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "pi_close",
+   "x": 985,
+   "y": 148
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   },
+   "bend": [
+    161
+   ],
+   "auto": true
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "sin x"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n12",
+    "port": "t"
+   },
+   "bend": [
+    626
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "auto",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "s"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "a",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "f"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n13",
+    "port": "board"
+   },
+   "bend": [
+    136,
+    66,
+    752
+   ],
+   "auto": true
+  },
+  {
+   "id": "w13",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "n13",
+    "port": "angle °"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "now",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:a"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n17",
+    "port": "board"
+   }
+  }
+ ]
+}

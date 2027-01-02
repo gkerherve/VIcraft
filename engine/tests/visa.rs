@@ -30,6 +30,8 @@ fn the_pretend_instrument() {
 
 /// Answers VXI-11 calls: gives back what was written, 5 bytes at a time.
 fn vxi(mut s: TcpStream) {
+    // It answers in small pieces; Linux would hold each back for 40 ms.
+    s.set_nodelay(true).unwrap();
     let mut kept: Vec<u8> = vec![];
     loop {
         let mut h = [0; 4];

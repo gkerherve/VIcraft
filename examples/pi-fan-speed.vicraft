@@ -1,0 +1,809 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Raspberry Pi: speed of a fan from its pulses",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated Pi"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "pi_open",
+   "x": 40,
+   "y": 45
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 141,
+   "y": 40,
+   "w": 952.7,
+   "h": 375,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 52,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "shift",
+     "y": 68,
+     "index": false
+    },
+    {
+     "id": "t2",
+     "kind": "shift",
+     "y": 127,
+     "index": false
+    },
+    {
+     "id": "t3",
+     "kind": "out",
+     "y": 52,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Tacho wire on GPIO 25",
+   "props": {},
+   "inputs": {
+    "pin": 25
+   },
+   "id": "n3",
+   "kind": "pi_count",
+   "x": 191,
+   "y": 87
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Pulses a turn",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 2,
+    "min": 1,
+    "max": 8
+   },
+   "inputs": {},
+   "id": "per",
+   "kind": "num_control",
+   "x": 561,
+   "y": 222,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "time",
+   "x": 191,
+   "y": 147
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "sub",
+   "x": 376,
+   "y": 98
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "sub",
+   "x": 376,
+   "y": 157
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n8",
+   "kind": "div",
+   "x": 473,
+   "y": 106
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n9",
+   "kind": "mul",
+   "x": 572,
+   "y": 114
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 60,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "num_const",
+   "x": 474,
+   "y": 182
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "div",
+   "x": 687,
+   "y": 122
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n12",
+   "kind": "gt",
+   "x": 376,
+   "y": 211
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n13",
+   "kind": "num_const",
+   "x": 194,
+   "y": 224
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n14",
+   "kind": "select",
+   "x": 775,
+   "y": 205
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n15",
+   "kind": "num_const",
+   "x": 688,
+   "y": 238
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Turns a minute",
+   "props": {
+    "style": "gauge",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 2000,
+    "format": "fixed",
+    "digits": 0
+   },
+   "inputs": {},
+   "id": "rpm",
+   "kind": "num_indicator",
+   "x": 863,
+   "y": 159,
+   "panel": {
+    "x": 20,
+    "y": 104,
+    "w": 200,
+    "h": 180
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n17",
+   "kind": "gt",
+   "x": 874,
+   "y": 268
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 100,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n18",
+   "kind": "num_const",
+   "x": 775,
+   "y": 273
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Fan",
+   "props": {
+    "style": "fan"
+   },
+   "inputs": {},
+   "id": "fan",
+   "kind": "bool_indicator",
+   "x": 986,
+   "y": 272,
+   "panel": {
+    "x": 190,
+    "y": 10,
+    "w": 90,
+    "h": 94
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Turns a minute",
+   "props": {
+    "history": 200,
+    "auto": false,
+    "min": 0,
+    "max": 2000
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "chart",
+   "x": 863,
+   "y": 222,
+   "panel": {
+    "x": 290,
+    "y": 20,
+    "w": 460,
+    "h": 264
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 500
+   },
+   "id": "n21",
+   "kind": "wait",
+   "x": 191,
+   "y": 339
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 935.7,
+   "y": 339,
+   "panel": {
+    "x": 620,
+    "y": 294,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n23",
+   "kind": "pi_close",
+   "x": 1137,
+   "y": 87
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "zero",
+   "kind": "num_const",
+   "x": 43,
+   "y": 105
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "begin",
+   "kind": "time",
+   "x": 40,
+   "y": 147
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n3",
+    "port": "board"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "zero",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:init"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "begin",
+    "port": "seconds"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t2:init"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "count"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:put"
+   },
+   "bend": [
+    263,
+    306,
+    1078.7
+   ],
+   "auto": true
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "seconds"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t2:put"
+   },
+   "bend": [
+    269,
+    91,
+    1060.7
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "count"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:get"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   },
+   "bend": [
+    156,
+    131,
+    368
+   ],
+   "auto": true
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "seconds"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t2:get"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   },
+   "bend": [
+    156,
+    194,
+    368
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x−y"
+   },
+   "to": {
+    "node": "n8",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n9",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "value"
+   },
+   "to": {
+    "node": "n9",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n11",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "per",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n12",
+    "port": "x"
+   },
+   "bend": [
+    179
+   ],
+   "auto": true
+  },
+  {
+   "id": "w18",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "value"
+   },
+   "to": {
+    "node": "n12",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w19",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "x÷y"
+   },
+   "to": {
+    "node": "n14",
+    "port": "t"
+   }
+  },
+  {
+   "id": "w20",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "result"
+   },
+   "to": {
+    "node": "n14",
+    "port": "s"
+   },
+   "bend": [
+    420,
+    264,
+    767
+   ],
+   "auto": true
+  },
+  {
+   "id": "w21",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "value"
+   },
+   "to": {
+    "node": "n14",
+    "port": "f"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "rpm",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w23",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "n17",
+    "port": "x"
+   },
+   "bend": [
+    837
+   ],
+   "auto": true
+  },
+  {
+   "id": "w24",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "value"
+   },
+   "to": {
+    "node": "n17",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "result"
+   },
+   "to": {
+    "node": "fan",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "s? t:f"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w27",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w28",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n3",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t3:a"
+   },
+   "bend": [
+    239,
+    64,
+    1080.7
+   ],
+   "auto": true
+  },
+  {
+   "id": "w29",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t3:b"
+   },
+   "to": {
+    "node": "n23",
+    "port": "board"
+   }
+  }
+ ]
+}

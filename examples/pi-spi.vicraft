@@ -1,0 +1,833 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Raspberry Pi: talk to a chip over SPI",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated Pi"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "pi_open",
+   "x": 40,
+   "y": 132
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 123,
+   "y": 40,
+   "w": 1389.5,
+   "h": 377,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "in",
+     "y": 97,
+     "index": false
+    },
+    {
+     "id": "t1",
+     "kind": "out",
+     "y": 97,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Channel",
+   "props": {
+    "style": "stepper",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 7
+   },
+   "inputs": {},
+   "id": "ch",
+   "kind": "num_control",
+   "x": 173,
+   "y": 146,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 1,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n4",
+   "kind": "num_const",
+   "x": 372,
+   "y": 130
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n5",
+   "kind": "add",
+   "x": 283,
+   "y": 150
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 8,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n6",
+   "kind": "num_const",
+   "x": 185,
+   "y": 192
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n7",
+   "kind": "mul",
+   "x": 371,
+   "y": 172
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 16,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n8",
+   "kind": "num_const",
+   "x": 284,
+   "y": 217
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n9",
+   "kind": "num_const",
+   "x": 372,
+   "y": 240
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "What an MCP3008 wants to hear",
+   "props": {
+    "n": 3
+   },
+   "inputs": {},
+   "id": "n10",
+   "kind": "array_build",
+   "x": 468,
+   "y": 169
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "device": 0
+   },
+   "id": "n11",
+   "kind": "pi_spi",
+   "x": 696,
+   "y": 132
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 1
+   },
+   "id": "n12",
+   "kind": "array_index",
+   "x": 797,
+   "y": 133
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "quotient",
+   "x": 907,
+   "y": 148
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 4,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n14",
+   "kind": "num_const",
+   "x": 800,
+   "y": 253
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n15",
+   "kind": "mul",
+   "x": 999,
+   "y": 144
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 256,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n16",
+   "kind": "num_const",
+   "x": 908,
+   "y": 249
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "index": 2
+   },
+   "id": "n17",
+   "kind": "array_index",
+   "x": 797,
+   "y": 193
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Ten bits in two bytes",
+   "props": {},
+   "inputs": {},
+   "id": "n18",
+   "kind": "add",
+   "x": 1145,
+   "y": 152
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n19",
+   "kind": "mul",
+   "x": 1312,
+   "y": 181
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0.0032258064516129032,
+    "rep": "dbl"
+   },
+   "inputs": {},
+   "id": "n20",
+   "kind": "num_const",
+   "x": 1078,
+   "y": 282
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Sent",
+   "props": {},
+   "inputs": {},
+   "id": "send",
+   "kind": "array_indicator",
+   "x": 687,
+   "y": 209,
+   "panel": {
+    "x": 20,
+    "y": 110,
+    "w": 100,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Came back",
+   "props": {},
+   "inputs": {},
+   "id": "said",
+   "kind": "array_indicator",
+   "x": 788,
+   "y": 87,
+   "panel": {
+    "x": 130,
+    "y": 110,
+    "w": 100,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "As a number",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "raw",
+   "kind": "num_indicator",
+   "x": 1301,
+   "y": 135,
+   "panel": {
+    "x": 190,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Volts",
+   "props": {
+    "style": "digital",
+    "rep": "dbl",
+    "value": 0,
+    "min": 0,
+    "max": 10,
+    "format": "fixed",
+    "digits": 3
+   },
+   "inputs": {},
+   "id": "v",
+   "kind": "num_indicator",
+   "x": 1405,
+   "y": 154,
+   "panel": {
+    "x": 360,
+    "y": 20,
+    "w": 150,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Volts",
+   "props": {
+    "history": 300,
+    "auto": false,
+    "min": 0,
+    "max": 3.5
+   },
+   "inputs": {},
+   "id": "c",
+   "kind": "chart",
+   "x": 1405,
+   "y": 217,
+   "panel": {
+    "x": 250,
+    "y": 110,
+    "w": 440,
+    "h": 240
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {
+    "milliseconds": 50
+   },
+   "id": "n26",
+   "kind": "wait",
+   "x": 173,
+   "y": 341
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 1354.5,
+   "y": 341,
+   "panel": {
+    "x": 560,
+    "y": 25,
+    "w": 130,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n28",
+   "kind": "pi_close",
+   "x": 1556,
+   "y": 132
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "ch",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "value"
+   },
+   "to": {
+    "node": "n5",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n7",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "value"
+   },
+   "to": {
+    "node": "n7",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 0"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 1"
+   }
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n9",
+    "port": "value"
+   },
+   "to": {
+    "node": "n10",
+    "port": "element 2"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:a"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:b"
+   },
+   "to": {
+    "node": "n11",
+    "port": "board"
+   },
+   "bend": [
+    136,
+    125,
+    688
+   ],
+   "auto": true
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "array"
+   },
+   "to": {
+    "node": "n11",
+    "port": "data"
+   },
+   "bend": [
+    658
+   ],
+   "auto": true
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "answer"
+   },
+   "to": {
+    "node": "n12",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n12",
+    "port": "element"
+   },
+   "to": {
+    "node": "n13",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n14",
+    "port": "value"
+   },
+   "to": {
+    "node": "n13",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w14",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n13",
+    "port": "remainder"
+   },
+   "to": {
+    "node": "n15",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w15",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n16",
+    "port": "value"
+   },
+   "to": {
+    "node": "n15",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w16",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "answer"
+   },
+   "to": {
+    "node": "n17",
+    "port": "array"
+   }
+  },
+  {
+   "id": "w17",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n15",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "n18",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w18",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n17",
+    "port": "element"
+   },
+   "to": {
+    "node": "n18",
+    "port": "y"
+   },
+   "bend": [
+    1041
+   ],
+   "auto": true
+  },
+  {
+   "id": "w19",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "n19",
+    "port": "x"
+   },
+   "bend": [
+    1289
+   ],
+   "auto": true
+  },
+  {
+   "id": "w20",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n20",
+    "port": "value"
+   },
+   "to": {
+    "node": "n19",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w21",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n10",
+    "port": "array"
+   },
+   "to": {
+    "node": "send",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w22",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "answer"
+   },
+   "to": {
+    "node": "said",
+    "port": "value"
+   },
+   "bend": [
+    767
+   ],
+   "auto": true
+  },
+  {
+   "id": "w23",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n18",
+    "port": "x+y"
+   },
+   "to": {
+    "node": "raw",
+    "port": "value"
+   },
+   "bend": [
+    1289
+   ],
+   "auto": true
+  },
+  {
+   "id": "w24",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "v",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w25",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n19",
+    "port": "x×y"
+   },
+   "to": {
+    "node": "c",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w26",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w27",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n11",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t1:a"
+   },
+   "bend": [
+    744,
+    64,
+    1499.5
+   ],
+   "auto": true
+  },
+  {
+   "id": "w28",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t1:b"
+   },
+   "to": {
+    "node": "n28",
+    "port": "board"
+   }
+  }
+ ]
+}

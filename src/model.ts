@@ -161,7 +161,7 @@ export const colours: Record<string, string> = { ...plain }
 /** A theme may bring its own colours of wires; without any they are VIcraft's. */
 export const paint = (theirs?: Record<string, string>) => void Object.assign(colours, plain, theirs)
 export const words: Record<string, string> = {
-  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'instrument or port', board: 'Arduino', task: 'DAQmx task', img: 'image', cdb: 'CDB complex number', variant: 'variant',
+  dbl: 'DBL number', i32: 'I32 integer', bool: 'Boolean', str: 'string', err: 'error', serial: 'instrument or port', board: 'Arduino or Raspberry Pi', task: 'DAQmx task', img: 'image', cdb: 'CDB complex number', variant: 'variant',
   N: 'number', K: 'number, text or other key', C: 'complex number', R: 'number', L: 'Boolean', E: 'anything comparable', T: 'any type', any: 'any type', plot: 'number, array or cluster', curve: 'array of numbers', xy: 'cluster of X and Y arrays', cluster: 'cluster',
 }
 /** What is in a queue or a notifier ("queue[dbl]"). */

@@ -29,6 +29,7 @@ pub mod model;
 pub mod ops;
 pub mod outside;
 pub mod panel;
+mod pi;
 pub mod looks;
 pub mod llb;
 pub mod lvproj;

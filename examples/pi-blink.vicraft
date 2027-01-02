@@ -1,0 +1,393 @@
+{
+ "format": "vicraft",
+ "version": 1,
+ "name": "Raspberry Pi: blink an LED",
+ "nodes": [
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {
+    "port": "Simulated Pi"
+   },
+   "inputs": {},
+   "id": "n1",
+   "kind": "pi_open",
+   "x": 40,
+   "y": 96
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "loop2",
+   "kind": "while",
+   "x": 123,
+   "y": 40,
+   "w": 511.4,
+   "h": 369,
+   "tunnels": [
+    {
+     "id": "t0",
+     "kind": "shift",
+     "y": 61,
+     "index": false
+    }
+   ]
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Half a blink (ms)",
+   "props": {
+    "style": "slider",
+    "rep": "i32",
+    "value": 400,
+    "min": 50,
+    "max": 1000
+   },
+   "inputs": {},
+   "id": "ms",
+   "kind": "num_control",
+   "x": 173,
+   "y": 87,
+   "panel": {
+    "x": 20,
+    "y": 20,
+    "w": 250,
+    "h": 86
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n4",
+   "kind": "quotient",
+   "x": 324,
+   "y": 140
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 2,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n5",
+   "kind": "num_const",
+   "x": 185,
+   "y": 164
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n6",
+   "kind": "eq",
+   "x": 416,
+   "y": 136
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {
+    "value": 0,
+    "rep": "i32"
+   },
+   "inputs": {},
+   "id": "n7",
+   "kind": "num_const",
+   "x": 327,
+   "y": 200
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "LED on GPIO 17",
+   "props": {},
+   "inputs": {
+    "pin": 17
+   },
+   "id": "n8",
+   "kind": "pi_digital_write",
+   "x": 504,
+   "y": 96
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "LED, GPIO 17",
+   "props": {
+    "style": "bulb"
+   },
+   "inputs": {},
+   "id": "led",
+   "kind": "bool_indicator",
+   "x": 495,
+   "y": 173,
+   "panel": {
+    "x": 290,
+    "y": 20,
+    "w": 130,
+    "h": 130
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Changes",
+   "props": {
+    "style": "numeric",
+    "rep": "i32",
+    "value": 0,
+    "min": 0,
+    "max": 10
+   },
+   "inputs": {},
+   "id": "n",
+   "kind": "num_indicator",
+   "x": 173,
+   "y": 284,
+   "panel": {
+    "x": 20,
+    "y": 120,
+    "w": 120,
+    "h": 74
+   }
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n11",
+   "kind": "wait",
+   "x": 324,
+   "y": 80
+  },
+  {
+   "parent": "loop2",
+   "frame": 0,
+   "label": "Stop",
+   "props": {
+    "style": "stop",
+    "action": "latch",
+    "value": false
+   },
+   "inputs": {},
+   "id": "stop",
+   "kind": "bool_control",
+   "x": 476.4,
+   "y": 347,
+   "panel": {
+    "x": 150,
+    "y": 120,
+    "w": 120,
+    "h": 64
+   }
+  },
+  {
+   "parent": null,
+   "frame": 0,
+   "label": "",
+   "props": {},
+   "inputs": {},
+   "id": "n13",
+   "kind": "pi_close",
+   "x": 677,
+   "y": 96
+  }
+ ],
+ "wires": [
+  {
+   "id": "w1",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n4",
+    "port": "x"
+   },
+   "bend": [
+    164
+   ],
+   "auto": true
+  },
+  {
+   "id": "w2",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n5",
+    "port": "value"
+   },
+   "to": {
+    "node": "n4",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w3",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n4",
+    "port": "remainder"
+   },
+   "to": {
+    "node": "n6",
+    "port": "x"
+   }
+  },
+  {
+   "id": "w4",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n7",
+    "port": "value"
+   },
+   "to": {
+    "node": "n6",
+    "port": "y"
+   }
+  },
+  {
+   "id": "w5",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "n1",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:init"
+   }
+  },
+  {
+   "id": "w6",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:get"
+   },
+   "to": {
+    "node": "n8",
+    "port": "board"
+   },
+   "bend": [
+    138,
+    127,
+    472
+   ],
+   "auto": true
+  },
+  {
+   "id": "w7",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "result"
+   },
+   "to": {
+    "node": "n8",
+    "port": "level"
+   }
+  },
+  {
+   "id": "w8",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n8",
+    "port": "board"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "t0:put"
+   }
+  },
+  {
+   "id": "w9",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "n6",
+    "port": "result"
+   },
+   "to": {
+    "node": "led",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w10",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "i"
+   },
+   "to": {
+    "node": "n",
+    "port": "value"
+   }
+  },
+  {
+   "id": "w11",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "ms",
+    "port": "value"
+   },
+   "to": {
+    "node": "n11",
+    "port": "milliseconds"
+   }
+  },
+  {
+   "id": "w12",
+   "parent": "loop2",
+   "frame": 0,
+   "from": {
+    "node": "stop",
+    "port": "value"
+   },
+   "to": {
+    "node": "loop2",
+    "port": "stop"
+   }
+  },
+  {
+   "id": "w13",
+   "parent": null,
+   "frame": 0,
+   "from": {
+    "node": "loop2",
+    "port": "t0:out"
+   },
+   "to": {
+    "node": "n13",
+    "port": "board"
+   }
+  }
+ ]
+}

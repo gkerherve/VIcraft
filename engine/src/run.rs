@@ -1157,6 +1157,13 @@ impl Run {
                         let got = b.command(byte(x[1].int(), "command")?, &data)?;
                         vec![Value::Ints(Arc::new(got.iter().map(|&b| b as i32).collect()))]
                     }
+                    Dev::Spi => {
+                        let device = u8::try_from(x[1].int()).ok().filter(|d| *d < 2).ok_or_else(|| format!("There is no SPI device {}: they are 0 and 1.", x[1].int()))?;
+                        let bytes = x[2].floats().iter().map(|v| u8::try_from(*v as i32).map_err(|_| format!("A byte is {v}; it goes from 0 to 255."))).collect::<Result<Vec<_>, _>>()?;
+                        vec![Value::Ints(Arc::new(b.spi(device, &bytes)?.iter().map(|&b| b as i32).collect()))]
+                    }
+                    Dev::Thermometers => vec![Value::nums(b.thermometers()?)],
+                    Dev::Health => b.health()?.map(Value::Num).to_vec(),
                     Dev::Info => {
                         let (analog, digital, step) = b.info();
                         vec![Value::Int(analog as i32), Value::Int(digital as i32), Value::Num(step)]

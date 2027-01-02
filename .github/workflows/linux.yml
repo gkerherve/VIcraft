@@ -57,3 +57,32 @@ jobs:
           path: out/*
           retention-days: 30
           if-no-files-found: error
+  # The engine's own tests, and the Raspberry Pi's pins on a GPIO chip that the
+  # kernel pretends (gpio-sim). Apart, so that they do not cost the packages.
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Pins
+        run: |
+          cargo test --release -p vicraft-engine --lib --no-run --message-format=json > built.json
+          t=$(jq -r 'select(.executable != null and .target.name == "vicraft_engine") | .executable' built.json | tail -1)
+          sudo modprobe gpio-sim || { sudo apt-get install -y "linux-modules-extra-$(uname -r)"; sudo modprobe gpio-sim; }
+          sudo mount -t configfs none /sys/kernel/config 2>/dev/null || true
+          c=/sys/kernel/config/gpio-sim/vicraft
+          sudo mkdir -p $c/bank0
+          echo 28 | sudo tee $c/bank0/num_lines
+          echo 1 | sudo tee $c/live
+          chip=$(sudo cat $c/bank0/chip_name); dir=/sys/devices/platform/$(sudo cat $c/dev_name)/$chip
+          ls $dir | head -3
+          sudo VICRAFT_GPIOCHIP=/dev/$chip VICRAFT_GPIOSIM=$dir "$t" --nocapture pi::
+      - run: cargo test --release -p vicraft-engine --no-fail-fast -- --test-threads 2
+        if: always()

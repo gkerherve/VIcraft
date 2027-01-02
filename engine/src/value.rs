@@ -167,7 +167,7 @@ impl Type {
             Type::Err => "an error".into(),
             Type::Serial => "an instrument or serial port".into(),
             Type::Queue(_, note) => if *note { "a notifier" } else { "a queue" }.into(),
-            Type::Board => "an Arduino".into(),
+            Type::Board => "an Arduino or a Raspberry Pi".into(),
             Type::Task => "a DAQmx task".into(),
             Type::Img => "a picture".into(),
             Type::Arr(t) if t.item().is_some() => "a 2D array".into(),

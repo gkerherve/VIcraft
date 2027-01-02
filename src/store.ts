@@ -128,7 +128,7 @@ interface State {
   wiring: Term | null
   /** The terminal the pointer is at. */
   aim: Term | null
-  ports: { serial: string[]; board: string[]; /** The Pythons on this computer. */ python?: string[] }
+  ports: { serial: string[]; board: string[]; pi: string[]; /** The Pythons on this computer. */ python?: string[] }
 }
 
 const gridKey = `klab-grid-${role}`
@@ -139,7 +139,7 @@ const kept = localStorage.getItem(gridKey)
 export const empty: Doc = { name: 'Untitled', nodes: [], wires: [] }
 let state: State = {
   equation: null, theme: keptTheme(), tool: 'auto', palette: (localStorage.getItem(paletteKey) ?? (role === 'diagram' || inApp ? 'on' : 'off')) === 'on', help: localStorage.getItem(helpKey) === 'on', building: false, within: [], of: '', iconOf: null, doc: empty, past: [], future: [], saved: empty, path: null, selected: new Set(), problems: [], types: {}, coerced: new Set(), highlight: false, grid: kept ? kept === 'on' : role === 'panel',
-  probes: [], pauses: {}, retain: localStorage.getItem(retainKey) === 'on', connecting: false, running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'] },
+  probes: [], pauses: {}, retain: localStorage.getItem(retainKey) === 'on', connecting: false, running: false, paused: false, showProblems: false, message: null, menu: null, placing: null, drawing: null, wiring: null, aim: null, ports: { serial: ['Loopback'], board: ['Simulated'], pi: ['Simulated Pi', 'Raspberry Pi'] },
 }
 const listeners = new Set<() => void>()
 export const get = () => state

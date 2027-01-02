@@ -10,7 +10,7 @@ fn every_example_runs_without_an_error() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples");
     let all: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "vicraft"))
         // These write in the home folder.
-        .filter(|f| !["data-log", "basics-file"].contains(&f.file_stem().unwrap().to_str().unwrap())).collect();
+        .filter(|f| !["data-log", "basics-file", "pi-diary"].contains(&f.file_stem().unwrap().to_str().unwrap())).collect();
     let bad = &std::sync::atomic::AtomicUsize::new(0);
     for some in all.chunks(8) {
         std::thread::scope(|t| for f in some {

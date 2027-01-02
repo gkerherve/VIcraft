@@ -41,7 +41,15 @@ pub trait Board: Send {
     fn command(&mut self, command: u8, data: &[u8]) -> Result<Vec<u8>, String>;
     /// Analog pins, digital pins, and volts for one step of the converter.
     fn info(&self) -> (u8, u8, f64);
+    // What only a Raspberry Pi has.
+    /// Sends bytes to an SPI device and takes as many back.
+    fn spi(&mut self, _device: u8, _bytes: &[u8]) -> Result<Vec<u8>, String> { Err(ONLY_PI.into()) }
+    /// Degrees Celsius of each 1-Wire thermometer.
+    fn thermometers(&mut self) -> Result<Vec<f64>, String> { Err(ONLY_PI.into()) }
+    /// The processor's temperature, how busy it is and how full the memory, in %.
+    fn health(&mut self) -> Result<[f64; 3], String> { Err(ONLY_PI.into()) }
 }
+const ONLY_PI: &str = "This block works on a Raspberry Pi only, not on an Arduino.";
 
 /// The plain lines that the firmware also understands, answered for a board
 /// that is only pretended: what a VI in LabVIEW sends over the serial port.
@@ -88,6 +96,9 @@ const MOST_DATA: usize = 16;
 pub fn open(port: &str, halt: &AtomicBool) -> Result<Box<dyn Board>, String> {
     if port == SIMULATED {
         return Ok(Box::new(Simulated::new()));
+    }
+    if port == crate::pi::REAL || port == crate::pi::SIMULATED {
+        return crate::pi::open(port);
     }
     if port.is_empty() {
         return Err("Choose the port the Arduino is on.".into());
